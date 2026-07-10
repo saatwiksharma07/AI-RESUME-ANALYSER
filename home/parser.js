@@ -1,239 +1,237 @@
 // ============================
-// Clean Resume Text
+// Resume parsing helpers
 // ============================
 
-function cleanResumeText(text) {
+const SECTION_HEADINGS = {
+    education: ["education", "academic background", "academic qualifications"],
+    experience: ["work experience", "professional experience", "employment history", "experience", "internships", "internship experience"],
+    skills: ["technical skills", "skills", "core competencies", "competencies"]
+};
 
-    return text
-        .replace(/\s+/g, " ")
-        .trim();
+const ALL_SECTION_HEADINGS = Object.values(SECTION_HEADINGS).flat();
 
+// PDF.js gives positioned text fragments. Rebuilding rows here retains the
+// visual line structure that an ATS needs for section and record detection.
+function reconstructPdfLines(items) {
+    const rows = [];
+
+    items.forEach(item => {
+        const y = Math.round(item.transform[5]);
+        let row = rows.find(candidate => Math.abs(candidate.y - y) <= 2);
+
+        if (!row) {
+            row = { y, items: [] };
+            rows.push(row);
+        }
+
+        row.items.push({ x: item.transform[4], text: item.str });
+    });
+
+    return rows
+        .sort((first, second) => second.y - first.y)
+        .map(row => row.items
+            .sort((first, second) => first.x - second.x)
+            .map(item => item.text)
+            .join(" ")
+            .replace(/\s+/g, " ")
+            .trim())
+        .filter(Boolean)
+        .join("\n");
 }
 
+function cleanResumeText(text) {
+    return text.replace(/\s+/g, " ").trim();
+}
+
+function normalizeResumeLines(text) {
+    return text
+        .replace(/\r/g, "")
+        .split("\n")
+        .map(line => line.replace(/\s+/g, " ").trim())
+        .filter(Boolean);
+}
+
+function isHeading(line, headings) {
+    const normalized = line.toLowerCase().replace(/[:|]/g, "").trim();
+    return headings.some(heading => normalized === heading || normalized.startsWith(`${heading} `));
+}
+
+function getSectionLines(text, sectionName) {
+    const lines = normalizeResumeLines(text);
+    const startIndex = lines.findIndex(line => isHeading(line, SECTION_HEADINGS[sectionName]));
+
+    if (startIndex === -1) return [];
+
+    const sectionLines = [];
+    for (let index = startIndex + 1; index < lines.length; index++) {
+        if (isHeading(lines[index], ALL_SECTION_HEADINGS)) break;
+        sectionLines.push(lines[index]);
+    }
+
+    return sectionLines;
+}
+
+function uniqueRecords(records, key) {
+    const seen = new Set();
+    return records.filter(record => {
+        const value = key(record).toLowerCase();
+        if (!value || seen.has(value)) return false;
+        seen.add(value);
+        return true;
+    });
+}
 
 // ============================
-// Extract Email
+// Contact details
 // ============================
 
 function extractEmail(text) {
-
-    const emailRegex =
-        /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
-
-    const match = text.match(emailRegex);
-
+    const match = text.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/);
     return match ? match[0] : "Email Not Found";
-
 }
-
-
-// ============================
-// Extract Name
-// ============================
 
 function extractName(text) {
+    const lines = normalizeResumeLines(text).slice(0, 8);
+    const nameLine = lines.find(line => {
+        const words = line.replace(/[^A-Za-z\s.'-]/g, "").trim().split(/\s+/);
+        return words.length >= 2 && words.length <= 4 &&
+            words.every(word => /^[A-Z][A-Za-z.'-]*$/.test(word));
+    });
 
-    const email = extractEmail(text);
-
-    if (email === "Email Not Found") {
-
-        return "Name Not Found";
-
-    }
-
-    // Everything before the email
-    let possibleName = text.substring(0, text.indexOf(email));
-
-    // Remove unwanted words
-    possibleName = possibleName
-        .replace(/DOB.*$/i, "")
-        .replace(/Date of Birth.*$/i, "")
-        .replace(/Phone.*$/i, "")
-        .replace(/Mobile.*$/i, "")
-        .replace(/Address.*$/i, "")
-        .replace(/E-?mail.*$/i, "")
-        .trim();
-
-    // Keep only letters and spaces
-    possibleName = possibleName.replace(/[^A-Za-z\s]/g, " ");
-
-    // Remove extra spaces
-    possibleName = possibleName.replace(/\s+/g, " ").trim();
-
-    const words = possibleName.split(" ");
-
-    if (words.length >= 2) {
-
-        return words[0] + " " + words[1];
-
-    }
-
-    return "Name Not Found";
-
+    return nameLine || "Name Not Found";
 }
-
-// ============================
-// Extract Phone Number
-// ============================
 
 function extractPhone(text) {
+    const matches = text.match(/(\+?\d[\d\s\-()]{8,}\d)/g) || [];
+    const phone = matches.find(item => {
+        const digits = item.replace(/\D/g, "");
+        return digits.length >= 10 && digits.length <= 15;
+    });
 
-    // Match phone numbers with different separators
-    const phoneRegex =
-        /(\+?\d[\d\s\-()]{8,}\d)/g;
+    return phone ? phone.trim() : "Phone Not Found";
+}
 
-    const matches = text.match(phoneRegex);
+function extractLinkedIn(text) {
+    const match = text.match(/(?:https?:\/\/)?(?:www\.)?linkedin\.com\/in\/[A-Za-z0-9-_%]+/i);
+    return match ? match[0] : "LinkedIn Not Found";
+}
 
-    if (!matches) {
-
-        return "Phone Not Found";
-
-    }
-
-    for (let phone of matches) {
-
-        // Remove everything except digits
-        const digits = phone.replace(/\D/g, "");
-
-        // Indian phone numbers usually have 10–13 digits
-        if (digits.length >= 10 && digits.length <= 13) {
-
-            return phone.trim();
-
-        }
-
-    }
-
-    return "Phone Not Found";
-
+function extractGitHub(text) {
+    const match = text.match(/(?:https?:\/\/)?(?:www\.)?github\.com\/[A-Za-z0-9-]+/i);
+    return match ? match[0] : "GitHub Not Found";
 }
 
 // ============================
-// Extract Skills
+// Structured skills
 // ============================
 
 function extractSkills(text) {
+    const skillsSection = getSectionLines(text, "skills").join(" ");
+    if (!skillsSection) return [];
 
-    const foundSkills = [];
-
-    const lowerText = text.toLowerCase();
-
-    skillsDatabase.forEach(skill => {
-
-        const regex = new RegExp(
-            "\\b" +
-            skill.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").toLowerCase() +
-            "\\b",
-            "i"
-        );
-
-        if (regex.test(lowerText)) {
-
-            foundSkills.push(skill);
-
-        }
-
+    return skillsDatabase.filter(skill => {
+        const escapedSkill = skill.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        return new RegExp(`(^|[^A-Za-z0-9])${escapedSkill}($|[^A-Za-z0-9])`, "i").test(skillsSection);
     });
-
-    return [...new Set(foundSkills)];
-
 }
 
 // ============================
-// Extract Education
+// Structured education
 // ============================
+
+function findDegree(text) {
+    return [...degreeDatabase]
+        .sort((first, second) => second.length - first.length)
+        .find(degree => new RegExp(degree.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i").test(text)) || "";
+}
+
+function extractYear(text) {
+    const years = text.match(/\b(?:19|20)\d{2}\b/g);
+    return years ? years[years.length - 1] : "";
+}
+
+function extractCgpa(text) {
+    const match = text.match(/(?:cgpa|gpa|percentage|percent)\s*[:\-]?\s*(\d+(?:\.\d+)?\s*%?)/i);
+    return match ? match[1].replace(/\s/g, "") : "";
+}
 
 function extractEducation(text) {
+    const lines = getSectionLines(text, "education");
+    const records = [];
 
-    const education = [];
+    lines.forEach((line, index) => {
+        const degree = findDegree(line);
+        if (!degree) return;
 
-    degreeDatabase.forEach(degree => {
-
-        const regex = new RegExp(
-            degree.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
-            "i"
+        // A degree line and its surrounding lines usually make one visual education record.
+        const context = lines.slice(Math.max(0, index - 1), Math.min(lines.length, index + 3));
+        const combined = context.join(" | ");
+        const institutionLines = context.filter(item =>
+            /(university|college|institute|school|academy|polytechnic)/i.test(item)
         );
+        const college = institutionLines.find(item => /college|institute|school|academy|polytechnic/i.test(item)) || "";
+        const university = institutionLines.find(item => /university/i.test(item)) || "";
 
-        if (regex.test(text)) {
-
-            education.push(degree);
-
-        }
-
+        records.push({
+            degree,
+            college: college.replace(degree, "").trim(),
+            university: university.replace(degree, "").trim(),
+            cgpa: extractCgpa(combined),
+            year: extractYear(combined)
+        });
     });
 
-    education.sort((a, b) => b.length - a.length);
-
-    const filtered = [];
-
-    education.forEach(item => {
-
-    if (!filtered.some(x => x.includes(item))) {
-
-        filtered.push(item);
-
-    }
-
-});
-
-return filtered;
-
+    return uniqueRecords(records, record => `${record.degree}|${record.college}|${record.university}|${record.year}`);
 }
 
 // ============================
-// Extract Experience Section
+// Structured experience
 // ============================
 
-function extractExperience(text) {
+function extractDuration(text) {
+    const month = "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
+    const monthYearRange = new RegExp(`\\b${month}\\s*\\d{4}\\s*(?:-|–|—|to)\\s*(?:${month}\\s*\\d{4}|present|current)`, "i");
+    const yearRange = /\b(?:19|20)\d{2}\s*(?:-|–|—|to)\s*(?:(?:19|20)\d{2}|present|current)\b/i;
+    const match = text.match(monthYearRange) || text.match(yearRange);
+    return match ? match[0].replace(/\s+/g, " ").trim() : "";
+}
 
-    const upperText = text.toUpperCase();
+function cleanRecordValue(value) {
+    return value.replace(/\s+/g, " ").replace(/^[|,\-–—\s]+|[|,\-–—\s]+$/g, "").trim();
+}
 
-    const startIndex = upperText.indexOf("WORK EXPERIENCE");
+function parseExperienceHeader(lines, durationIndex) {
+    const candidates = lines.slice(Math.max(0, durationIndex - 2), durationIndex + 2);
+    const header = candidates.find(line => /\b(?:at|@)\b/i.test(line)) || candidates.join(" | ");
+    const explicit = header.match(/(.+?)\s+(?:at|@)\s+(.+?)(?:\s*[|,\-–—]\s*|$)/i);
 
-    if (startIndex === -1) {
-
-        return [];
-
+    if (explicit) {
+        return { role: cleanRecordValue(explicit[1]), company: cleanRecordValue(explicit[2]) };
     }
 
-    let endIndex = upperText.length;
+    const parts = header
+        .replace(extractDuration(header), "")
+        .split(/\s*[|•]\s*|\s{2,}/)
+        .map(cleanRecordValue)
+        .filter(Boolean);
 
-    const endingSections = [
+    return {
+        role: parts[0] || "",
+        company: parts[1] || ""
+    };
+}
 
-        "PROJECTS",
+function extractExperience(text) {
+    const lines = getSectionLines(text, "experience");
+    const records = [];
 
-        "CERTIFICATIONS",
+    lines.forEach((line, index) => {
+        const duration = extractDuration(line);
+        if (!duration) return;
 
-        "ACHIEVEMENTS",
-
-        "EDUCATION",
-
-        "SKILLS",
-
-        "TECHNICAL SKILLS"
-
-    ];
-
-    endingSections.forEach(section => {
-
-        const index = upperText.indexOf(section, startIndex + 10);
-
-        if (index !== -1 && index < endIndex) {
-
-            endIndex = index;
-
-        }
-
+        const { role, company } = parseExperienceHeader(lines, index);
+        if (role || company) records.push({ company, role, duration });
     });
 
-    const experienceSection = text.substring(startIndex, endIndex);
-
-    console.log("========== EXPERIENCE SECTION ==========");
-
-    console.log(experienceSection);
-
-    console.log("========================================");
-
-    return experienceSection;
-
+    return uniqueRecords(records, record => `${record.company}|${record.role}|${record.duration}`);
 }

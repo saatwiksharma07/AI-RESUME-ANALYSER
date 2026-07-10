@@ -115,9 +115,7 @@ resumeInput.addEventListener("change", async () => {
 
             const textContent = await page.getTextContent();
 
-            const pageText = textContent.items
-                .map(item => item.str)
-                .join(" ");
+            const pageText = reconstructPdfLines(textContent.items);
 
             resumeText += pageText + "\n\n";
 
@@ -133,12 +131,13 @@ resumeInput.addEventListener("change", async () => {
 
         // Extract Data
         resumeData.name = extractName(resumeText);
-        resumeData.email = extractEmail(cleanedResume);
-        resumeData.phone = extractPhone(cleanedResume);
-        resumeData.skills = extractSkills(cleanedResume);
-        resumeData.education = extractEducation(cleanedResume);
-        console.log(cleanedResume);
-        resumeData.experience = extractExperience(cleanedResume);
+        resumeData.email = extractEmail(resumeText);
+        resumeData.phone = extractPhone(resumeText);
+        resumeData.linkedin = extractLinkedIn(resumeText);
+        resumeData.github = extractGitHub(resumeText);
+        resumeData.skills = extractSkills(resumeText);
+        resumeData.education = extractEducation(resumeText);
+        resumeData.experience = extractExperience(resumeText);
 
         console.log("=================================");
         console.log("Extracted Resume Data");
