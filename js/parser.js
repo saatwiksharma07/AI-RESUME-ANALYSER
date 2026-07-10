@@ -1,11 +1,81 @@
+// ============================================
+// Parser Configuration
+// ============================================
+
+const PARSER = {
+
+    SECTION_TOLERANCE: 2,
+
+    MAX_NAME_LINES: 8,
+
+    MIN_PHONE_DIGITS: 10,
+
+    MAX_PHONE_DIGITS: 15
+
+};
+
 // ============================
 // Resume parsing helpers
 // ============================
 
+// ============================================
+// Resume Sections
+// ============================================
+
 const SECTION_HEADINGS = {
-    education: ["education", "academic background", "academic qualifications"],
-    experience: ["work experience", "professional experience", "employment history", "experience", "internships", "internship experience"],
-    skills: ["technical skills", "skills", "core competencies", "competencies"]
+    summary: [
+        "summary",
+        "professional summary",
+        "profile",
+        "career objective",
+        "objective",
+        "about me"
+    ],
+    education: [
+        "education",
+        "educational qualifications",
+        "academic qualifications",
+        "academic background",
+        "qualification"
+    ],
+    experience: [
+        "experience",
+        "work experience",
+        "professional experience",
+        "employment history",
+        "internship",
+        "internships"
+    ],
+    skills: [
+        "skills",
+        "technical skills",
+        "core skills",
+        "core competencies",
+        "competencies"
+    ],
+    projects: [
+        "projects",
+        "academic projects",
+        "personal projects"
+    ],
+    certifications: [
+        "certifications",
+        "certificates",
+        "licenses"
+    ],
+    achievements: [
+        "achievements",
+        "awards",
+        "honors"
+    ],
+    languages: [
+        "languages",
+        "language"
+    ],
+    interests: [
+        "interests",
+        "hobbies"
+    ]
 };
 
 const ALL_SECTION_HEADINGS = Object.values(SECTION_HEADINGS).flat();
@@ -39,8 +109,16 @@ function reconstructPdfLines(items) {
         .join("\n");
 }
 
+// ============================================
+// Clean Resume Text
+// ============================================
+
 function cleanResumeText(text) {
-    return text.replace(/\s+/g, " ").trim();
+    return text
+        .replace(/\r/g, "")
+        .replace(/[ \t]+/g, " ")
+        .replace(/\n{3,}/g, "\n\n")
+        .trim();
 }
 
 function normalizeResumeLines(text) {
@@ -237,29 +315,33 @@ function extractExperience(text) {
 }
 
 
-// ============================
-// Calculate ATS Score
-// ============================
+// ============================================
+// Parser State
+// ============================================
 
-function calculateATSScore(resume) {
+const ParserState = {
 
-    let score = 0;
+    originalText: "",
 
-}
-if (resume.name !== "Name Not Found") {
+    cleanedText: "",
 
-    score += 10;
+    lines: [],
 
-}
+    sections: {}
 
-if (resume.email !== "Email Not Found") {
+};
+// ============================================
+// Initialize Parser
+// ============================================
 
-    score += 10;
+function initializeParser(text) {
 
-}
+    ParserState.originalText = text;
 
-if (resume.phone !== "Phone Not Found") {
+    ParserState.cleanedText = cleanResumeText(text);
 
-    score += 10;
+    ParserState.lines = normalizeResumeLines(ParserState.cleanedText);
+
+    ParserState.sections = {};
 
 }

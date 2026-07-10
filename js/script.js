@@ -124,20 +124,24 @@ resumeInput.addEventListener("change", async () => {
         console.log("=========== RAW RESUME ==========");
         console.log(resumeText);
 
-        const cleanedResume = cleanResumeText(resumeText);
+        initializeParser(resumeText);
 
-        console.log("========= CLEANED RESUME =========");
-        console.log(cleanedResume);
+        console.log("========== PARSER STATE ==========");
+
+        console.log(ParserState);
+
+        console.log("=================================");
 
         // Extract Data
-        resumeData.name = extractName(resumeText);
-        resumeData.email = extractEmail(resumeText);
-        resumeData.phone = extractPhone(resumeText);
-        resumeData.linkedin = extractLinkedIn(resumeText);
-        resumeData.github = extractGitHub(resumeText);
-        resumeData.skills = extractSkills(resumeText);
-        resumeData.education = extractEducation(resumeText);
-        resumeData.experience = extractExperience(resumeText);
+        resumeData.name = extractName(ParserState.cleanedText);
+        resumeData.email = extractEmail(ParserState.cleanedText);
+        resumeData.phone = extractPhone(ParserState.cleanedText);
+        resumeData.linkedin = extractLinkedIn(ParserState.cleanedText);
+        resumeData.github = extractGitHub(ParserState.cleanedText);
+        resumeData.skills = extractSkills(ParserState.cleanedText);
+        resumeData.education = extractEducation(ParserState.cleanedText);
+        resumeData.experience = extractExperience(ParserState.cleanedText);
+        const atsResult = ATS.calculateATSScore(resumeData);
 
         console.log("=================================");
         console.log("Extracted Resume Data");
@@ -149,6 +153,15 @@ resumeInput.addEventListener("change", async () => {
         console.log("Skills :", resumeData.skills);
         console.log("Education :", resumeData.education);
         console.log("Experience :", resumeData.experience);
+
+        console.log("========== ATS RESULT ==========");
+        console.log(atsResult);
+
+        console.log("ATS Score :", atsResult.totalScore);
+        console.log("Grade :", atsResult.grade);
+        console.log("Status :", atsResult.status);
+        console.log("Section Scores :", atsResult.sections);
+        console.log("Feedback :", atsResult.feedback);
         console.log("=================================");
 
     }
