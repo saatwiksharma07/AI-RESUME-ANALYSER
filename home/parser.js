@@ -235,3 +235,31 @@ function extractExperience(text) {
 
     return uniqueRecords(records, record => `${record.company}|${record.role}|${record.duration}`);
 }
+
+
+// ============================
+// Calculate ATS Score
+// ============================
+
+function calculateATSScore(resume) {
+
+    let score = 0;
+
+}
+if (resume.name !== "Name Not Found") {
+
+    score += 10;
+
+}
+
+if (resume.email !== "Email Not Found") {
+
+    score += 10;
+
+}
+
+if (resume.phone !== "Phone Not Found") {
+
+    score += 10;
+
+}
