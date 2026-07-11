@@ -135,18 +135,54 @@ function isHeading(line, headings) {
 }
 
 function getSectionLines(text, sectionName) {
+
     const lines = normalizeResumeLines(text);
-    const startIndex = lines.findIndex(line => isHeading(line, SECTION_HEADINGS[sectionName]));
+
+    const startIndex = lines.findIndex(line =>
+        isHeading(line, SECTION_HEADINGS[sectionName])
+    );
 
     if (startIndex === -1) return [];
 
     const sectionLines = [];
+
+    // ---------- NEW ----------
+    // Capture any content that appears on the same line as the heading.
+    const headingLine = lines[startIndex];
+
+    const heading = SECTION_HEADINGS[sectionName]
+        .find(h => headingLine.toLowerCase().startsWith(h));
+
+    if (heading) {
+
+        const remaining = headingLine
+            .substring(heading.length)
+            .replace(/^[:\-\s]+/, "")
+            .trim();
+
+        if (remaining.length) {
+
+            sectionLines.push(remaining);
+
+        }
+
+    }
+    // -------------------------
+
     for (let index = startIndex + 1; index < lines.length; index++) {
-        if (isHeading(lines[index], ALL_SECTION_HEADINGS)) break;
+
+        if (isHeading(lines[index], ALL_SECTION_HEADINGS)) {
+
+            break;
+
+        }
+
         sectionLines.push(lines[index]);
+
     }
 
     return sectionLines;
+
 }
 
 function uniqueRecords(records, key) {
@@ -200,17 +236,54 @@ function extractGitHub(text) {
 }
 
 // ============================
-// Structured skills
+// Professional Summary
 // ============================
 
-function extractSkills(text) {
-    const skillsSection = getSectionLines(text, "skills").join(" ");
-    if (!skillsSection) return [];
+function extractSummary(text) {
 
-    return skillsDatabase.filter(skill => {
-        const escapedSkill = skill.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-        return new RegExp(`(^|[^A-Za-z0-9])${escapedSkill}($|[^A-Za-z0-9])`, "i").test(skillsSection);
-    });
+    const summaryLines = getSectionLines(text, "summary");
+
+    if (!summaryLines.length) {
+
+        return "";
+
+    }
+
+    return summaryLines.join(" ").replace(/\s+/g, " ").trim();
+
+}
+
+// ============================
+// Structured skills
+// ============================
+ function extractSkills(text) {
+    const skillsSection = getSectionLines(text, "skills");
+    if (!skillsSection.length) {
+        return [];
+    }
+    const rawText = skillsSection.join(" ");
+    const skills = [];
+    // First extract parent-child groups like:
+    // MS Office (Word, Excel, PowerPoint)
+    const parentRegex = /([^,;|•]+?)\s*\(([^)]+)\)/g;
+    let match;
+    while ((match = parentRegex.exec(rawText)) !== null) {
+        skills.push(match[1].trim());
+        match[2]
+            .split(",")
+            .map(item => item.trim())
+            .filter(Boolean)
+            .forEach(item => skills.push(item));
+    }
+    // Remove already processed parenthesis groups
+    const remaining = rawText.replace(parentRegex, "");
+    remaining
+        .split(/[,;|•]+/)
+        .map(skill => skill.trim())
+        .filter(Boolean)
+        .forEach(skill => skills.push(skill));
+
+    return [...new Set(skills)];
 }
 
 // ============================
@@ -298,23 +371,236 @@ function parseExperienceHeader(lines, durationIndex) {
         company: parts[1] || ""
     };
 }
+ 
+function parseExperienceLine(line) {
+    const duration = extractDuration(line);
+    const cleanLine = line.replace(duration, "").trim();
+    const separators = [" – ", " - ", "|", "@", " at "];
+    for (const separator of separators) {
+        if (cleanLine.includes(separator)) {
+            const parts = cleanLine
+                .split(separator)
+                .map(part => part.trim())
+                .filter(Boolean);
+            if (parts.length >= 2) {
+                return {
+                    company: parts[0],
+                    role: parts[1],
+                    duration
+                };
+            }
+        }
+    }
+    return null;
+}
+
+// ============================
+// Experience Header Detection
+// ============================
+
+function isBulletPoint(line) {
+
+    return /^[•\-*o]\s+/i.test(line.trim());
+
+}
+
+function looksLikeExperienceHeader(line) {
+    const clean = line.trim();
+    if (!clean) return false;
+    if (isBulletPoint(clean)) return false;
+    if (clean.length > 120) return false;
+    if (!extractDuration(clean)) return false;
+    const actionVerbs = [
+        "developed",
+        "built",
+        "created",
+        "conducted",
+        "managed",
+        "implemented",
+        "designed",
+        "researched",
+        "led",
+        "worked",
+        "assisted"
+    ];
+    const firstWord = clean.split(/\s+/)[0].toLowerCase();
+    if (actionVerbs.includes(firstWord)) {
+        return false;
+    }
+    return true;
+}
 
 function extractExperience(text) {
     const lines = getSectionLines(text, "experience");
-    const records = [];
-
-    lines.forEach((line, index) => {
-        const duration = extractDuration(line);
-        if (!duration) return;
-
-        const { role, company } = parseExperienceHeader(lines, index);
-        if (role || company) records.push({ company, role, duration });
+    if (!lines.length) {
+        return [];
+    }
+    const jobs = [];
+    let currentJob = null;
+    lines.forEach(line => {
+        const clean = line.trim();
+        if (!clean) return;
+        // ---------- New Job ----------
+        if (looksLikeExperienceHeader(clean)) {
+            if (currentJob) {
+                currentJob.description =
+                    currentJob.description.trim();
+                jobs.push(currentJob);
+            }
+            const duration = extractDuration(clean);
+            const header = clean.replace(duration, "").trim();
+            const parts = header
+                .split(/–|-|\||@|\bat\b/i)
+                .map(part => part.trim())
+                .filter(Boolean);
+            currentJob = {
+                company: parts[0] || "",
+                role: parts[1] || "",
+                duration,
+                description: ""
+            };
+        }
+         // ---------- Description ----------
+        else if (currentJob) {
+            currentJob.description += clean + " ";
+        }
     });
-
-    return uniqueRecords(records, record => `${record.company}|${record.role}|${record.duration}`);
+    if (currentJob) {
+        currentJob.description =
+            currentJob.description.trim();
+        jobs.push(currentJob);
+    }
+    return jobs;
 }
 
+// ============================
+// Project Technologies
+// ============================
+function extractTechnologies(text) {
+    const technologies = [];
+    skillsDatabase.forEach(skill => {
+        const escaped = skill.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        if (new RegExp(`\\b${escaped}\\b`, "i").test(text)) {
+            technologies.push(skill);
+        }
+    });
+    return [...new Set(technologies)];
+}
+// ============================
+// Structured Projects
+// ============================
+function extractProjects(text) {
+    const lines = getSectionLines(text, "projects");
+    if (!lines.length) {
+        return [];
+    }
+    const projects = [];
+    let currentProject = null;
+    lines.forEach(line => {
+        const cleanLine = line.trim();
+        if (!cleanLine) return;
+        const isPossibleTitle =
+            cleanLine.length < 80 &&
+            !cleanLine.startsWith("•") &&
+            !cleanLine.startsWith("-") &&
+            !cleanLine.toLowerCase().startsWith("technologies") &&
+            !cleanLine.endsWith(".") &&
+            cleanLine.split(" ").length <= 8;
+        if (isPossibleTitle) {
+            if (currentProject) {
+                currentProject.description =
+                    currentProject.description.trim();
+                currentProject.technologies =
+                    extractTechnologies(currentProject.description);
+                projects.push(currentProject);
+            }
+            currentProject = {
+                title: cleanLine,
+                description: "",
+                technologies: []
+            };
+        }
+         else if (currentProject) {
+            currentProject.description += cleanLine + " ";
+        }
+    });
+    if (currentProject) {
+        currentProject.description =
+            currentProject.description.trim();
+        currentProject.technologies =
+            extractTechnologies(currentProject.description);
+        projects.push(currentProject);
+    }
+    return projects;
+}
 
+// ============================
+// Structured Certifications
+// ============================
+function extractCertifications(text) {
+    const lines = getSectionLines(text, "certifications");
+    if (!lines.length) {
+        return [];
+    }
+    const certifications = [];
+    lines.forEach(line => {
+        const cleanLine = line
+            .replace(/^[•\-*]\s*/, "")
+            .replace(/\s+/g, " ")
+            .trim();
+        if (cleanLine.length > 2) {
+            certifications.push(cleanLine);
+        }
+    });
+    return [...new Set(certifications)];
+}
+
+// ============================
+// Structured Languages
+// ============================
+function extractLanguages(text) {
+    const lines = getSectionLines(text, "languages");
+    if (!lines.length) {
+        return [];
+    }
+    const languages = lines
+        .join(",")
+        .split(/[,;|•]+/)
+        .map(language => language.trim())
+        .filter(Boolean);
+    return [...new Set(languages)];
+}
+
+// ============================
+// Structured Achievements
+// ============================
+function extractAchievements(text) {
+    const lines = getSectionLines(text, "achievements");
+    if (!lines.length) {
+        return [];
+    }
+    return lines
+        .map(line =>
+            line.replace(/^[•\-*]\s*/, "").trim()
+        )
+        .filter(Boolean);
+}
+
+// ============================
+// Structured Interests
+// ============================
+
+function extractInterests(text) {
+    const lines = getSectionLines(text, "interests");
+    if (!lines.length) {
+        return [];
+    }
+    return lines
+        .join(",")
+        .split(/[,;|•]+/)
+        .map(item => item.trim())
+        .filter(Boolean);
+}
 // ============================================
 // Parser State
 // ============================================

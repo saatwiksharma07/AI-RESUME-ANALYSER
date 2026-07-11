@@ -42,27 +42,19 @@ revealCards();
 const resumeData = {
 
     name: "",
-
     email: "",
-
     phone: "",
-
     linkedin: "",
-
     github: "",
-
+    summary: "",
     skills: [],
-
     education: [],
-
     experience: [],
-
     projects: [],
-
     certifications: [],
-
-    languages: []
-
+    languages: [],
+    achievements: [],
+    interests: []
 };
 
 
@@ -138,9 +130,15 @@ resumeInput.addEventListener("change", async () => {
         resumeData.phone = extractPhone(ParserState.cleanedText);
         resumeData.linkedin = extractLinkedIn(ParserState.cleanedText);
         resumeData.github = extractGitHub(ParserState.cleanedText);
+        resumeData.summary = extractSummary(ParserState.cleanedText);
         resumeData.skills = extractSkills(ParserState.cleanedText);
         resumeData.education = extractEducation(ParserState.cleanedText);
         resumeData.experience = extractExperience(ParserState.cleanedText);
+        resumeData.projects = extractProjects(ParserState.cleanedText);
+        resumeData.certifications = extractCertifications(ParserState.cleanedText);
+        resumeData.languages = extractLanguages(ParserState.cleanedText);
+        resumeData.achievements = extractAchievements(ParserState.cleanedText);
+        resumeData.interests = extractInterests(ParserState.cleanedText);
         const atsResult = ATS.calculateATSScore(resumeData);
 
         console.log("=================================");
@@ -150,9 +148,16 @@ resumeInput.addEventListener("change", async () => {
         console.log("Name :", resumeData.name);
         console.log("Email:", resumeData.email);
         console.log("Phone :", resumeData.phone);
+        console.log("Summary :", resumeData.summary);
         console.log("Skills :", resumeData.skills);
         console.log("Education :", resumeData.education);
         console.log("Experience :", resumeData.experience);
+        console.table(resumeData.experience);
+        console.log("Projects :", resumeData.projects);
+        console.log("Certifications :",resumeData.certifications);
+        console.log("Languages :",resumeData.languages);
+        console.log("Achievements :",resumeData.achievements);
+        console.log("Interests :",resumeData.interests);
 
         console.log("========== ATS RESULT ==========");
         console.log(atsResult);
