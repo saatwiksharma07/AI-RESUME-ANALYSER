@@ -129,61 +129,84 @@ function normalizeResumeLines(text) {
         .filter(Boolean);
 }
 
+function normalizeHeading(line) {
+    return line
+        .toLowerCase()
+        .replace(/[:|•\-_=]+/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+}
+
 function isHeading(line, headings) {
-    const normalized = line.toLowerCase().replace(/[:|]/g, "").trim();
-    return headings.some(heading => normalized === heading || normalized.startsWith(`${heading} `));
+    const normalized = normalizeHeading(line);
+
+    return headings.some(heading => {
+        const h = heading.toLowerCase().trim();
+
+        return (
+            normalized === h ||
+            normalized.startsWith(h + " ") ||
+            normalized.startsWith(h + ":") ||
+            normalized.startsWith(h + "-")
+        );
+    });
 }
 
 function getSectionLines(text, sectionName) {
 
     const lines = normalizeResumeLines(text);
+    
+    const headings = SECTION_HEADINGS[sectionName];
 
-    const startIndex = lines.findIndex(line =>
-        isHeading(line, SECTION_HEADINGS[sectionName])
-    );
+    if (!headings) return [];
 
-    if (startIndex === -1) return [];
+    let startIndex = -1;
+
+    for (let i = 0; i < lines.length; i++) {
+        if (isHeading(lines[i], headings)) {
+            startIndex = i;
+            break;
+        }
+    }
+
+    if (startIndex === -1) {
+        return [];
+    }
 
     const sectionLines = [];
 
-    // ---------- NEW ----------
-    // Capture any content that appears on the same line as the heading.
+    // Capture text on the same line as the heading
     const headingLine = lines[startIndex];
 
-    const heading = SECTION_HEADINGS[sectionName]
-        .find(h => headingLine.toLowerCase().startsWith(h));
+    const matchedHeading = headings.find(h =>
+        normalizeHeading(headingLine).startsWith(h.toLowerCase())
+    );
 
-    if (heading) {
+    if (matchedHeading) {
 
         const remaining = headingLine
-            .substring(heading.length)
-            .replace(/^[:\-\s]+/, "")
+            .substring(matchedHeading.length)
+            .replace(/^[:\-\s|•]+/, "")
             .trim();
 
         if (remaining.length) {
-
             sectionLines.push(remaining);
-
         }
-
     }
-    // -------------------------
 
-    for (let index = startIndex + 1; index < lines.length; index++) {
+    for (let i = startIndex + 1; i < lines.length; i++) {
 
-        if (isHeading(lines[index], ALL_SECTION_HEADINGS)) {
-
+        if (isHeading(lines[i], ALL_SECTION_HEADINGS)) {
             break;
-
         }
 
-        sectionLines.push(lines[index]);
-
+        sectionLines.push(lines[i]);
     }
 
-    return sectionLines;
-
+    return sectionLines.filter(line => line.trim().length);
 }
+
+
 function uniqueRecords(records, key) {
     const seen = new Set();
     return records.filter(record => {

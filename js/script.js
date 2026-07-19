@@ -172,10 +172,8 @@ resumeInput.addEventListener("change", async () => {
     }
 
     catch (error) {
-
-        console.error(error);
-        alert("Error reading PDF.");
-
-    }
+    console.error(error);
+    alert("Error reading PDF.");
+}
 
 });
