@@ -11,12 +11,11 @@ function extractProjects(text) {
     }
 
     const projects = [];
-    let currentProject = null;
-    let projectHasBullets = false;  
 
-    // Keeps track of wrapped bullet lines.
-    lastWasBullet = false;
-    projectHasBullets = false;
+    let currentProject = null;
+    let lastWasBullet = false;
+    let projectHasBullets = false;
+
 
     // ============================
     // Helpers
@@ -61,6 +60,7 @@ function extractProjects(text) {
 
     function isTechnologyLine(line) {
 
+        // Explicit technology labels
         if (
             /^(technologies|technology|tech stack|stack|tools|built with)\s*:/i
                 .test(line)
@@ -68,11 +68,15 @@ function extractProjects(text) {
             return true;
         }
 
+
         const commaParts = line
             .split(",")
             .map(part => part.trim())
             .filter(Boolean);
 
+
+        // Example:
+        // Python, FastAPI, React, Three.js, MongoDB
         if (
             commaParts.length >= 3 &&
             line.length <= 250 &&
@@ -81,6 +85,9 @@ function extractProjects(text) {
             return true;
         }
 
+
+        // Example:
+        // Python, FastAPI, CNNs, Librosa
         if (
             commaParts.length >= 2 &&
             commaParts.every(
@@ -89,6 +96,7 @@ function extractProjects(text) {
         ) {
             return true;
         }
+
 
         return false;
     }
@@ -104,33 +112,38 @@ function extractProjects(text) {
             return false;
         }
 
+
         if (isBullet(line)) {
             return false;
         }
+
 
         if (isDateLine(line)) {
             return false;
         }
 
+
         if (isTechnologyLine(line)) {
             return false;
         }
+
 
         if (/^https?:\/\//i.test(line)) {
             return false;
         }
 
-        // Strong project title indicators.
+
+        // Strong project title separator
         //
         // Zeno — AI-Powered Learning Platform
         // SANA — AI-Powered Mental Health Platform
-        //
         if (/[|—–]/.test(line)) {
             return true;
         }
 
-        // If there is no current project yet,
-        // allow a normal short title.
+
+        // Allow a normal title only when
+        // there is no project yet.
         if (!currentProject) {
 
             return (
@@ -140,17 +153,9 @@ function extractProjects(text) {
             );
         }
 
-        /*
-         * Once a project has started, we should be
-         * MUCH more careful about creating another one.
-         *
-         * This prevents wrapped description lines such as:
-         *
-         * "tions and text-to-speech for natural voice interactions."
-         *
-         * from becoming projects.
-         */
 
+        // Once a project exists, don't randomly
+        // create another project from description text.
         return false;
     }
 
@@ -168,9 +173,11 @@ function extractProjects(text) {
             )
             .trim();
 
+
         if (!value) {
             return [];
         }
+
 
         return value
             .split(/,|\s*\|\s*/)
@@ -189,21 +196,27 @@ function extractProjects(text) {
             return;
         }
 
+
         currentProject.title =
             cleanProjectTitle(currentProject.title);
+
 
         currentProject.description =
             currentProject.description.trim();
 
+
         currentProject.technologies =
             [...new Set(currentProject.technologies)];
+
 
         currentProject.highlights =
             [...new Set(currentProject.highlights)];
 
+
         if (!currentProject.title) {
             return;
         }
+
 
         projects.push(currentProject);
     }
@@ -216,6 +229,7 @@ function extractProjects(text) {
     function startProject(title) {
 
         saveProject();
+
 
         currentProject = {
 
@@ -235,17 +249,20 @@ function extractProjects(text) {
 
         };
 
+
         lastWasBullet = false;
+        projectHasBullets = false;
     }
 
 
     // ============================
-    // Parse Lines
+    // Parse Project Lines
     // ============================
 
     lines.forEach(rawLine => {
 
         const line = rawLine.trim();
+
 
         if (!line) {
             return;
@@ -253,48 +270,42 @@ function extractProjects(text) {
 
 
         // ========================
-        // 1. BULLETS FIRST
+        // 1. BULLET
         // ========================
 
         if (isBullet(line)) {
 
-        if (currentProject) {
+            if (currentProject) {
 
-            const point = removeBullet(line);
+                const point = removeBullet(line);
 
-            if (point) {
 
-                currentProject.highlights.push(point);
+                if (point) {
 
-                currentProject.description +=
-                    point + " ";
+                    currentProject.highlights.push(point);
 
-                lastWasBullet = true;
 
-            // Technology section is now finished.
-                projectHasBullets = true;
+                    currentProject.description +=
+                        point + " ";
+
+
+                    lastWasBullet = true;
+
+
+                    // Technologies are finished
+                    // once bullets begin.
+                    projectHasBullets = true;
+                }
             }
+
+
+            return;
         }
 
-        return;
-}
-
 
         // ========================
-        // 2. WRAPPED BULLET LINE
+        // 2. WRAPPED BULLET
         // ========================
-
-        /*
-         * PDF extraction can remove the bullet from
-         * continuation lines.
-         *
-         * Example:
-         *
-         * • Developed a real-time 3D AI avatar...
-         *   tions and text-to-speech...
-         *
-         * The second line belongs to the previous bullet.
-         */
 
         if (
             currentProject &&
@@ -307,8 +318,9 @@ function extractProjects(text) {
             currentProject.description +=
                 line + " ";
 
-            // Do NOT create a new project.
+
             lastWasBullet = true;
+
 
             return;
         }
@@ -322,12 +334,16 @@ function extractProjects(text) {
             /https?:\/\/(?:www\.)?github\.com\/\S+/i
         );
 
+
         if (githubMatch && currentProject) {
 
             currentProject.github =
-                githubMatch[0].replace(/[),.;]+$/, "");
+                githubMatch[0]
+                    .replace(/[),.;]+$/, "");
+
 
             lastWasBullet = false;
+
 
             return;
         }
@@ -340,6 +356,7 @@ function extractProjects(text) {
         const urlMatch =
             line.match(/https?:\/\/\S+/i);
 
+
         if (
             urlMatch &&
             currentProject &&
@@ -347,9 +364,12 @@ function extractProjects(text) {
         ) {
 
             currentProject.live =
-                urlMatch[0].replace(/[),.;]+$/, "");
+                urlMatch[0]
+                    .replace(/[),.;]+$/, "");
+
 
             lastWasBullet = false;
+
 
             return;
         }
@@ -363,16 +383,18 @@ function extractProjects(text) {
             currentProject &&
             !projectHasBullets &&
             isTechnologyLine(line)
-        )   {
+        ) {
 
             currentProject.technologies.push(
                 ...extractTechnologyValues(line)
             );
 
+
             lastWasBullet = false;
 
+
             return;
-    }}
+        }
 
 
         // ========================
@@ -386,7 +408,9 @@ function extractProjects(text) {
                 currentProject.duration = line;
             }
 
+
             lastWasBullet = false;
+
 
             return;
         }
@@ -399,6 +423,7 @@ function extractProjects(text) {
         if (isLikelyProjectTitle(line)) {
 
             startProject(line);
+
 
             return;
         }
@@ -414,16 +439,23 @@ function extractProjects(text) {
                 line + " ";
         }
 
+
         lastWasBullet = false;
 
     });
 
 
-    // Save final project
+    // ============================
+    // Save Final Project
+    // ============================
+
     saveProject();
 
 
-    // Remove duplicates
+    // ============================
+    // Remove Duplicates
+    // ============================
+
     return uniqueRecords(
         projects,
         project => project.title
