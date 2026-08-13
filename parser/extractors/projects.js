@@ -11,12 +11,155 @@ function extractProjects(text) {
     }
 
     const projects = [];
-
     let currentProject = null;
+
+    // ----------------------------
+    // Helpers
+    // ----------------------------
+
+    function cleanProjectTitle(line) {
+
+        return line
+            .replace(/\s*(?:[-–—|]\s*)?github\s*$/i, "")
+            .replace(/\s*(?:[-–—|]\s*)?live\s*demo\s*$/i, "")
+            .replace(/\s{2,}/g, " ")
+            .trim();
+    }
+
+    function isBullet(line) {
+
+        return /^[•●▪◦o*\-]\s*/.test(line);
+    }
+
+    function isDateLine(line) {
+
+        return (
+            /\b(?:19|20)\d{2}\b/.test(line) &&
+            !/,/.test(line) &&
+            line.length < 60
+        );
+    }
+
+    // ----------------------------
+    // Detect Technology Lines
+    // ----------------------------
+
+    function isTechnologyLine(line) {
+
+        // Examples:
+        // Technologies: Python, React, MongoDB
+        // Tech Stack: Python, FastAPI
+        if (
+            /^(technologies|technology|tech stack|stack|tools|built with)\s*:/i
+                .test(line)
+        ) {
+            return true;
+        }
+
+        const commaParts = line
+            .split(",")
+            .map(part => part.trim())
+            .filter(Boolean);
+
+        // Technology lists are usually comma-separated.
+        if (
+            commaParts.length >= 3 &&
+            line.length <= 250 &&
+            !/[.!?]$/.test(line)
+        ) {
+            return true;
+        }
+
+        // Handles:
+        // Python, FastAPI, CNNs, Librosa, WebRTC, LLMs
+        if (
+            commaParts.length >= 2 &&
+            commaParts.every(
+                part => part.split(/\s+/).length <= 4
+            )
+        ) {
+            return true;
+        }
+
+        return false;
+    }
+
+    // ----------------------------
+    // Detect Project Titles
+    // ----------------------------
+
+    function isLikelyProjectTitle(line) {
+
+        if (
+            !line ||
+            isBullet(line) ||
+            isDateLine(line) ||
+            isTechnologyLine(line)
+        ) {
+            return false;
+        }
+
+        // URLs are not titles.
+        if (/^https?:\/\//i.test(line)) {
+            return false;
+        }
+
+        // Strong title separators:
+        //
+        // Zeno — AI Learning Platform
+        // Project | Website
+        // E-Commerce - Full Stack
+        if (/[|—–-]/.test(line)) {
+            return true;
+        }
+
+        // Normal short titles:
+        //
+        // Portfolio Website
+        // E-Commerce Website
+        // AI Resume Analyzer
+        return (
+            line.length <= 90 &&
+            line.split(/\s+/).length <= 12 &&
+            !/[.!?]$/.test(line)
+        );
+    }
+
+    // ----------------------------
+    // Extract Technologies
+    // ----------------------------
+
+    function extractTechnologyValues(line) {
+
+        const value = line
+            .replace(
+                /^(technologies|technology|tech stack|stack|tools|built with)\s*:/i,
+                ""
+            )
+            .trim();
+
+        if (!value) {
+            return [];
+        }
+
+        return value
+            .split(/,|\s*\|\s*/)
+            .map(item => item.trim())
+            .filter(Boolean);
+    }
+
+    // ----------------------------
+    // Save Current Project
+    // ----------------------------
 
     function saveProject() {
 
-        if (!currentProject) return;
+        if (!currentProject) {
+            return;
+        }
+
+        currentProject.title =
+            cleanProjectTitle(currentProject.title);
 
         currentProject.description =
             currentProject.description.trim();
@@ -27,136 +170,150 @@ function extractProjects(text) {
         currentProject.highlights =
             [...new Set(currentProject.highlights)];
 
-        projects.push(currentProject);
+        if (!currentProject.title) {
+            return;
+        }
 
+        projects.push(currentProject);
     }
 
-    lines.forEach(line => {
+    // ----------------------------
+    // Start New Project
+    // ----------------------------
 
-        line = line.trim();
+    function startProject(title) {
 
-        if (!line) return;
+        saveProject();
 
-        // -----------------------
-        // GitHub
-        // -----------------------
+        currentProject = {
 
-        const githubMatch =
-            line.match(/https?:\/\/(?:www\.)?github\.com\/\S+/i);
+            title: cleanProjectTitle(title),
 
-        if (githubMatch && currentProject) {
+            description: "",
 
-            currentProject.github = githubMatch[0];
+            technologies: [],
 
+            github: "",
+
+            live: "",
+
+            duration: "",
+
+            highlights: []
+
+        };
+    }
+
+    // ============================
+    // Parse Project Section
+    // ============================
+
+    lines.forEach(rawLine => {
+
+        const line = rawLine.trim();
+
+        if (!line) {
             return;
-
         }
 
         // -----------------------
-        // Live Website
+        // GitHub URL
+        // -----------------------
+
+        const githubMatch = line.match(
+            /https?:\/\/(?:www\.)?github\.com\/\S+/i
+        );
+
+        if (githubMatch && currentProject) {
+
+            currentProject.github =
+                githubMatch[0].replace(/[),.;]+$/, "");
+
+            return;
+        }
+
+        // -----------------------
+        // Live Website URL
         // -----------------------
 
         const urlMatch =
             line.match(/https?:\/\/\S+/i);
 
-        if (urlMatch &&
+        if (
+            urlMatch &&
             currentProject &&
-            !githubMatch) {
+            !githubMatch
+        ) {
 
-            currentProject.live = urlMatch[0];
+            currentProject.live =
+                urlMatch[0].replace(/[),.;]+$/, "");
 
             return;
-
         }
 
         // -----------------------
         // Technologies
         // -----------------------
 
-        if (/^technologies/i.test(line)) {
+        if (isTechnologyLine(line)) {
 
             if (currentProject) {
 
-                currentProject.technologies =
-                    extractTechnologies(line);
-
+                currentProject.technologies.push(
+                    ...extractTechnologyValues(line)
+                );
             }
 
             return;
-
         }
 
         // -----------------------
-        // Duration
+        // Duration / Year
         // -----------------------
 
-        if (/\b(?:19|20)\d{2}\b/.test(line)) {
+        if (isDateLine(line)) {
 
             if (currentProject) {
 
                 currentProject.duration = line;
-
             }
 
             return;
-
         }
 
         // -----------------------
         // Bullet Points
         // -----------------------
 
-        if (/^[•\-*]/.test(line)) {
+        if (isBullet(line)) {
 
             if (currentProject) {
 
                 const point = line
-                    .replace(/^[•\-*]\s*/, "")
+                    .replace(/^[•●▪◦o*\-]\s*/, "")
                     .trim();
 
-                currentProject.highlights.push(point);
+                if (point) {
 
-                currentProject.description += point + " ";
+                    currentProject.highlights.push(point);
 
+                    currentProject.description +=
+                        point + " ";
+                }
             }
 
             return;
-
         }
 
         // -----------------------
         // New Project
         // -----------------------
 
-        const isTitle =
-            line.length < 80 &&
-            !line.endsWith(".") &&
-            line.split(" ").length <= 8;
+        if (isLikelyProjectTitle(line)) {
 
-        if (isTitle) {
-
-            saveProject();
-
-            currentProject = {
-
-                title: line,
-
-                description: "",
-
-                technologies: [],
-
-                github: "",
-
-                live: "",
-
-                duration: "",
-
-                highlights: []
-
-            };
+            startProject(line);
 
             return;
-
         }
 
         // -----------------------
@@ -165,14 +322,17 @@ function extractProjects(text) {
 
         if (currentProject) {
 
-            currentProject.description += line + " ";
-
+            currentProject.description +=
+                line + " ";
         }
 
     });
 
+    // Save final project
     saveProject();
 
-    return projects;
-
+    return uniqueRecords(
+        projects,
+        project => project.title
+    );
 }
