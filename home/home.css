@@ -978,6 +978,57 @@ header {
     border-color: rgba(255,255,255,0.18);
 }
 
+/* =========================
+   REMOVE FILE
+========================= */
+
+.remove-file {
+    position: absolute;
+
+    bottom: 25px;
+    left: 50%;
+
+    transform: translateX(-50%);
+
+    padding: 8px 16px;
+
+    background: transparent;
+
+    border: none;
+
+    color: #f87171;
+
+    font-family: inherit;
+
+    font-size: 12px;
+
+    font-weight: 500;
+
+    cursor: pointer;
+
+    opacity: 0;
+
+    pointer-events: none;
+
+    transition:
+        color 0.25s ease,
+        opacity 0.25s ease;
+}
+
+.remove-file:hover {
+    color: #ff4d4d;
+
+    text-decoration: underline;
+}
+
+
+/* Show when file is selected */
+
+.upload-box.has-file .remove-file {
+    opacity: 1;
+
+    pointer-events: auto;
+}
 
 /* =========================================================
    SELECTED STATE
@@ -1032,6 +1083,8 @@ header {
 
     pointer-events: auto;
 }
+
+
 
 
 /* =========================================================

@@ -66,6 +66,7 @@ const resumeInput = document.getElementById("resumeInput");
 const fileName = document.getElementById("fileName");
 const fileSize = document.getElementById("fileSize");
 const uploadBox = document.getElementById("uploadBox");
+const removeFile = document.getElementById("removeFile");
 
 resumeInput.addEventListener("change", async () => {
 
@@ -326,5 +327,23 @@ resumeInput.addEventListener("change", async () => {
         alert("Error reading PDF.");
 
     }
+
+});
+
+// ============================
+// Remove Selected Resume
+// ============================
+
+removeFile.addEventListener("click", () => {
+
+    // Clear the selected file
+    resumeInput.value = "";
+
+    // Clear displayed file information
+    fileName.textContent = "";
+    fileSize.textContent = "";
+
+    // Return upload box to original state
+    uploadBox.classList.remove("has-file");
 
 });
