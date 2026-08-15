@@ -65,6 +65,7 @@ const resumeData = {
 const resumeInput = document.getElementById("resumeInput");
 const fileName = document.getElementById("fileName");
 const fileSize = document.getElementById("fileSize");
+const uploadBox = document.getElementById("uploadBox");
 
 resumeInput.addEventListener("change", async () => {
 
@@ -72,15 +73,59 @@ resumeInput.addEventListener("change", async () => {
 
     if (!file) return;
 
-    fileName.innerHTML = "✅ " + file.name;
-    fileSize.innerHTML = (file.size / 1024).toFixed(2) + " KB";
+
+    // ============================
+    // Check File Type
+    // ============================
 
     if (file.type !== "application/pdf") {
 
         alert("Please upload a PDF file.");
+
+        resumeInput.value = "";
+
         return;
 
     }
+
+
+    // ============================
+    // Check File Size
+    // ============================
+
+    const maxSize = 5 * 1024 * 1024; // 5 MB
+
+    if (file.size > maxSize) {
+
+        alert("File size must be less than 5 MB.");
+
+        resumeInput.value = "";
+
+        return;
+
+    }
+
+
+    // ============================
+    // Display Selected File
+    // ============================
+
+    fileName.textContent = file.name;
+
+    fileSize.textContent =
+        (file.size / 1024).toFixed(2) + " KB";
+
+
+    // ============================
+    // Change Upload Box UI
+    // ============================
+
+    uploadBox.classList.add("has-file");
+
+
+    // ============================
+    // Read PDF
+    // ============================
 
     try {
 
@@ -99,7 +144,11 @@ resumeInput.addEventListener("change", async () => {
 
         let resumeText = "";
 
-        for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+        for (
+            let pageNum = 1;
+            pageNum <= pdf.numPages;
+            pageNum++
+        ) {
 
             console.log("Reading Page :", pageNum);
 
@@ -107,16 +156,28 @@ resumeInput.addEventListener("change", async () => {
 
             const textContent = await page.getTextContent();
 
-            const pageText = reconstructPdfLines(textContent.items);
+            const pageText =
+                reconstructPdfLines(textContent.items);
 
             resumeText += pageText + "\n\n";
 
         }
 
+
+        // ============================
+        // RAW RESUME TEXT
+        // ============================
+
         console.log("=========== RAW RESUME ==========");
         console.log(resumeText);
 
+
+        // ============================
+        // INITIALIZE PARSER
+        // ============================
+
         initializeParser(resumeText);
+
 
         console.log("========== PARSER STATE ==========");
 
@@ -124,25 +185,69 @@ resumeInput.addEventListener("change", async () => {
 
         console.log("=================================");
 
+
+        // ============================
         // Extract Data
-        resumeData.name = extractName(ParserState.cleanedText);
-        resumeData.email = extractEmail(ParserState.cleanedText);
-        resumeData.phone = extractPhone(ParserState.cleanedText);
-        resumeData.linkedin = extractLinkedIn(ParserState.cleanedText);
-        resumeData.github = extractGitHub(ParserState.cleanedText);
-        resumeData.summary = extractSummary(ParserState.cleanedText);
-        resumeData.skills = extractSkills(ParserState.cleanedText);
-        resumeData.education = extractEducation(ParserState.cleanedText);
-        resumeData.experience = extractExperience(ParserState.cleanedText);
-        resumeData.projects = extractProjects(ParserState.cleanedText);
-        resumeData.certifications = extractCertifications(ParserState.cleanedText);
-        resumeData.languages = extractLanguages(ParserState.cleanedText);
-        resumeData.achievements = extractAchievements(ParserState.cleanedText);
-        resumeData.interests = extractInterests(ParserState.cleanedText);
-        const atsResult = ATS.calculateATSScore(resumeData);
+        // ============================
+
+        resumeData.name =
+            extractName(ParserState.cleanedText);
+
+        resumeData.email =
+            extractEmail(ParserState.cleanedText);
+
+        resumeData.phone =
+            extractPhone(ParserState.cleanedText);
+
+        resumeData.linkedin =
+            extractLinkedIn(ParserState.cleanedText);
+
+        resumeData.github =
+            extractGitHub(ParserState.cleanedText);
+
+        resumeData.summary =
+            extractSummary(ParserState.cleanedText);
+
+        resumeData.skills =
+            extractSkills(ParserState.cleanedText);
+
+        resumeData.education =
+            extractEducation(ParserState.cleanedText);
+
+        resumeData.experience =
+            extractExperience(ParserState.cleanedText);
+
+        resumeData.projects =
+            extractProjects(ParserState.cleanedText);
+
+        resumeData.certifications =
+            extractCertifications(ParserState.cleanedText);
+
+        resumeData.languages =
+            extractLanguages(ParserState.cleanedText);
+
+        resumeData.achievements =
+            extractAchievements(ParserState.cleanedText);
+
+        resumeData.interests =
+            extractInterests(ParserState.cleanedText);
+
+
+        // ============================
+        // ATS SCORE
+        // ============================
+
+        const atsResult =
+            ATS.calculateATSScore(resumeData);
+
+
+        // ============================
+        // CONSOLE OUTPUT
+        // ============================
 
         console.log("=================================");
         console.log("Extracted Resume Data");
+
         console.table(resumeData);
 
         console.log("Name :", resumeData.name);
@@ -152,28 +257,74 @@ resumeInput.addEventListener("change", async () => {
         console.log("Skills :", resumeData.skills);
         console.log("Education :", resumeData.education);
         console.log("Experience :", resumeData.experience);
+
         console.table(resumeData.experience);
+
         console.log("Projects :", resumeData.projects);
-        console.log("Certifications :",resumeData.certifications);
-        console.log("Languages :",resumeData.languages);
-        console.log("Achievements :",resumeData.achievements);
-        console.log("Interests :",resumeData.interests);
+        console.log(
+            "Certifications :",
+            resumeData.certifications
+        );
+
+        console.log(
+            "Languages :",
+            resumeData.languages
+        );
+
+        console.log(
+            "Achievements :",
+            resumeData.achievements
+        );
+
+        console.log(
+            "Interests :",
+            resumeData.interests
+        );
+
+
+        // ============================
+        // ATS RESULT
+        // ============================
 
         console.log("========== ATS RESULT ==========");
+
         console.log(atsResult);
 
-        console.log("ATS Score :", atsResult.totalScore);
-        console.log("Grade :", atsResult.grade);
-        console.log("Status :", atsResult.status);
-        console.log("Section Scores :", atsResult.sections);
-        console.log("Feedback :", atsResult.feedback);
+        console.log(
+            "ATS Score :",
+            atsResult.totalScore
+        );
+
+        console.log(
+            "Grade :",
+            atsResult.grade
+        );
+
+        console.log(
+            "Status :",
+            atsResult.status
+        );
+
+        console.log(
+            "Section Scores :",
+            atsResult.sections
+        );
+
+        console.log(
+            "Feedback :",
+            atsResult.feedback
+        );
+
         console.log("=================================");
 
     }
 
     catch (error) {
-    console.error(error);
-    alert("Error reading PDF.");
-}
+
+        console.error(error);
+
+        alert("Error reading PDF.");
+
+    }
 
 });

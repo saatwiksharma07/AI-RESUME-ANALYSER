@@ -123,52 +123,84 @@ AI Suggestions Ready
 
 </section>
 <!-- Resume Upload Section -->
-<section class="upload-section" >
-    <center>
+<!-- ================= RESUME UPLOAD ================= -->
 
-        <h2>Upload Your Resume</h2>
+<section class="upload-section">
 
-        <p class="upload-text">
-            Upload your resume in PDF format to receive an AI-powered analysis.
-        </p>
-    </center>
-<div class="upload-box">
+    <h2>Upload Your Resume</h2>
 
-    <input
-        type="file"
-        id="resumeInput"
-        accept=".pdf"
-        hidden>
+    <p class="upload-text">
+        Upload your resume in PDF format to receive an AI-powered analysis.
+    </p>
 
-    <label for="resumeInput" class="upload-area">
+    <div class="upload-box" id="uploadBox">
 
-        <div class="upload-icon">
-            <i class="fa-solid fa-cloud-arrow-up"></i>
+        <!-- Hidden file input -->
+        <input
+            type="file"
+            id="resumeInput"
+            accept=".pdf"
+            hidden
+        >
+
+        <!-- EMPTY STATE -->
+        <label for="resumeInput" class="upload-area" id="uploadArea">
+
+            <div class="upload-icon">
+                <i class="fa-solid fa-cloud-arrow-up"></i>
+            </div>
+
+            <h3>Drop your resume here</h3>
+
+            <p>or click to browse files</p>
+
+            <span class="upload-info">
+                PDF (Max 5 MB)
+            </span>
+
+            <span class="upload-btn">
+                Choose Resume
+            </span>
+
+        </label>
+
+
+        <!-- SELECTED FILE STATE -->
+        <div class="file-selected" id="fileSelected">
+
+            <div class="file-icon">
+                <i class="fa-solid fa-file-pdf"></i>
+            </div>
+
+            <div class="file-details">
+
+                <h3 id="fileName">
+                    Resume.pdf
+                </h3>
+
+                <p id="fileSize">
+                    0 KB
+                </p>
+
+            </div>
+
+            <div class="file-check">
+                <i class="fa-solid fa-check"></i>
+            </div>
+
         </div>
 
-        <h3>Drop your resume here</h3>
 
-        <p>or click to browse files</p>
-        <span class="upload-info">
-            PDF (Max 5 MB)
-        </span>
-        <span class="upload-btn">
-            Choose Resume
-        </span>
+        <!-- CHANGE FILE -->
+        <label
+            for="resumeInput"
+            class="change-file"
+            id="changeFile"
+        >
+            Change File
+        </label>
 
-       </label>
-
-        <div class="file-preview">
-
-        <p id="fileName">
-            No file selected
-        </p>
-
-        <p id="fileSize"></p>
-
-        </div>
-
-</div>
+    </div>
 
 </section>
 <section class="trusted">
