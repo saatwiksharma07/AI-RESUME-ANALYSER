@@ -2120,3 +2120,47 @@ header {
 
     transform: translateY(-2px);
 }
+
+/* =========================
+   DRAG & DROP STATE
+========================= */
+
+.upload-box.drag-over {
+
+    border-color: var(--primary);
+
+    border-style: solid;
+
+    background:
+        linear-gradient(
+            145deg,
+            rgba(99, 140, 255, 0.10),
+            rgba(99, 140, 255, 0.035)
+        );
+
+    box-shadow:
+        0 0 0 4px rgba(99, 140, 255, 0.08),
+        0 25px 70px rgba(99, 140, 255, 0.15);
+
+    transform: translateY(-3px);
+}
+
+
+/* Make upload icon react */
+
+.upload-box.drag-over .upload-icon {
+
+    transform: scale(1.08);
+
+    background: rgba(99, 140, 255, 0.16);
+
+    border-color: rgba(99, 140, 255, 0.35);
+}
+
+
+/* Slightly brighten the text */
+
+.upload-box.drag-over .upload-area h3 {
+
+    color: var(--primary-light);
+}

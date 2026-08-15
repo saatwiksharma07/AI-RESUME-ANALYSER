@@ -137,6 +137,8 @@ resumeInput.addEventListener("change", async () => {
         const pdf = await pdfjsLib.getDocument({
             data: typedArray
         }).promise;
+        
+        uploadBox.classList.add("has-file");
 
         console.log("=================================");
         console.log("PDF Loaded Successfully");
@@ -345,5 +347,51 @@ removeFile.addEventListener("click", () => {
 
     // Return upload box to original state
     uploadBox.classList.remove("has-file");
+
+});
+
+// ============================
+// Drag & Drop Resume Upload
+// ============================
+
+uploadBox.addEventListener("dragover", (event) => {
+
+    event.preventDefault();
+
+    uploadBox.classList.add("drag-over");
+
+});
+
+
+uploadBox.addEventListener("dragleave", () => {
+
+    uploadBox.classList.remove("drag-over");
+
+});
+
+
+uploadBox.addEventListener("drop", (event) => {
+
+    event.preventDefault();
+
+    uploadBox.classList.remove("drag-over");
+
+    const files = event.dataTransfer.files;
+
+    if (!files || files.length === 0) {
+        return;
+    }
+
+    const file = files[0];
+
+    // Put the dropped file into the file input
+    const dataTransfer = new DataTransfer();
+
+    dataTransfer.items.add(file);
+
+    resumeInput.files = dataTransfer.files;
+
+    // Trigger the same logic used by normal file selection
+    resumeInput.dispatchEvent(new Event("change"));
 
 });
