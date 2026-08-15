@@ -1091,6 +1091,83 @@ header {
     pointer-events: auto;
 }
 
+/* =========================
+   ANALYZE RESUME BUTTON
+========================= */
+
+.analyze-btn {
+    position: absolute;
+
+    bottom: 25px;
+    right: 25px;
+
+    padding: 10px 18px;
+
+    border: none;
+
+    border-radius: 9px;
+
+    background: var(--primary);
+
+    color: white;
+
+    font-family: inherit;
+
+    font-size: 12px;
+
+    font-weight: 600;
+
+    cursor: pointer;
+
+    opacity: 0;
+
+    pointer-events: none;
+
+    box-shadow:
+        0 8px 22px rgba(99, 140, 255, 0.20);
+
+    transition:
+        opacity 0.25s ease,
+        transform 0.25s ease,
+        background 0.25s ease,
+        box-shadow 0.25s ease;
+}
+
+
+/* Show button when file exists */
+
+.upload-box.has-file .analyze-btn {
+    opacity: 1;
+
+    pointer-events: auto;
+}
+
+
+/* Hover */
+
+.analyze-btn:hover {
+    background: var(--primary-light);
+
+    transform: translateY(-2px);
+
+    box-shadow:
+        0 12px 30px rgba(99, 140, 255, 0.30);
+}
+
+
+/* =========================
+   ANALYZING STATE
+========================= */
+
+.analyze-btn.analyzing {
+    cursor: wait;
+
+    opacity: 0.75;
+
+    pointer-events: none;
+}
+
+
 /* =========================================================
    SELECTED STATE
 ========================================================= */
