@@ -1,15 +1,27 @@
 // ============================================
-// LEGACY ATS COMPATIBILITY FILE
+// ATS COMPATIBILITY LOADER
 // ============================================
 //
-// The project now uses ats/scoring.js as the
-// single scoring engine.
-//
-// This file is intentionally kept as a small
-// compatibility layer because home.html may still
-// load it in older local copies of the project.
-//
-// DO NOT add scoring rules here.
+// The scoring engine now lives in scoring.js.
+// This file is kept as a lightweight compatibility
+// layer and connects the live GitHub analyzer.
 // ============================================
 
-console.log("ATS legacy engine disabled. Using scoring.js v2.");
+(function loadGitHubBridge() {
+
+    const script = document.createElement("script");
+
+    script.src = "../github/bridge.js";
+    script.async = false;
+
+    script.onload = () => {
+        console.log("GitHub scoring bridge loaded.");
+    };
+
+    script.onerror = () => {
+        console.warn("GitHub scoring bridge could not be loaded.");
+    };
+
+    document.head.appendChild(script);
+
+})();
