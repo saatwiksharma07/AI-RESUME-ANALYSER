@@ -441,11 +441,7 @@ analyzeBtn.addEventListener(
             // ATS SCORE
             // =================================================
 
-            latestATSResult =
-                ATS.calculateATSScore(
-                    resumeData
-                );
-
+            latestATSResult = calculateFullATSScore( resumeData );
 
             // =================================================
             // DISPLAY EXTRACTED DATA IN CONSOLE
@@ -553,7 +549,7 @@ analyzeBtn.addEventListener(
 
             console.log(
                 "ATS Score :",
-                latestATSResult.totalScore
+                latestATSResult.total
             );
 
             console.log(
