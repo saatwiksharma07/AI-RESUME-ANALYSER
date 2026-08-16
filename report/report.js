@@ -1,8 +1,9 @@
 // ============================================
-// LIVE ANALYSIS REPORT UI
+// GO RESUME ANALYZER — REPORT UI V2
 // ============================================
-// Shows the ATS result and live GitHub evidence.
-// Includes resume-project -> GitHub repository matches.
+// Displays two separate scores:
+// 1. ATS Resume Score — resume-document quality
+// 2. Career Profile Score — candidate strength + evidence
 // ============================================
 
 (function installAnalysisReport() {
@@ -19,14 +20,18 @@
 
     function prettyName(key) {
         const names = {
-            projects: "Projects",
-            experience: "Experience",
+            contact: "Contact",
+            structure: "Structure",
+            summary: "Summary",
             skills: "Skills",
+            experience: "Experience",
+            projects: "Projects",
+            achievements: "Achievements",
+            education: "Education",
+            certifications: "Certifications",
             github: "GitHub",
             linkedin: "LinkedIn",
-            content: "Resume Content",
-            education: "Education",
-            certifications: "Certifications"
+            educationCertifications: "Education + Certifications"
         };
         return names[key] || key;
     }
@@ -37,22 +42,25 @@
         const style = document.createElement("style");
         style.id = "goResumeReportStyles";
         style.textContent = `
-            #${REPORT_ID}{width:min(1120px,calc(100% - 40px));margin:40px auto 80px;padding:34px;border:1px solid rgba(255,255,255,.10);border-radius:24px;background:rgba(11,18,32,.88);box-shadow:0 24px 70px rgba(0,0,0,.28);color:#fff;display:none}
+            #${REPORT_ID}{width:min(1180px,calc(100% - 40px));margin:42px auto 90px;padding:34px;border:1px solid rgba(255,255,255,.10);border-radius:26px;background:rgba(11,18,32,.94);box-shadow:0 28px 90px rgba(0,0,0,.30);color:#fff;display:none;font-family:inherit}
             #${REPORT_ID}.visible{display:block}
-            .gr-header{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;margin-bottom:28px}
-            .gr-eyebrow{font-size:12px;letter-spacing:.16em;text-transform:uppercase;opacity:.62;margin-bottom:8px}
-            .gr-title{margin:0;font-size:30px}.gr-subtitle{margin:8px 0 0;opacity:.68}
-            .gr-score{min-width:150px;text-align:center;padding:18px 20px;border:1px solid rgba(255,255,255,.10);border-radius:18px;background:rgba(255,255,255,.045)}
-            .gr-score-number{font-size:42px;font-weight:800;line-height:1}.gr-score-label{margin-top:7px;font-size:13px;opacity:.65}
-            .gr-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+            .gr-top{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;margin-bottom:26px}
+            .gr-eyebrow{font-size:11px;letter-spacing:.18em;text-transform:uppercase;opacity:.55;margin-bottom:8px}
+            .gr-title{margin:0;font-size:32px;line-height:1.15}.gr-subtitle{margin:9px 0 0;opacity:.65;font-size:14px}
+            .gr-score-pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;min-width:360px}
+            .gr-score-box{padding:18px 20px;border:1px solid rgba(255,255,255,.10);border-radius:18px;background:rgba(255,255,255,.045)}
+            .gr-score-box.primary{background:linear-gradient(135deg,rgba(95,140,255,.15),rgba(124,92,255,.10))}
+            .gr-score-number{font-size:36px;font-weight:850;line-height:1}.gr-score-label{font-size:12px;margin-top:7px;opacity:.58}.gr-score-grade{font-size:12px;margin-top:5px;opacity:.78}
+            .gr-section{margin-top:24px}.gr-section-head{display:flex;justify-content:space-between;align-items:end;margin-bottom:12px}.gr-section h3{margin:0;font-size:19px}.gr-section-note{font-size:12px;opacity:.5}
+            .gr-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
             .gr-card,.gr-panel{border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.035)}
-            .gr-card{padding:18px;border-radius:16px}.gr-card-top{display:flex;justify-content:space-between;gap:12px;margin-bottom:12px}.gr-card-name{font-weight:600}.gr-card-score{font-weight:800}
-            .gr-bar{height:7px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}.gr-bar-fill{height:100%;border-radius:inherit;background:linear-gradient(90deg,#5f8cff,#7c5cff)}
-            .gr-bottom{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:18px}.gr-panel{padding:22px;border-radius:18px}.gr-panel h3{margin:0 0 15px;font-size:17px}.gr-list{margin:0;padding-left:20px}.gr-list li{margin:8px 0;opacity:.82;line-height:1.45}
-            .gr-github-metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.gr-metric{padding:12px;border-radius:12px;background:rgba(255,255,255,.04)}.gr-metric-value{display:block;font-size:20px;font-weight:800}.gr-metric-label{display:block;margin-top:3px;font-size:11px;opacity:.55}
-            .gr-projects{margin-top:18px}.gr-match{padding:15px 0;border-top:1px solid rgba(255,255,255,.08)}.gr-match:first-child{border-top:0;padding-top:0}.gr-match-head{display:flex;justify-content:space-between;gap:16px;align-items:center}.gr-match-title{font-weight:700}.gr-match-repo{font-size:13px;opacity:.65;margin-top:4px}.gr-confidence{font-weight:800;white-space:nowrap}.gr-match-reasons{margin:8px 0 0;padding-left:18px}.gr-match-reasons li{font-size:12px;opacity:.65;margin:4px 0}
-            @media(max-width:850px){.gr-grid{grid-template-columns:repeat(2,1fr)}.gr-bottom{grid-template-columns:1fr}.gr-header{align-items:flex-start;flex-direction:column}}
-            @media(max-width:520px){#${REPORT_ID}{width:calc(100% - 24px);padding:22px}.gr-grid{grid-template-columns:1fr}.gr-github-metrics{grid-template-columns:repeat(2,1fr)}.gr-match-head{align-items:flex-start;flex-direction:column}}
+            .gr-card{padding:16px;border-radius:15px}.gr-card-top{display:flex;justify-content:space-between;gap:10px;margin-bottom:11px}.gr-card-name{font-weight:600;font-size:14px}.gr-card-score{font-weight:800;font-size:13px;white-space:nowrap}.gr-bar{height:6px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}.gr-bar-fill{height:100%;border-radius:inherit;background:linear-gradient(90deg,#5f8cff,#7c5cff)}
+            .gr-bottom{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:18px}.gr-panel{padding:21px;border-radius:18px}.gr-panel h3{margin:0 0 13px;font-size:16px}.gr-list{margin:0;padding-left:19px}.gr-list li{margin:7px 0;opacity:.78;line-height:1.45;font-size:13px}
+            .gr-metrics{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}.gr-metric{padding:13px;border-radius:12px;background:rgba(255,255,255,.04)}.gr-metric-value{display:block;font-size:21px;font-weight:800}.gr-metric-label{display:block;margin-top:3px;font-size:10px;opacity:.52;text-transform:uppercase;letter-spacing:.05em}
+            .gr-projects{margin-top:16px}.gr-match{padding:14px 0;border-top:1px solid rgba(255,255,255,.08)}.gr-match:first-child{border-top:0;padding-top:0}.gr-match-head{display:flex;justify-content:space-between;gap:16px;align-items:center}.gr-match-title{font-weight:700;font-size:14px}.gr-match-repo{font-size:12px;opacity:.55;margin-top:4px}.gr-confidence{font-weight:800;font-size:13px;white-space:nowrap}.gr-match-reasons{margin:7px 0 0;padding-left:17px}.gr-match-reasons li{font-size:11px;opacity:.58;margin:3px 0}
+            .gr-empty{margin:0;opacity:.58;font-size:13px}.gr-live-badge{display:inline-flex;align-items:center;gap:6px;font-size:11px;padding:5px 9px;border-radius:999px;background:rgba(75,210,140,.10);border:1px solid rgba(75,210,140,.20);opacity:.9}
+            @media(max-width:900px){.gr-grid{grid-template-columns:repeat(2,1fr)}.gr-score-pair{min-width:0}.gr-top{flex-direction:column}.gr-score-pair{width:100%}.gr-metrics{grid-template-columns:repeat(3,1fr)}}
+            @media(max-width:620px){#${REPORT_ID}{width:calc(100% - 24px);padding:21px}.gr-grid{grid-template-columns:1fr}.gr-bottom{grid-template-columns:1fr}.gr-score-pair{grid-template-columns:1fr}.gr-metrics{grid-template-columns:repeat(2,1fr)}.gr-match-head{align-items:flex-start;flex-direction:column}}
         `;
         document.head.appendChild(style);
     }
@@ -65,37 +73,44 @@
         container.id = REPORT_ID;
         container.setAttribute("aria-live", "polite");
         const uploadSection = document.getElementById("upload");
-        if (uploadSection && uploadSection.parentNode) {
-            uploadSection.parentNode.insertBefore(container, uploadSection.nextSibling);
-        } else {
-            document.body.appendChild(container);
-        }
+        if (uploadSection && uploadSection.parentNode) uploadSection.parentNode.insertBefore(container, uploadSection.nextSibling);
+        else document.body.appendChild(container);
         return container;
+    }
+
+    function maxForCareer(key) {
+        const max = { experience:25, projects:25, skills:15, github:15, linkedin:10, achievements:5, educationCertifications:5 };
+        return max[key] || 0;
+    }
+
+    function maxForResume(key) {
+        const max = { contact:5, structure:10, summary:10, skills:15, experience:20, projects:20, achievements:10, education:5, certifications:5 };
+        return max[key] || 0;
+    }
+
+    function renderCards(sections, maxFn) {
+        return Object.entries(sections || {}).map(([key, value]) => {
+            const numeric = Number(value || 0);
+            const max = maxFn(key);
+            if (!max) return "";
+            const percent = Math.max(0, Math.min(100, numeric / max * 100));
+            return `<div class="gr-card"><div class="gr-card-top"><span class="gr-card-name">${escapeHTML(prettyName(key))}</span><span class="gr-card-score">${numeric}/${max}</span></div><div class="gr-bar"><div class="gr-bar-fill" style="width:${percent}%"></div></div></div>`;
+        }).join("");
+    }
+
+    function renderList(items, fallback) {
+        const rows = (items || []).slice(0, 8).map(item => `<li>${escapeHTML(item)}</li>`).join("");
+        return rows || `<li>${escapeHTML(fallback)}</li>`;
     }
 
     function renderProjectMatches(matches) {
         if (!matches || !matches.length) {
-            return `<div class="gr-panel gr-projects"><h3>Resume ↔ GitHub Project Verification</h3><p style="opacity:.65;margin:0">No resume projects could be confidently matched to public GitHub repositories.</p></div>`;
+            return `<div class="gr-panel gr-projects"><h3>Resume ↔ GitHub Project Verification</h3><p class="gr-empty">No resume projects could be confidently matched to public GitHub repositories.</p></div>`;
         }
 
         const rows = matches.slice(0, 8).map(match => {
-            const reasons = (match.reasons || [])
-                .slice(0, 4)
-                .map(reason => `<li>${escapeHTML(reason)}</li>`)
-                .join("");
-
-            return `
-                <div class="gr-match">
-                    <div class="gr-match-head">
-                        <div>
-                            <div class="gr-match-title">${escapeHTML(match.projectTitle)}</div>
-                            <div class="gr-match-repo">GitHub: ${escapeHTML(match.repository)}</div>
-                        </div>
-                        <div class="gr-confidence">${escapeHTML(match.confidence)}% match</div>
-                    </div>
-                    <ul class="gr-match-reasons">${reasons}</ul>
-                </div>
-            `;
+            const reasons = (match.reasons || []).slice(0, 4).map(reason => `<li>${escapeHTML(reason)}</li>`).join("");
+            return `<div class="gr-match"><div class="gr-match-head"><div><div class="gr-match-title">${escapeHTML(match.projectTitle)}</div><div class="gr-match-repo">GitHub: ${escapeHTML(match.repository)}</div></div><div class="gr-confidence">${escapeHTML(match.confidence)}% match</div></div><ul class="gr-match-reasons">${reasons}</ul></div>`;
         }).join("");
 
         return `<div class="gr-panel gr-projects"><h3>Resume ↔ GitHub Project Verification</h3>${rows}</div>`;
@@ -105,43 +120,60 @@
         if (!result || typeof result.total !== "number") return;
 
         const container = ensureContainer();
-        const sections = result.sections || {};
-        const github = result.githubAnalysis;
-        const githubMetrics = github && github.metrics || {};
-
-        const sectionCards = Object.entries(sections).map(([key, value]) => {
-            const numeric = Number(value || 0);
-            const max = key === "projects" ? 20 : key === "experience" ? 20 : key === "skills" ? 15 : key === "github" ? 15 : key === "linkedin" ? 10 : key === "content" ? 10 : 5;
-            const percent = Math.max(0, Math.min(100, numeric / max * 100));
-            return `<div class="gr-card"><div class="gr-card-top"><span class="gr-card-name">${escapeHTML(prettyName(key))}</span><span class="gr-card-score">${numeric}/${max}</span></div><div class="gr-bar"><div class="gr-bar-fill" style="width:${percent}%"></div></div></div>`;
-        }).join("");
-
-        const feedback = (result.feedback || []).slice(0, 8).map(item => `<li>${escapeHTML(item)}</li>`).join("");
-        const strengths = (github && github.strengths || []).slice(0, 6).map(item => `<li>${escapeHTML(item)}</li>`).join("");
-
-        const metrics = github ? `
-            <div class="gr-panel">
-                <h3>Live GitHub Analysis</h3>
-                <div class="gr-github-metrics">
-                    <div class="gr-metric"><span class="gr-metric-value">${escapeHTML(githubMetrics.publicRepos ?? 0)}</span><span class="gr-metric-label">Public repos</span></div>
-                    <div class="gr-metric"><span class="gr-metric-value">${escapeHTML(githubMetrics.followers ?? 0)}</span><span class="gr-metric-label">Followers</span></div>
-                    <div class="gr-metric"><span class="gr-metric-value">${escapeHTML(githubMetrics.totalStars ?? 0)}</span><span class="gr-metric-label">Stars</span></div>
-                    <div class="gr-metric"><span class="gr-metric-value">${escapeHTML(githubMetrics.matchedResumeProjects ?? 0)}</span><span class="gr-metric-label">Verified projects</span></div>
-                </div>
-            </div>` : "";
+        const resumeResult = result.resumeScoreResult || {};
+        const careerResult = result.careerProfileResult || result;
+        const github = result.githubAnalysis || null;
+        const metrics = github && github.metrics || {};
+        const resumeScore = Number(result.resumeScore ?? resumeResult.total ?? 0);
+        const careerScore = Number(result.careerProfileScore ?? result.total ?? 0);
+        const careerGrade = careerResult.grade || result.grade || "";
+        const careerStatus = careerResult.status || result.status || "Analysis complete";
 
         container.innerHTML = `
-            <div class="gr-header">
-                <div><div class="gr-eyebrow">Resume Analysis</div><h2 class="gr-title">Your Career Profile Score</h2><p class="gr-subtitle">${escapeHTML(result.status || "Analysis complete")} · Grade ${escapeHTML(result.grade || "")}</p></div>
-                <div class="gr-score"><div class="gr-score-number">${escapeHTML(result.total)}</div><div class="gr-score-label">out of 100</div></div>
+            <div class="gr-top">
+                <div>
+                    <div class="gr-eyebrow">Resume Analysis</div>
+                    <h2 class="gr-title">Your Resume & Career Profile</h2>
+                    <p class="gr-subtitle">${escapeHTML(careerStatus)} · Career Profile Grade ${escapeHTML(careerGrade)}</p>
+                </div>
+                <div class="gr-score-pair">
+                    <div class="gr-score-box"><div class="gr-score-number">${escapeHTML(resumeScore)}</div><div class="gr-score-label">ATS Resume Score / 100</div><div class="gr-score-grade">Document quality</div></div>
+                    <div class="gr-score-box primary"><div class="gr-score-number">${escapeHTML(careerScore)}</div><div class="gr-score-label">Career Profile Score / 100</div><div class="gr-score-grade">Skills + evidence + profile</div></div>
+                </div>
             </div>
-            <div class="gr-grid">${sectionCards}</div>
+
+            <div class="gr-section">
+                <div class="gr-section-head"><h3>ATS Resume Score</h3><span class="gr-section-note">How strong the resume document is</span></div>
+                <div class="gr-grid">${renderCards(resumeResult.sections, maxForResume)}</div>
+            </div>
+
+            <div class="gr-section">
+                <div class="gr-section-head"><h3>Career Profile Score</h3><span class="gr-section-note">How strongly the candidate is supported by evidence</span></div>
+                <div class="gr-grid">${renderCards(result.sections, maxForCareer)}</div>
+            </div>
+
             <div class="gr-bottom">
-                <div class="gr-panel"><h3>What to improve</h3><ul class="gr-list">${feedback || "<li>Your current profile has no major rule-based warnings.</li>"}</ul></div>
-                <div class="gr-panel"><h3>GitHub strengths</h3><ul class="gr-list">${strengths || "<li>Live GitHub analysis will appear here when a public profile is available.</li>"}</ul></div>
+                <div class="gr-panel"><h3>What to improve</h3><ul class="gr-list">${renderList(result.feedback, "Your current profile has no major rule-based warnings.")}</ul></div>
+                <div class="gr-panel"><h3>Resume-specific improvements</h3><ul class="gr-list">${renderList(resumeResult.feedback, "The resume structure and content are in good shape.")}</ul></div>
             </div>
-            ${metrics}
-            ${github ? renderProjectMatches(github.projectMatches) : ""}
+
+            ${github ? `
+            <div class="gr-section">
+                <div class="gr-section-head"><h3>Live GitHub Evidence</h3><span class="gr-live-badge">● Verified from public GitHub</span></div>
+                <div class="gr-panel">
+                    <div class="gr-metrics">
+                        <div class="gr-metric"><span class="gr-metric-value">${escapeHTML(metrics.publicRepos ?? 0)}</span><span class="gr-metric-label">Public repos</span></div>
+                        <div class="gr-metric"><span class="gr-metric-value">${escapeHTML(metrics.followers ?? 0)}</span><span class="gr-metric-label">Followers</span></div>
+                        <div class="gr-metric"><span class="gr-metric-value">${escapeHTML(metrics.totalStars ?? 0)}</span><span class="gr-metric-label">Stars</span></div>
+                        <div class="gr-metric"><span class="gr-metric-value">${escapeHTML(metrics.readmeCoverage ?? 0)}%</span><span class="gr-metric-label">README coverage</span></div>
+                        <div class="gr-metric"><span class="gr-metric-value">${escapeHTML(metrics.matchedResumeProjects ?? 0)}</span><span class="gr-metric-label">Verified projects</span></div>
+                    </div>
+                </div>
+            </div>
+            ${renderProjectMatches(github.projectMatches)}
+            ` : `
+            <div class="gr-section"><div class="gr-panel"><h3>GitHub Verification</h3><p class="gr-empty">Live GitHub verification is still running or a public GitHub profile was not available.</p></div></div>
+            `}
         `;
 
         container.classList.add("visible");
@@ -157,7 +189,7 @@
         let attempts = 0;
 
         const timer = setInterval(() => {
-            attempts += 1;
+            attempts++;
             try {
                 if (typeof latestATSResult === "undefined" || !latestATSResult) {
                     if (attempts > 120) clearInterval(timer);
@@ -166,10 +198,12 @@
 
                 const result = latestATSResult;
                 const signature = JSON.stringify({
-                    total: result.total,
-                    github: result.sections && result.sections.github,
-                    feedback: result.feedback && result.feedback.length,
-                    projectMatches: result.githubAnalysis && result.githubAnalysis.projectMatches
+                    resumeScore: result.resumeScore,
+                    careerScore: result.careerProfileScore ?? result.total,
+                    githubScore: result.sections && result.sections.github,
+                    githubAvailable: Boolean(result.githubAnalysis),
+                    projectMatches: result.githubAnalysis && result.githubAnalysis.projectMatches,
+                    feedback: result.feedback && result.feedback.length
                 });
 
                 if (signature !== lastSignature) {
@@ -177,8 +211,8 @@
                     render(result);
                 }
 
-                if (attempts > 240) clearInterval(timer);
-            } catch (error) {}
+                if (attempts > 300) clearInterval(timer);
+            } catch (_) {}
         }, 500);
     }
 
