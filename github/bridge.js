@@ -1,7 +1,8 @@
 // ============================================
-// GitHub Analyzer Bridge V2
+// GitHub Analyzer Bridge V3
 // ============================================
 // Connects live GitHub evidence to the scoring engine.
+// A GitHub API failure must never be treated as a zero score.
 // ============================================
 
 (function installGitHubAnalyzerBridge() {
@@ -13,12 +14,16 @@
             analyzerLoaded = true;
             return;
         }
+
         const script = document.createElement("script");
         script.src = "../github/analyzer-v4.js";
         script.async = false;
         script.dataset.githubAnalyzer = "true";
-        script.onload = () => { analyzerLoaded = true; console.log("GitHub analyzer V4 loaded."); };
-        script.onerror = () => console.warn("GitHub analyzer V4 could not be loaded.");
+        script.onload = () => {
+            analyzerLoaded = true;
+            console.log("GitHub analyzer V5 loaded through bridge.");
+        };
+        script.onerror = () => console.warn("GitHub analyzer could not be loaded.");
         document.head.appendChild(script);
     }
 
@@ -37,16 +42,21 @@
                 .then(githubAnalysis => {
                     const updatedResult = applyGitHubAnalysisToATSResult(result, githubAnalysis);
                     updatedResult.githubAnalysis = githubAnalysis;
-                    updatedResult.careerProfileScore = updatedResult.total;
 
-                    try { latestATSResult = updatedResult; } catch (_) {}
+                    if (githubAnalysis && githubAnalysis.available) {
+                        updatedResult.careerProfileScore = updatedResult.total;
+                        try { latestATSResult = updatedResult; } catch (_) {}
 
-                    console.log("LIVE GITHUB ANALYSIS COMPLETE");
-                    console.log("GitHub Score:", updatedResult.sections.github, "/ 15");
-                    console.log("Career Profile Score:", updatedResult.total, "/ 100");
-                    console.log("ATS Resume Score:", updatedResult.resumeScore, "/ 100");
-                    console.log("GitHub Metrics:", githubAnalysis.metrics);
-                    console.log("Project Matches:", githubAnalysis.projectMatches);
+                        console.log("LIVE GITHUB ANALYSIS COMPLETE");
+                        console.log("GitHub Score:", updatedResult.sections.github, "/ 15");
+                        console.log("Career Profile Score:", updatedResult.total, "/ 100");
+                        console.log("ATS Resume Score:", updatedResult.resumeScore ?? updatedResult.total, "/ 100");
+                        console.log("GitHub Metrics:", githubAnalysis.metrics);
+                        console.log("Project Matches:", githubAnalysis.projectMatches);
+                    } else {
+                        console.warn("LIVE GITHUB VERIFICATION UNAVAILABLE:", ...(githubAnalysis.feedback || ["Unknown GitHub error."]));
+                        console.log("Resume score retained; GitHub points were NOT set to zero.");
+                    }
                 })
                 .catch(error => console.warn("Live GitHub analysis failed:", error));
 
@@ -54,10 +64,11 @@
         };
 
         scoringPatched = true;
-        console.log("Live GitHub scoring V4 connected to ATS engine.");
+        console.log("Live GitHub scoring bridge V3 connected.");
     }
 
     loadAnalyzer();
+
     const timer = setInterval(() => {
         patchScoring();
         if (scoringPatched) clearInterval(timer);
