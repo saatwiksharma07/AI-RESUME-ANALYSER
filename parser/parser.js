@@ -264,13 +264,38 @@ function getSectionLines(text, sectionName) {
 
     for (let i = startIndex + 1; i < lines.length; i++) {
 
-        if (isHeading(lines[i], ALL_SECTION_HEADINGS)) {
-            break;
-        }
+    const currentLine = lines[i].trim();
 
-        sectionLines.push(lines[i]);
+    // ========================================
+    // Ignore category labels INSIDE Skills
+    // ========================================
+
+    if (
+        sectionName === "skills" &&
+        /^(languages|frameworks\s*&\s*backend|frameworks\s+and\s+backend|ai\s*&\s*machine\s+learning|ai\s+and\s+machine\s+learning|libraries|databases\s*&\s*deployment|databases\s+and\s+deployment|relevant\s+coursework|coursework)\s*:/i.test(currentLine)
+    ) {
+
+        sectionLines.push(currentLine);
+
+        continue;
+
     }
 
+
+    // ========================================
+    // Real resume section
+    // ========================================
+
+    if (isHeading(currentLine, ALL_SECTION_HEADINGS)) {
+
+        break;
+
+    }
+
+
+    sectionLines.push(currentLine);
+
+}
     return sectionLines.filter(line => line.trim().length);
 }
 
