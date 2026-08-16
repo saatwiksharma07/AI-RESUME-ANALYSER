@@ -1,539 +1,209 @@
 // ============================================
-// CAREER / ATS SCORING ENGINE
+// GO RESUME ANALYZER — SCORING ENGINE V2
 // ============================================
+// Two separate scores:
+// 1) ATS Resume Score: quality of the resume document.
+// 2) Career Profile Score: strength + evidence of the candidate profile.
 //
-// Projects & Technical Proof   20
-// Experience                   20
-// Skills                       15
-// GitHub                       15
-// LinkedIn                     10
-// Resume Content               10
-// Education                     5
-// Certifications                5
-//                              ---
-//                              100
-//
-// GitHub and LinkedIn are currently scored from
-// information available in the parsed resume.
-// Full live-profile analysis will be added as a
-// separate integration layer later.
+// Presence alone never earns full credit. Evidence quality matters.
+// GitHub/LinkedIn are external verification layers, not resume-quality signals.
+// The existing GitHub bridge can replace the GitHub component after live analysis.
 // ============================================
 
-const ATS_SCORING = {
-    projects: 20,
-    experience: 20,
-    skills: 15,
-    github: 15,
-    linkedin: 10,
-    content: 10,
-    education: 5,
-    certifications: 5
+const ATS_SCORING_V2 = {
+    resume: { contact: 5, structure: 10, summary: 10, skills: 15, experience: 20, projects: 20, achievements: 10, education: 5, certifications: 5 },
+    career: { experience: 25, projects: 25, skills: 15, github: 15, linkedin: 10, achievements: 5, educationCertifications: 5 }
 };
 
-function hasItems(value) {
-    return Array.isArray(value) && value.length > 0;
+function v2Text(value) { return value === null || value === undefined ? "" : String(value).trim(); }
+function v2Items(value) { return Array.isArray(value) ? value : []; }
+function v2TextArray(value) { return v2Items(value).map(v2Text).filter(Boolean); }
+function v2Combined(value) { return JSON.stringify(value || []).toLowerCase(); }
+function v2HasUrl(value, host = "") { const t = v2Text(value).toLowerCase(); return !!t && (host ? t.includes(host) : /^https?:\/\//.test(t)); }
+function v2Words(text) { return v2Text(text).split(/\s+/).filter(Boolean).length; }
+function v2Metric(text) { return /\b\d+(?:\.\d+)?\s*(%|x|k|m|users?|clients?|customers?|requests?|records?|ms|seconds?|minutes?|hours?|days?|months?|projects?|tasks?)\b/i.test(text) || /\b\d+\s*\+/i.test(text); }
+function v2Matches(text, words) { const t = v2Text(text).toLowerCase(); return words.filter(w => t.includes(w)).length; }
+function v2Clamp(value, max) { return Math.max(0, Math.min(max, Math.round(value))); }
+function v2Grade(score) { return score >= 90 ? "A+" : score >= 85 ? "A" : score >= 75 ? "B" : score >= 65 ? "C" : score >= 50 ? "D" : "F"; }
+function v2Status(score) { return score >= 90 ? "Excellent" : score >= 80 ? "Very Good" : score >= 70 ? "Good" : score >= 60 ? "Needs Improvement" : "Needs Major Improvement"; }
+function v2Result(score, maxScore, feedback = []) { return { score: v2Clamp(score, maxScore), maxScore, feedback: [...new Set(feedback)] }; }
+
+function v2ScoreContact(resume) {
+    let score = 0; const f = [];
+    if (v2Text(resume.name)) score++; else f.push("Add your full name clearly at the top of the resume.");
+    if (v2Text(resume.email).includes("@")) score++; else f.push("Add a professional email address.");
+    if (v2Text(resume.phone)) score++; else f.push("Add a reachable phone number.");
+    if (v2HasUrl(resume.linkedin, "linkedin.com/")) score++; else f.push("Add a LinkedIn profile URL.");
+    if (v2HasUrl(resume.github, "github.com/")) score++; else f.push("Add a GitHub profile URL.");
+    return v2Result(score, 5, f);
 }
 
-function textOf(value) {
-    if (value === null || value === undefined) return "";
-    return String(value).trim();
+function v2ScoreStructure(resume) {
+    let score = 0; const f = [];
+    const present = [
+        ["summary", resume.summary], ["education", resume.education], ["experience", resume.experience],
+        ["skills", resume.skills], ["projects", resume.projects]
+    ].filter(([, v]) => Array.isArray(v) ? v.length : v2Text(v).length).length;
+    score += Math.min(6, present);
+    if (present < 4) f.push("Add the core resume sections: summary, skills, experience, projects, and education.");
+    if (v2Items(resume.projects).length) score++;
+    if (v2Items(resume.experience).length) score++;
+    if (v2Items(resume.skills).length) score++;
+    if (v2Items(resume.education).length) score++;
+    return v2Result(score, 10, f);
 }
 
-function combinedText(items) {
-    return JSON.stringify(items || []).toLowerCase();
+function v2ScoreSummary(resume) {
+    let score = 0; const f = []; const s = v2Text(resume.summary); const words = v2Words(s);
+    if (!s) return v2Result(0, 10, ["Add a concise professional summary targeted to the role you want."]);
+    if (words >= 35 && words <= 100) score += 4; else if (words >= 20) score += 2; else f.push("Expand the summary enough to communicate your role, strengths, and technical focus.");
+    if (/\b(develop|engineer|build|design|analy[sz]|create|lead|speciali[sz]|experience)\w*/i.test(s)) score += 2; else f.push("Use a clear professional identity and action-oriented language in the summary.");
+    if (/\b(python|java|javascript|react|fastapi|sql|ai|ml|machine learning|data|cloud|software|backend|frontend|full stack)\b/i.test(s)) score += 2; else f.push("Mention the technical area or role you are targeting.");
+    if (v2Metric(s)) score += 2; else f.push("Add one concrete scale or impact signal to the summary when appropriate.");
+    return v2Result(score, 10, f);
 }
 
-function hasUrl(value) {
-    const text = textOf(value).toLowerCase();
-    return (
-        text.startsWith("http://") ||
-        text.startsWith("https://") ||
-        text.includes("github.com/") ||
-        text.includes("linkedin.com/")
-    );
-}
-
-function countProjectGithubLinks(projects) {
-    return (projects || []).filter(project =>
-        hasUrl(project && project.github) &&
-        textOf(project.github).toLowerCase().includes("github.com/")
-    ).length;
-}
-
-function countProjectLiveLinks(projects) {
-    return (projects || []).filter(project =>
-        hasUrl(project && project.live)
-    ).length;
-}
-
-// ============================================
-// PROJECTS & TECHNICAL PROOF - 20
-// ============================================
-
-function scoreProjects(resume) {
-
-    let score = 0;
-    const feedback = [];
-    const projects = resume.projects || [];
-
-    if (!projects.length) {
-        feedback.push("Add projects that demonstrate your practical technical skills.");
-        return { score: 0, maxScore: ATS_SCORING.projects, feedback };
-    }
-
-    // Projects exist: 4
-    score += 4;
-
-    // Multiple projects: 3
-    if (projects.length >= 2) score += 3;
-    else feedback.push("Add another strong project to demonstrate broader practical experience.");
-
-    // Technologies: 4
-    const projectsWithTech = projects.filter(project =>
-        hasItems(project && project.technologies)
-    ).length;
-
-    if (projectsWithTech > 0) score += 2;
-    if (projectsWithTech === projects.length) score += 2;
-    else feedback.push("List the technologies used in every project.");
-
-    // Descriptions: 3
-    const detailedProjects = projects.filter(project =>
-        textOf(project && project.description).length >= 50
-    ).length;
-
-    if (detailedProjects > 0) score += 2;
-    if (detailedProjects === projects.length) score += 1;
-    else feedback.push("Strengthen project descriptions with the problem, solution, and technical implementation.");
-
-    // GitHub repositories: 3
-    const githubLinks = countProjectGithubLinks(projects);
-
-    if (githubLinks > 0) score += 2;
-    if (githubLinks >= 2) score += 1;
-    else if (githubLinks === 0) feedback.push("Add GitHub repository links to your projects when available.");
-
-    // Live demos: 1
-    if (countProjectLiveLinks(projects) > 0) score += 1;
-    else feedback.push("Add a live demo for deployable projects when possible.");
-
-    // Impact: 2
-    const projectText = combinedText(projects);
-    const hasImpact =
-        /\b\d+(?:\.\d+)?\s*(%|x|users?|ms|seconds?|minutes?|hours?|projects?|records?|requests?)\b/i.test(projectText) ||
-        /\b(improved|reduced|increased|optimized|scaled|automated|achieved|saved|boosted)\b/i.test(projectText);
-
-    if (hasImpact) score += 2;
-    else feedback.push("Add measurable impact to projects, such as performance improvements, users, scale, or time saved.");
-
-    return {
-        score: Math.min(score, ATS_SCORING.projects),
-        maxScore: ATS_SCORING.projects,
-        feedback
-    };
-}
-
-// ============================================
-// EXPERIENCE - 20
-// ============================================
-
-function scoreExperience(resume) {
-
-    let score = 0;
-    const feedback = [];
-    const experience = resume.experience || [];
-
-    if (!experience.length) {
-        feedback.push("Add internships, work experience, freelance work, or relevant practical experience.");
-        return { score: 0, maxScore: ATS_SCORING.experience, feedback };
-    }
-
-    score += 5;
-
-    if (experience.length >= 2) score += 3;
-    else feedback.push("Add more relevant experience when available.");
-
-    const detailed = experience.filter(item =>
-        textOf(item && item.description).length >= 60
-    ).length;
-
-    if (detailed > 0) score += 2;
-    if (detailed === experience.length) score += 2;
-    else feedback.push("Make every experience entry more specific and results-focused.");
-
-    const experienceText = combinedText(experience);
-    const actionWords = [
-        "built", "developed", "created", "implemented", "designed",
-        "led", "managed", "improved", "optimized", "automated",
-        "engineered", "analyzed", "deployed", "integrated", "delivered"
-    ];
-
-    const actionCount = actionWords.filter(word =>
-        experienceText.includes(word)
-    ).length;
-
-    if (actionCount >= 2) score += 3;
-    else feedback.push("Use strong action verbs such as built, implemented, optimized, engineered, and delivered.");
-
-    const hasMetrics =
-        /\b\d+(?:\.\d+)?\s*(%|x|users?|ms|seconds?|minutes?|hours?|projects?|tasks?|requests?)\b/i.test(experienceText) ||
-        /\b\d+\s*\+/.test(experienceText);
-
-    if (hasMetrics) score += 5;
-    else feedback.push("Quantify your experience with measurable results wherever possible.");
-
-    return {
-        score: Math.min(score, ATS_SCORING.experience),
-        maxScore: ATS_SCORING.experience,
-        feedback
-    };
-}
-
-// ============================================
-// SKILLS - 15
-// ============================================
-
-function scoreSkills(resume) {
-
-    let score = 0;
-    const feedback = [];
-    const skills = resume.skills || [];
-    const experienceText = combinedText(resume.experience);
-    const projectText = combinedText(resume.projects);
-
-    if (!skills.length) {
-        feedback.push("Add relevant technical and professional skills.");
-        return { score: 0, maxScore: ATS_SCORING.skills, feedback };
-    }
-
-    // Quantity: 5
-    if (skills.length >= 5) score += 3;
-    if (skills.length >= 10) score += 2;
-    if (skills.length < 5) feedback.push("Add more relevant skills to improve keyword coverage.");
-
-    // Evidence in projects/experience: 5
-    const evidencedSkills = skills.filter(skill => {
-        const normalized = textOf(skill).toLowerCase();
-        return normalized.length > 1 &&
-            (experienceText.includes(normalized) || projectText.includes(normalized));
-    }).length;
-
-    const evidenceRatio = skills.length ? evidencedSkills / skills.length : 0;
-
-    if (evidenceRatio >= 0.50) score += 5;
-    else if (evidenceRatio >= 0.25) score += 3;
-    else if (evidenceRatio > 0) score += 1;
-    else feedback.push("Show evidence of your listed skills through projects or experience.");
-
-    // Technical breadth: 3
+function v2ScoreSkills(resume) {
+    let score = 0; const f = []; const skills = v2TextArray(resume.skills);
+    const projectText = v2Combined(resume.projects), experienceText = v2Combined(resume.experience);
+    if (!skills.length) return v2Result(0, 15, ["Add relevant technical skills."]);
+    if (skills.length >= 10) score += 3; else if (skills.length >= 5) score += 2; else score++;
+    if (skills.length > 50) f.push("Reduce keyword dumping and prioritize skills relevant to your target roles.");
+    const evidenced = skills.filter(skill => { const s = skill.toLowerCase(); return s.length >= 2 && (projectText.includes(s) || experienceText.includes(s)); }).length;
+    const ratio = evidenced / skills.length;
+    if (ratio >= .60) score += 6; else if (ratio >= .40) score += 4; else if (ratio >= .20) score += 2; else f.push("Support more listed skills with evidence in projects or experience.");
     const skillText = skills.join(" ").toLowerCase();
     const categories = [
-        /python|java|javascript|typescript|c\b|sql/,
-        /react|node|fastapi|django|spring|express|angular/,
-        /tensorflow|pytorch|llm|rag|nlp|machine learning|cnn/,
-        /mongodb|postgresql|mysql|redis|firebase/,
-        /docker|kubernetes|azure|aws|gcp|vercel|render/,
-        /git|github|linux|ci\/cd/
+        /python|java|javascript|typescript|c\b|c\+\+|sql/, /react|node|fastapi|django|spring|express|angular|next/,
+        /tensorflow|pytorch|llm|rag|nlp|machine learning|cnn|transformer/, /mongodb|postgresql|mysql|redis|firebase|database/,
+        /docker|kubernetes|azure|aws|gcp|vercel|render|cloud/, /git|github|linux|ci\/cd|testing/
     ];
+    const breadth = categories.filter(p => p.test(skillText)).length;
+    score += breadth >= 4 ? 3 : breadth >= 2 ? 2 : 1;
+    if (ratio < .4) f.push("Show where your most important skills were actually used.");
+    return v2Result(score, 15, f);
+}
 
-    const categoryCount = categories.filter(pattern => pattern.test(skillText)).length;
+function v2ScoreExperience(resume) {
+    let score = 0; const f = []; const items = v2Items(resume.experience);
+    if (!items.length) return v2Result(0, 20, ["Add internships, work experience, freelance work, or other relevant practical experience."]);
+    score += Math.min(5, items.length * 2);
+    const descriptions = items.map(x => v2Text(x && x.description));
+    const detailed = descriptions.filter(x => v2Words(x) >= 25).length;
+    if (detailed === items.length) score += 4; else if (detailed) score += 2; else f.push("Make experience descriptions detailed enough to show what you actually built or delivered.");
+    const all = descriptions.join(" ");
+    const actions = ["built","developed","implemented","designed","engineered","deployed","automated","optimized","integrated","led","delivered","analyzed","created","managed","improved"];
+    const actionCount = v2Matches(all, actions);
+    if (actionCount >= 5) score += 4; else if (actionCount >= 2) score += 2; else f.push("Start experience bullets with strong action verbs.");
+    if (v2Metric(all)) score += 4; else f.push("Quantify experience with users, performance, scale, time saved, revenue, or other measurable outcomes.");
+    if (/\b(python|java|javascript|react|fastapi|sql|api|docker|aws|azure|ai|ml|database|backend|frontend)\b/i.test(all)) score += 3; else f.push("Mention the technical tools and methods used in your experience.");
+    return v2Result(score, 20, f);
+}
 
-    if (categoryCount >= 4) score += 3;
-    else if (categoryCount >= 2) score += 2;
-    else score += 1;
-
-    // Relevance / avoid keyword dumping: 2
-    if (skills.length <= 50) score += 2;
-    else feedback.push("Prioritize the skills most relevant to the roles you are targeting.");
-
+function v2ProjectEvidence(project) {
     return {
-        score: Math.min(score, ATS_SCORING.skills),
-        maxScore: ATS_SCORING.skills,
-        feedback
+        title: v2Text(project && (project.title || project.name)), description: v2Text(project && project.description),
+        tech: v2TextArray(project && project.technologies), github: v2Text(project && project.github),
+        live: v2Text(project && (project.live || project.liveDemo || project.demo))
     };
 }
 
-// ============================================
-// GITHUB - 15
-// ============================================
-// Current version scores GitHub evidence present
-// in the resume. Live GitHub inspection will be a
-// separate integration layer.
-// ============================================
+function v2ScoreProjects(resume) {
+    let score = 0; const f = []; const projects = v2Items(resume.projects);
+    if (!projects.length) return v2Result(0, 20, ["Add practical projects that demonstrate the skills you claim."]);
+    score += Math.min(4, projects.length * 2);
+    const p = projects.map(v2ProjectEvidence);
+    const tech = p.filter(x => x.tech.length).length;
+    if (tech === projects.length) score += 4; else if (tech) score += 2; else f.push("List the technologies used in every project.");
+    const detailed = p.filter(x => v2Words(x.description) >= 25).length;
+    if (detailed === projects.length) score += 4; else if (detailed) score += 2; else f.push("Explain the problem, solution, architecture, and your contribution in each project.");
+    const gh = p.filter(x => v2HasUrl(x.github, "github.com/")).length;
+    if (gh >= Math.min(3, projects.length)) score += 3; else if (gh) score++; else f.push("Link important projects to their GitHub repositories.");
+    if (p.some(x => v2HasUrl(x.live))) score++; else f.push("Add live demos for deployable projects when possible.");
+    const impact = p.filter(x => v2Metric(`${x.title} ${x.description} ${x.tech.join(" ")}`) || /\b(improv|reduc|increas|optim|scal|automat|achiev|sav|boost|decreas)/i.test(x.description)).length;
+    if (impact === projects.length) score += 4; else if (impact) score += 2; else f.push("Add measurable impact or technical outcomes to projects.");
+    return v2Result(score, 20, f);
+}
 
-function scoreGithub(resume) {
+function v2ScoreAchievements(resume) {
+    let score = 0; const f = []; const items = v2Items(resume.achievements);
+    if (!items.length) return v2Result(0, 10, ["Add achievements, competitions, awards, leadership, or measurable accomplishments."]);
+    score += Math.min(4, items.length * 2);
+    const text = v2Combined(items);
+    if (v2Metric(text)) score += 3; else f.push("Quantify your strongest achievements.");
+    if (/\b(winner|rank|award|hackathon|finalist|top|lead|led|certified|selected)\b/i.test(text)) score += 2; else f.push("Highlight recognition, ranking, leadership, or competitive outcomes.");
+    if (items.length >= 3) score++;
+    return v2Result(score, 10, f);
+}
 
-    let score = 0;
-    const feedback = [];
-    const github = textOf(resume.github);
-    const projects = resume.projects || [];
+function v2ScoreEducation(resume) {
+    const items = v2Items(resume.education); const f = [];
+    if (!items.length) return v2Result(0, 5, ["Add your educational qualifications."]);
+    let score = 3; const text = v2Combined(items);
+    if (/\b(university|college|institute)\b/.test(text)) score++;
+    if (/\b(b\.?tech|b\.?e\.?|bachelor|master|m\.?tech|m\.?e\.?|degree)\b/.test(text)) score++;
+    return v2Result(score, 5, f);
+}
 
-    if (!github) {
-        feedback.push("Add your GitHub profile so recruiters can verify your technical work.");
-        return { score: 0, maxScore: ATS_SCORING.github, feedback };
-    }
+function v2ScoreCertifications(resume) {
+    const items = v2Items(resume.certifications);
+    if (!items.length) return v2Result(0, 5, ["Add relevant certifications when they strengthen your target role."]);
+    let score = 3; if (items.length >= 2) score++; if (items.length >= 3) score++;
+    return v2Result(score, 5, []);
+}
 
-    // Profile exists: 3
-    score += 3;
+function v2ScoreLinkedIn(resume) {
+    let score = 0; const f = [];
+    if (!v2HasUrl(resume.linkedin, "linkedin.com/")) return v2Result(0, 10, ["Add a LinkedIn profile so your professional identity can be verified."]);
+    score += 2;
+    if (v2Text(resume.summary).length >= 50) score += 2; else f.push("Keep your LinkedIn About section aligned with your professional summary.");
+    if (v2Items(resume.experience).length) score += 2; else f.push("Keep your LinkedIn experience history complete.");
+    if (v2Items(resume.skills).length) score += 2; else f.push("Add your important technical skills to LinkedIn.");
+    if (v2Items(resume.education).length || v2Items(resume.certifications).length) score++;
+    if (v2Items(resume.projects).length) score++;
+    return v2Result(score, 10, f);
+}
 
-    // Valid GitHub URL: 2
-    if (hasUrl(github) && github.toLowerCase().includes("github.com/")) score += 2;
-    else feedback.push("Use a complete GitHub profile URL.");
+function calculateATSResumeScore(resume) {
+    const r = resume || {};
+    const contact = v2ScoreContact(r), structure = v2ScoreStructure(r), summary = v2ScoreSummary(r), skills = v2ScoreSkills(r), experience = v2ScoreExperience(r), projects = v2ScoreProjects(r), achievements = v2ScoreAchievements(r), education = v2ScoreEducation(r), certifications = v2ScoreCertifications(r);
+    const sections = { contact: contact.score, structure: structure.score, summary: summary.score, skills: skills.score, experience: experience.score, projects: projects.score, achievements: achievements.score, education: education.score, certifications: certifications.score };
+    const feedback = [...contact.feedback, ...structure.feedback, ...summary.feedback, ...skills.feedback, ...experience.feedback, ...projects.feedback, ...achievements.feedback, ...education.feedback, ...certifications.feedback];
+    const total = Object.values(sections).reduce((a,b) => a+b, 0);
+    return { total: v2Clamp(total,100), maxScore:100, percentage:v2Clamp(total,100), grade:v2Grade(total), status:v2Status(total), sections, sectionMax:ATS_SCORING_V2.resume, feedback:[...new Set(feedback)].slice(0,12) };
+}
 
-    // Project repositories: 5
-    const githubProjects = countProjectGithubLinks(projects);
-
-    if (githubProjects >= 2) score += 5;
-    else if (githubProjects === 1) {
-        score += 3;
-        feedback.push("Link more of your strongest projects to GitHub.");
-    } else {
-        feedback.push("Link your projects to GitHub so your technical work can be verified.");
-    }
-
-    // Technical proof: 3
-    const projectsWithTech = projects.filter(project =>
-        hasItems(project && project.technologies)
-    ).length;
-
-    if (projectsWithTech >= 2 && githubProjects >= 1) score += 3;
-    else if (projectsWithTech >= 1 && githubProjects >= 1) score += 2;
-    else feedback.push("Connect GitHub repositories with clearly documented project technologies.");
-
-    // Portfolio completeness signal: 2
-    if (githubProjects >= 2 && projects.length >= 2) score += 2;
-    else feedback.push("Build a stronger public GitHub portfolio with multiple polished projects.");
-
-    return {
-        score: Math.min(score, ATS_SCORING.github),
-        maxScore: ATS_SCORING.github,
-        feedback
+function calculateCareerProfileScore(resume, githubScore = null) {
+    const r = resume || {};
+    const experience = v2ScoreExperience(r), projects = v2ScoreProjects(r), skills = v2ScoreSkills(r), linkedin = v2ScoreLinkedIn(r), achievements = v2ScoreAchievements(r), education = v2ScoreEducation(r), certifications = v2ScoreCertifications(r);
+    const github = githubScore === null
+        ? v2Result(v2HasUrl(r.github,"github.com/") ? 3 : 0,15, v2HasUrl(r.github,"github.com/") ? ["Live GitHub verification has not completed yet."] : ["Add a GitHub profile so your technical work can be verified."])
+        : v2Result(githubScore,15);
+    const sections = {
+        experience: v2Clamp(experience.score * 25 / 20,25), projects: v2Clamp(projects.score * 25 / 20,25), skills: skills.score,
+        github: github.score, linkedin: linkedin.score, achievements: v2Clamp(achievements.score * 5 / 10,5),
+        educationCertifications: Math.min(5, education.score + certifications.score)
     };
+    const total = Object.values(sections).reduce((a,b) => a+b, 0);
+    const feedback = [...experience.feedback, ...projects.feedback, ...skills.feedback, ...github.feedback, ...linkedin.feedback, ...achievements.feedback, ...education.feedback, ...certifications.feedback];
+    return { total:v2Clamp(total,100), maxScore:100, percentage:v2Clamp(total,100), grade:v2Grade(total), status:v2Status(total), sections, sectionMax:ATS_SCORING_V2.career, feedback:[...new Set(feedback)].slice(0,12) };
 }
-
-// ============================================
-// LINKEDIN - 10
-// ============================================
-// Current version scores LinkedIn readiness from
-// the parsed resume. Live LinkedIn inspection will
-// be added later.
-// ============================================
-
-function scoreLinkedin(resume) {
-
-    let score = 0;
-    const feedback = [];
-    const linkedin = textOf(resume.linkedin);
-
-    if (!linkedin) {
-        feedback.push("Add your LinkedIn profile to strengthen your professional presence.");
-        return { score: 0, maxScore: ATS_SCORING.linkedin, feedback };
-    }
-
-    // Profile exists: 3
-    score += 3;
-
-    // Valid LinkedIn URL: 2
-    if (hasUrl(linkedin) && linkedin.toLowerCase().includes("linkedin.com/")) score += 2;
-    else feedback.push("Use a complete LinkedIn profile URL.");
-
-    // Profile content that should be reflected on LinkedIn: 3
-    if (textOf(resume.summary).length >= 50) score += 1;
-    else feedback.push("Use a strong professional summary/About section on LinkedIn.");
-
-    if (hasItems(resume.experience)) score += 1;
-    else feedback.push("Keep your LinkedIn experience section complete.");
-
-    if (hasItems(resume.skills)) score += 1;
-    else feedback.push("Add your important technical skills to LinkedIn.");
-
-    // Consistency signals: 2
-    if (hasItems(resume.education)) score += 1;
-    if (hasItems(resume.certifications)) score += 1;
-
-    return {
-        score: Math.min(score, ATS_SCORING.linkedin),
-        maxScore: ATS_SCORING.linkedin,
-        feedback
-    };
-}
-
-// ============================================
-// RESUME CONTENT - 10
-// ============================================
-
-function scoreContent(resume) {
-
-    let score = 0;
-    const feedback = [];
-    const resumeText = JSON.stringify(resume).toLowerCase();
-
-    // Summary: 3
-    if (textOf(resume.summary).length >= 50) score += 3;
-    else feedback.push("Add a concise, role-focused professional summary.");
-
-    // Achievements: 3
-    if (hasItems(resume.achievements)) {
-        score += 2;
-        const achievementText = combinedText(resume.achievements);
-
-        if (
-            /\b\d+(?:\.\d+)?\s*(%|x|users?|projects?|tasks?|hours?|minutes?|seconds?)\b/i.test(achievementText) ||
-            /\b(winner|rank|award|hackathon|certified|top)\b/i.test(achievementText)
-        ) score += 1;
-        else feedback.push("Make achievements more measurable where possible.");
-    } else {
-        feedback.push("Add measurable achievements or accomplishments.");
-    }
-
-    // Metrics: 2
-    if (/\b\d+(?:\.\d+)?\s*(%|x|users?|projects?|tasks?|hours?|minutes?|seconds?)\b/i.test(resumeText)) score += 2;
-    else feedback.push("Use numbers and measurable results to show impact.");
-
-    // Professional depth: 2
-    if (hasItems(resume.experience) && hasItems(resume.projects)) score += 2;
-    else feedback.push("Balance professional experience with practical project evidence.");
-
-    return {
-        score: Math.min(score, ATS_SCORING.content),
-        maxScore: ATS_SCORING.content,
-        feedback
-    };
-}
-
-// ============================================
-// EDUCATION - 5
-// ============================================
-
-function scoreEducation(resume) {
-
-    let score = 0;
-    const feedback = [];
-    const education = resume.education || [];
-
-    if (!education.length) {
-        feedback.push("Add your educational qualifications.");
-        return { score: 0, maxScore: ATS_SCORING.education, feedback };
-    }
-
-    score += 3;
-    const educationText = combinedText(education);
-
-    if (/university|college|institute/.test(educationText)) score += 1;
-    if (/b\.tech|btech|b\.e|degree|bachelor|master|m\.tech|mtech/.test(educationText)) score += 1;
-
-    return {
-        score: Math.min(score, ATS_SCORING.education),
-        maxScore: ATS_SCORING.education,
-        feedback
-    };
-}
-
-// ============================================
-// CERTIFICATIONS - 5
-// ============================================
-
-function scoreCertifications(resume) {
-
-    let score = 0;
-    const feedback = [];
-    const certifications = resume.certifications || [];
-
-    if (!certifications.length) {
-        feedback.push("Add relevant certifications when they strengthen your target role.");
-        return { score: 0, maxScore: ATS_SCORING.certifications, feedback };
-    }
-
-    score += 3;
-    if (certifications.length >= 2) score += 1;
-    if (certifications.length >= 3) score += 1;
-
-    return {
-        score: Math.min(score, ATS_SCORING.certifications),
-        maxScore: ATS_SCORING.certifications,
-        feedback
-    };
-}
-
-// ============================================
-// GRADE
-// ============================================
-
-function calculateGrade(score) {
-
-    if (score >= 90) return { grade: "A+", status: "Excellent" };
-    if (score >= 80) return { grade: "A", status: "Very Good" };
-    if (score >= 70) return { grade: "B", status: "Good" };
-    if (score >= 60) return { grade: "C", status: "Average" };
-    if (score >= 50) return { grade: "D", status: "Needs Improvement" };
-    return { grade: "F", status: "Weak" };
-}
-
-// ============================================
-// FULL SCORE
-// ============================================
 
 function calculateFullATSScore(resume) {
-
-    const projects = scoreProjects(resume);
-    const experience = scoreExperience(resume);
-    const skills = scoreSkills(resume);
-    const github = scoreGithub(resume);
-    const linkedin = scoreLinkedin(resume);
-    const content = scoreContent(resume);
-    const education = scoreEducation(resume);
-    const certifications = scoreCertifications(resume);
-
-    const total =
-        projects.score +
-        experience.score +
-        skills.score +
-        github.score +
-        linkedin.score +
-        content.score +
-        education.score +
-        certifications.score;
-
-    const gradeInfo = calculateGrade(total);
-
+    const r = resume || {};
+    const resumeScore = calculateATSResumeScore(r);
+    const careerScore = calculateCareerProfileScore(r);
     return {
-        total,
-        maxScore: 100,
-        percentage: total,
-        grade: gradeInfo.grade,
-        status: gradeInfo.status,
-
-        sections: {
-            projects: projects.score,
-            experience: experience.score,
-            skills: skills.score,
-            github: github.score,
-            linkedin: linkedin.score,
-            content: content.score,
-            education: education.score,
-            certifications: certifications.score
-        },
-
-        maxSections: {
-            projects: projects.maxScore,
-            experience: experience.maxScore,
-            skills: skills.maxScore,
-            github: github.maxScore,
-            linkedin: linkedin.maxScore,
-            content: content.maxScore,
-            education: education.maxScore,
-            certifications: certifications.maxScore
-        },
-
-        feedback: [
-            ...projects.feedback,
-            ...experience.feedback,
-            ...skills.feedback,
-            ...github.feedback,
-            ...linkedin.feedback,
-            ...content.feedback,
-            ...education.feedback,
-            ...certifications.feedback
-        ]
+        ...careerScore,
+        total: careerScore.total,
+        resumeScore: resumeScore.total,
+        resumeScoreResult: resumeScore,
+        careerProfileScore: careerScore.total,
+        careerProfileResult: careerScore
     };
 }
+
+window.calculateFullATSScore = calculateFullATSScore;
+window.calculateATSResumeScore = calculateATSResumeScore;
+window.calculateCareerProfileScore = calculateCareerProfileScore;
+'''}
