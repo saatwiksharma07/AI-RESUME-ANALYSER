@@ -1,13 +1,14 @@
 // ============================================
-// LIVE GITHUB ANALYZER V4
+// LIVE GITHUB ANALYZER V5
 // ============================================
 // Public GitHub REST API only.
-// Verifies resume projects against public repositories.
-// One repository can match only one resume project.
+// Designed to minimize API calls and fail safely.
+// IMPORTANT: a browser-side unauthenticated GitHub API is rate-limited.
+// We never convert a rate-limit failure into a zero GitHub score.
 // ============================================
 
-const GITHUB_API_V4 = "https://api.github.com";
-const GITHUB_CACHE_V4 = "resumeAnalyzer.github.v4.";
+const GITHUB_API_V5 = "https://api.github.com";
+const GITHUB_CACHE_V5 = "resumeAnalyzer.github.v5.";
 
 function extractGitHubUsernameV4(value) {
     const text = String(value || "").trim();
@@ -16,20 +17,33 @@ function extractGitHubUsernameV4(value) {
     return /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/i.test(text) ? text : "";
 }
 
-async function githubGetV4(path) {
-    const response = await fetch(`${GITHUB_API_V4}${path}`, {
+async function githubGetV5(path) {
+    const response = await fetch(`${GITHUB_API_V5}${path}`, {
         headers: {
             Accept: "application/vnd.github+json",
             "X-GitHub-Api-Version": "2022-11-28"
         }
     });
-    if (response.status === 403 || response.status === 429) throw new Error("GitHub API rate limit reached. Try again later.");
-    if (!response.ok) throw new Error(`GitHub API request failed (${response.status}).`);
+
+    if (response.status === 403 || response.status === 429) {
+        const retryAfter = response.headers.get("Retry-After");
+        const error = new Error("GitHub API rate limit reached. Live verification is temporarily unavailable.");
+        error.code = "RATE_LIMIT";
+        error.retryAfter = retryAfter;
+        throw error;
+    }
+
+    if (!response.ok) {
+        const error = new Error(`GitHub API request failed (${response.status}).`);
+        error.code = `HTTP_${response.status}`;
+        throw error;
+    }
+
     return response.json();
 }
 
-async function githubOptionalV4(path) {
-    try { return await githubGetV4(path); } catch (_) { return null; }
+async function githubOptionalV5(path) {
+    try { return await githubGetV5(path); } catch (_) { return null; }
 }
 
 function normV4(value) {
@@ -88,7 +102,6 @@ function matchProjectV4(project, repo) {
     if (repo.description) confidence += 2;
     if (repo.__hasReadme) confidence += 3;
 
-    // A generic word such as "AI" alone is never enough.
     const meaningful = ratio >= 0.5 || techHits.length >= 2 || descHits.length >= 3;
     return { matched: confidence >= 55 && meaningful, confidence: Math.min(100, confidence), reasons };
 }
@@ -104,7 +117,6 @@ function matchProjectsV4(projects, repos) {
     });
 
     candidates.sort((a, b) => b.result.confidence - a.result.confidence);
-
     const usedProjects = new Set();
     const usedRepos = new Set();
     const matches = [];
@@ -134,26 +146,29 @@ function decodeV4(value) {
     } catch (_) { return ""; }
 }
 
-async function enrichV4(username, repos, projects) {
-    // First rank repositories using cheap metadata only.
+async function enrichV5(username, repos, projects) {
+    // Keep this deliberately small. The old analyzer could make 10+ requests
+    // for one resume and quickly exhaust the unauthenticated browser quota.
     const ranked = repos.filter(r => !r.fork).map(repo => {
         let priority = 0;
         for (const project of projects || []) {
             priority = Math.max(priority, titleRatioV4(project, repo) * 100 + technologyHitsV4(project, repo).length * 15);
         }
         return { repo, priority };
-    }).sort((a, b) => b.priority - a.priority).slice(0, 6);
+    }).sort((a, b) => b.priority - a.priority).slice(0, 3);
 
-    // Only likely project repositories receive expensive README/language requests.
     for (const item of ranked) {
         const repo = item.repo;
-        const readme = await githubOptionalV4(`/repos/${encodeURIComponent(username)}/${encodeURIComponent(repo.name)}/readme`);
+        const readme = await githubOptionalV5(`/repos/${encodeURIComponent(username)}/${encodeURIComponent(repo.name)}/readme`);
         repo.__hasReadme = Boolean(readme && readme.content);
         repo.__readmeText = repo.__hasReadme ? decodeV4(readme.content) : "";
 
-        const languages = await githubOptionalV4(`/repos/${encodeURIComponent(username)}/${encodeURIComponent(repo.name)}/languages`);
+        // Languages is optional. If the API is rate-limited, the README/profile
+        // evidence remains usable and the analysis does not become a fake zero.
+        const languages = await githubOptionalV5(`/repos/${encodeURIComponent(username)}/${encodeURIComponent(repo.name)}/languages`);
         repo.__languages = languages && typeof languages === "object" ? Object.keys(languages) : [];
     }
+
     return repos;
 }
 
@@ -190,11 +205,11 @@ function scoreV4(profile, repos, resume) {
     else if (meaningful >= 2) score += 1;
     else feedback.push("Prioritize a few substantial original projects over many small repositories.");
 
-    const inspected = originals.filter(r => r.__hasReadme !== undefined).slice(0, 6);
+    const inspected = originals.filter(r => r.__hasReadme !== undefined).slice(0, 3);
     const readmes = inspected.filter(r => r.__hasReadme).length;
     const readmeRatio = inspected.length ? readmes / inspected.length : 0;
     if (readmeRatio >= 0.8) { score += 2; strengths.push("Strong README coverage across inspected project repositories."); }
-    else if (readmeRatio >= 0.4) { score += 1; feedback.push("Add clear README files to your most important repositories."); }
+    else if (readmeRatio >= 0.4) feedback.push("Add clear README files to your most important repositories.");
     else if (inspected.length) feedback.push("Improve repository documentation with README files and project details.");
 
     const resumeSkills = new Set((resume.skills || []).map(normV4).filter(Boolean));
@@ -217,6 +232,7 @@ function scoreV4(profile, repos, resume) {
     else if ((resume.projects || []).length) feedback.push("No resume project could be confidently matched to a public repository.");
 
     return {
+        available: true,
         score: Math.min(score, 15),
         feedback: [...new Set(feedback)],
         strengths: [...new Set(strengths)],
@@ -238,43 +254,66 @@ function scoreV4(profile, repos, resume) {
 
 async function analyzeGitHubProfileV4(githubUrl, resume = {}) {
     const username = extractGitHubUsernameV4(githubUrl);
-    if (!username) return { available: false, score: 0, maxScore: 15, feedback: ["A valid GitHub profile URL was not found in the resume."], strengths: [], metrics: {}, projectMatches: [] };
+    if (!username) {
+        return { available: false, score: null, maxScore: 15, feedback: ["A valid GitHub profile URL was not found in the resume."], strengths: [], metrics: {}, projectMatches: [] };
+    }
 
-    const cacheKey = `${GITHUB_CACHE_V4}${username}`;
+    const cacheKey = `${GITHUB_CACHE_V5}${username}`;
     try {
         const cached = sessionStorage.getItem(cacheKey);
         if (cached) {
             const parsed = JSON.parse(cached);
-            if (parsed && parsed.savedAt && Date.now() - parsed.savedAt < 15 * 60 * 1000) return parsed.analysis;
+            if (parsed && parsed.savedAt && Date.now() - parsed.savedAt < 30 * 60 * 1000) return parsed.analysis;
         }
     } catch (_) {}
 
     try {
-        console.log("========== GITHUB ANALYSIS V4 ==========");
+        console.log("========== GITHUB ANALYSIS V5 ==========");
         console.log("GitHub Username:", username);
-        const profile = await githubGetV4(`/users/${encodeURIComponent(username)}`);
-        const repos = await githubGetV4(`/users/${encodeURIComponent(username)}/repos?type=owner&sort=updated&per_page=100`);
-        const enriched = await enrichV4(username, repos, resume.projects || []);
-        const analysis = { available: true, username, profile, repositories: enriched, ...scoreV4(profile, enriched, resume) };
+        const profile = await githubGetV5(`/users/${encodeURIComponent(username)}`);
+        const repos = await githubGetV5(`/users/${encodeURIComponent(username)}/repos?type=owner&sort=updated&per_page=100`);
+        const enriched = await enrichV5(username, repos, resume.projects || []);
+        const analysis = { ...scoreV4(profile, enriched, resume), username, profile, repositories: enriched };
         try { sessionStorage.setItem(cacheKey, JSON.stringify({ savedAt: Date.now(), analysis })); } catch (_) {}
-        console.log("GitHub Analysis V4:", analysis);
+        console.log("GitHub Analysis V5:", analysis);
         console.log("GitHub Score:", analysis.score, "/ 15");
         console.log("Project Matches:", analysis.projectMatches);
         console.log("========================================");
         return analysis;
     } catch (error) {
         console.warn("GitHub analysis could not be completed:", error);
-        return { available: false, username, score: 0, maxScore: 15, feedback: [`GitHub analysis could not be completed: ${error.message}`], strengths: [], metrics: {}, projectMatches: [] };
+        return {
+            available: false,
+            username,
+            score: null,
+            maxScore: 15,
+            feedback: [error.message],
+            strengths: [],
+            metrics: {},
+            projectMatches: [],
+            errorCode: error.code || "UNKNOWN"
+        };
     }
 }
 
 function applyGitHubAnalysisToATSResultV4(result, analysis) {
     if (!result || !analysis) return result;
+
+    // Never replace a real score with zero when GitHub is unavailable.
+    if (!analysis.available || analysis.score === null || analysis.score === undefined) {
+        result.githubAnalysis = analysis;
+        result.githubVerificationAvailable = false;
+        result.feedback = [...new Set([...(result.feedback || []), ...(analysis.feedback || []).slice(0, 2)])];
+        return result;
+    }
+
     const previous = Number(result.sections && result.sections.github || 0);
     const live = Math.max(0, Math.min(15, Number(analysis.score || 0)));
     result.total = Math.max(0, Number(result.total || 0) - previous + live);
     result.percentage = result.total;
     result.sections.github = live;
+    result.githubVerificationAvailable = true;
+    result.githubAnalysis = analysis;
 
     const stale = new Set([
         "Add your GitHub profile so recruiters can verify your technical work.",
@@ -291,3 +330,4 @@ function applyGitHubAnalysisToATSResultV4(result, analysis) {
 
 window.analyzeGitHubProfile = analyzeGitHubProfileV4;
 window.applyGitHubAnalysisToATSResult = applyGitHubAnalysisToATSResultV4;
+console.log("GO RESUME GitHub Analyzer V5 loaded successfully.");
