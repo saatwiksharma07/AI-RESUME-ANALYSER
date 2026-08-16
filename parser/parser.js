@@ -138,18 +138,86 @@ function normalizeHeading(line) {
 }
 
 function isHeading(line, headings) {
+
+    const original = line
+        .toLowerCase()
+        .trim();
+
     const normalized = normalizeHeading(line);
 
     return headings.some(heading => {
-        const h = heading.toLowerCase().trim();
 
-        return (
-            normalized === h ||
-            normalized.startsWith(h + " ") ||
-            normalized.startsWith(h + ":") ||
-            normalized.startsWith(h + "-")
-        );
+        const h = heading
+            .toLowerCase()
+            .trim();
+
+        // Exact heading
+        if (normalized === h) {
+            return true;
+        }
+
+        // Heading followed by an actual separator
+        if (
+            original.startsWith(h + ":") ||
+            original.startsWith(h + "-") ||
+            original.startsWith(h + "|") ||
+            original.startsWith(h + "—") ||
+            original.startsWith(h + "–")
+        ) {
+            return true;
+        }
+
+        return false;
     });
+function isHeading(line, headings) {
+
+    const original = line
+        .toLowerCase()
+        .trim();
+
+    const normalized = normalizeHeading(line);
+
+    return headings.some(heading => {
+
+        const h = heading
+            .toLowerCase()
+            .trim();
+
+        // ========================================
+        // 1. Exact heading
+        // ========================================
+
+        if (normalized === h) {
+            return true;
+        }
+
+
+        // ========================================
+        // 2. Heading followed by a separator
+        //
+        // Example:
+        //
+        // Skills:
+        // Skills -
+        // Skills |
+        // Skills —
+        // ========================================
+
+        if (
+            original.startsWith(h + ":") ||
+            original.startsWith(h + "-") ||
+            original.startsWith(h + "|") ||
+            original.startsWith(h + "—") ||
+            original.startsWith(h + "–")
+        ) {
+            return true;
+        }
+
+
+        return false;
+
+    });
+
 }
 
 function getSectionLines(text, sectionName) {
