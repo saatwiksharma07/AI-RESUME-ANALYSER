@@ -52,12 +52,16 @@ const SECTION_HEADINGS = {
     certifications: [
         "certifications",
         "certificates",
-        "licenses"
+        "licenses",
+        "achievements & certifications",
+        "achievements and certifications"
     ],
     achievements: [
         "achievements",
         "awards",
-        "honors"
+        "honors",
+        "achievements & certifications",
+        "achievements and certifications"
     ],
     languages: [
         "languages",
@@ -144,13 +148,10 @@ function isHeading(line, headings) {
     return headings.some(heading => {
         const h = heading.toLowerCase().trim();
 
-        // Exact heading: "Skills"
         if (normalized === h) {
             return true;
         }
 
-        // Heading followed by a real separator:
-        // "Skills:", "Skills-", "Skills |"
         if (
             original.startsWith(h + ":") ||
             original.startsWith(h + "-") ||
@@ -198,7 +199,6 @@ function getSectionLines(text, sectionName) {
             normalizedLine.startsWith(normalizedHeading + " ");
     });
 
-    // Capture content that appears on the same line as the heading.
     if (matchedHeading) {
         const remaining = headingLine
             .substring(matchedHeading.length)
@@ -213,8 +213,6 @@ function getSectionLines(text, sectionName) {
     for (let i = startIndex + 1; i < lines.length; i++) {
         const currentLine = lines[i].trim();
 
-        // These are category labels inside Technical Skills,
-        // not top-level resume sections.
         if (
             sectionName === "skills" &&
             /^(languages|frameworks\s*&\s*backend|frameworks\s+and\s+backend|ai\s*&\s*machine\s+learning|ai\s+and\s+machine\s+learning|libraries|databases\s*&\s*deployment|databases\s+and\s+deployment|relevant\s+coursework|coursework)\s*:/i.test(currentLine)
@@ -223,7 +221,6 @@ function getSectionLines(text, sectionName) {
             continue;
         }
 
-        // Stop only at a genuine top-level section heading.
         if (isHeading(currentLine, ALL_SECTION_HEADINGS)) {
             break;
         }
