@@ -1,7 +1,7 @@
 // ============================================
-// GitHub Analyzer Bridge
+// GitHub Analyzer Bridge V2
 // ============================================
-// Connects the live GitHub analyzer to the ATS engine.
+// Connects live GitHub evidence to the scoring engine.
 // ============================================
 
 (function installGitHubAnalyzerBridge() {
@@ -10,7 +10,6 @@
     let scoringPatched = false;
 
     function loadAnalyzer() {
-
         if (analyzerLoaded || document.querySelector('script[data-github-analyzer="true"]')) {
             analyzerLoaded = true;
             return;
@@ -34,7 +33,6 @@
     }
 
     function patchScoring() {
-
         if (scoringPatched) return;
         if (typeof calculateFullATSScore !== "function") return;
         if (typeof analyzeGitHubProfile !== "function") return;
@@ -43,13 +41,16 @@
         const originalCalculateFullATSScore = calculateFullATSScore;
 
         window.calculateFullATSScore = function (resume) {
-
             const result = originalCalculateFullATSScore(resume);
 
             analyzeGitHubProfile(resume && resume.github, resume || {})
                 .then(githubAnalysis => {
-
                     const updatedResult = applyGitHubAnalysisToATSResult(result, githubAnalysis);
+
+                    // Preserve the complete live analysis for the report UI.
+                    updatedResult.githubAnalysis = githubAnalysis;
+                    updatedResult.careerProfileResult = updatedResult;
+                    updatedResult.careerProfileScore = updatedResult.total;
 
                     try {
                         latestATSResult = updatedResult;
@@ -58,12 +59,12 @@
                     console.log("=================================");
                     console.log("LIVE GITHUB ANALYSIS COMPLETE");
                     console.log("GitHub Score :", updatedResult.sections.github, "/ 15");
-                    console.log("Overall Score:", updatedResult.total, "/ 100");
+                    console.log("Career Profile Score:", updatedResult.total, "/ 100");
+                    console.log("ATS Resume Score:", updatedResult.resumeScore, "/ 100");
                     console.log("GitHub Metrics:", githubAnalysis.metrics);
                     console.log("GitHub Feedback:", githubAnalysis.feedback);
                     console.log("Project Matches:", githubAnalysis.projectMatches);
                     console.log("=================================");
-
                 })
                 .catch(error => {
                     console.warn("Live GitHub analysis failed:", error);
