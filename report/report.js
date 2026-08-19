@@ -1,9 +1,9 @@
 // ============================================
-// GO RESUME ANALYZER — REPORT UI V2
+// GO RESUME ANALYZER — REPORT UI V3
 // ============================================
-// Displays two separate scores:
-// 1. ATS Resume Score — resume-document quality
-// 2. Career Profile Score — candidate strength + evidence
+// Displays one finalized analysis result.
+// GitHub project evidence is shown only after the
+// complete GitHub analysis has finished.
 // ============================================
 
 (function installAnalysisReport() {
@@ -16,6 +16,11 @@
             .replace(/>/g, "&gt;")
             .replace(/\"/g, "&quot;")
             .replace(/'/g, "&#039;");
+    }
+
+    function safeUrl(value) {
+        const url = String(value || "").trim();
+        return /^https:\/\/github\.com\/[a-z0-9._-]+\/[a-z0-9._-]+(?:[/?#].*)?$/i.test(url) ? url : "";
     }
 
     function prettyName(key) {
@@ -38,7 +43,6 @@
 
     function ensureStyles() {
         if (document.getElementById("goResumeReportStyles")) return;
-
         const style = document.createElement("style");
         style.id = "goResumeReportStyles";
         style.textContent = `
@@ -56,8 +60,8 @@
             .gr-card,.gr-panel{border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.035)}
             .gr-card{padding:16px;border-radius:15px}.gr-card-top{display:flex;justify-content:space-between;gap:10px;margin-bottom:11px}.gr-card-name{font-weight:600;font-size:14px}.gr-card-score{font-weight:800;font-size:13px;white-space:nowrap}.gr-bar{height:6px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}.gr-bar-fill{height:100%;border-radius:inherit;background:linear-gradient(90deg,#5f8cff,#7c5cff)}
             .gr-bottom{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:18px}.gr-panel{padding:21px;border-radius:18px}.gr-panel h3{margin:0 0 13px;font-size:16px}.gr-list{margin:0;padding-left:19px}.gr-list li{margin:7px 0;opacity:.78;line-height:1.45;font-size:13px}
-            .gr-metrics{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}.gr-metric{padding:13px;border-radius:12px;background:rgba(255,255,255,.04)}.gr-metric-value{display:block;font-size:21px;font-weight:800}.gr-metric-label{display:block;margin-top:3px;font-size:10px;opacity:.52;text-transform:uppercase;letter-spacing:.05em}
-            .gr-projects{margin-top:16px}.gr-match{padding:14px 0;border-top:1px solid rgba(255,255,255,.08)}.gr-match:first-child{border-top:0;padding-top:0}.gr-match-head{display:flex;justify-content:space-between;gap:16px;align-items:center}.gr-match-title{font-weight:700;font-size:14px}.gr-match-repo{font-size:12px;opacity:.55;margin-top:4px}.gr-confidence{font-weight:800;font-size:13px;white-space:nowrap}.gr-match-reasons{margin:7px 0 0;padding-left:17px}.gr-match-reasons li{font-size:11px;opacity:.58;margin:3px 0}
+            .gr-metrics{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}.gr-metric{padding:13px;border-radius:12px;background:rgba(255,255,255,.04)}.gr-metric-value{display:block;font-size:21px;font-weight:800}.gr-metric-label{display:block;margin-top:3px;font-size:10px;opacity:.52;text-transform:uppercase;letter-spacing:.05em}
+            .gr-projects{margin-top:16px}.gr-match{padding:16px 0;border-top:1px solid rgba(255,255,255,.08)}.gr-match:first-child{border-top:0;padding-top:0}.gr-match-head{display:flex;justify-content:space-between;gap:16px;align-items:center}.gr-match-title{font-weight:700;font-size:14px}.gr-match-repo{font-size:12px;opacity:.65;margin-top:4px}.gr-match-repo a{color:#8baaff;text-decoration:none}.gr-match-repo a:hover{text-decoration:underline}.gr-confidence{font-weight:800;font-size:13px;white-space:nowrap}.gr-match-reasons{margin:7px 0 0;padding-left:17px}.gr-match-reasons li{font-size:11px;opacity:.58;margin:3px 0}.gr-match-status{display:inline-flex;margin-top:9px;padding:4px 8px;border-radius:999px;background:rgba(75,210,140,.09);border:1px solid rgba(75,210,140,.18);font-size:10px;color:#8ee8bd}.gr-no-github{border-color:rgba(251,191,36,.15)}
             .gr-empty{margin:0;opacity:.58;font-size:13px}.gr-live-badge{display:inline-flex;align-items:center;gap:6px;font-size:11px;padding:5px 9px;border-radius:999px;background:rgba(75,210,140,.10);border:1px solid rgba(75,210,140,.20);opacity:.9}
             @media(max-width:900px){.gr-grid{grid-template-columns:repeat(2,1fr)}.gr-score-pair{min-width:0}.gr-top{flex-direction:column}.gr-score-pair{width:100%}.gr-metrics{grid-template-columns:repeat(3,1fr)}}
             @media(max-width:620px){#${REPORT_ID}{width:calc(100% - 24px);padding:21px}.gr-grid{grid-template-columns:1fr}.gr-bottom{grid-template-columns:1fr}.gr-score-pair{grid-template-columns:1fr}.gr-metrics{grid-template-columns:repeat(2,1fr)}.gr-match-head{align-items:flex-start;flex-direction:column}}
@@ -90,10 +94,12 @@
 
     function renderCards(sections, maxFn) {
         return Object.entries(sections || {}).map(([key, value]) => {
-            const numeric = Number(value || 0);
+            const raw = Number(value || 0);
             const max = maxFn(key);
             if (!max) return "";
-            const percent = Math.max(0, Math.min(100, numeric / max * 100));
+            // Never allow a malformed section score to display above its defined maximum.
+            const numeric = Math.max(0, Math.min(max, Math.round(raw)));
+            const percent = numeric / max * 100;
             return `<div class="gr-card"><div class="gr-card-top"><span class="gr-card-name">${escapeHTML(prettyName(key))}</span><span class="gr-card-score">${numeric}/${max}</span></div><div class="gr-bar"><div class="gr-bar-fill" style="width:${percent}%"></div></div></div>`;
         }).join("");
     }
@@ -110,22 +116,39 @@
 
         const rows = matches.slice(0, 8).map(match => {
             const reasons = (match.reasons || []).slice(0, 4).map(reason => `<li>${escapeHTML(reason)}</li>`).join("");
-            return `<div class="gr-match"><div class="gr-match-head"><div><div class="gr-match-title">${escapeHTML(match.projectTitle)}</div><div class="gr-match-repo">GitHub: ${escapeHTML(match.repository)}</div></div><div class="gr-confidence">${escapeHTML(match.confidence)}% match</div></div><ul class="gr-match-reasons">${reasons}</ul></div>`;
+            const repoUrl = safeUrl(match.repositoryUrl);
+            const repoLabel = escapeHTML(match.repository || "Repository");
+            const repo = repoUrl
+                ? `<a href="${escapeHTML(repoUrl)}" target="_blank" rel="noopener noreferrer">${repoLabel}</a>`
+                : repoLabel;
+            const confidence = Math.max(0, Math.min(100, Number(match.confidence) || 0));
+
+            return `<div class="gr-match">
+                <div class="gr-match-head">
+                    <div>
+                        <div class="gr-match-title">${escapeHTML(match.projectTitle || "Resume project")}</div>
+                        <div class="gr-match-repo">GitHub: ${repo}</div>
+                    </div>
+                    <div class="gr-confidence">${confidence}% match</div>
+                </div>
+                <span class="gr-match-status">✓ Public repository evidence verified</span>
+                <ul class="gr-match-reasons">${reasons || "<li>Repository evidence was reviewed during the final GitHub analysis.</li>"}</ul>
+            </div>`;
         }).join("");
 
-        return `<div class="gr-panel gr-projects"><h3>Resume ↔ GitHub Project Verification</h3>${rows}</div>`;
+        return `<div class="gr-panel gr-projects"><h3>Resume ↔ GitHub Project Verification</h3><p class="gr-empty" style="margin-bottom:14px">Only confident matches are shown. The repository evidence was collected before this final report was generated.</p>${rows}</div>`;
     }
 
     function render(result) {
-        if (!result || typeof result.total !== "number") return;
+        if (!result || typeof result !== "object") return;
 
         const container = ensureContainer();
         const resumeResult = result.resumeScoreResult || { total: result.resumeScore ?? result.total, sections: result.sections || {}, feedback: result.feedback || [] };
         const careerResult = result.careerProfileResult || result;
         const github = result.githubAnalysis || null;
         const metrics = github && github.metrics || {};
-        const resumeScore = Number(result.resumeScore ?? resumeResult.total ?? 0);
-        const careerScore = Number(result.careerProfileScore ?? result.total ?? 0);
+        const resumeScore = Math.max(0, Math.min(100, Math.round(Number(result.resumeScore ?? resumeResult.total ?? 0))));
+        const careerScore = Math.max(0, Math.min(100, Math.round(Number(result.careerProfileScore ?? result.total ?? 0))));
         const careerGrade = careerResult.grade || result.grade || "";
         const careerStatus = careerResult.status || result.status || "Analysis complete";
         const careerSections = result.careerSections || (careerResult && careerResult.sections) || {};
@@ -133,13 +156,13 @@
         container.innerHTML = `
             <div class="gr-top">
                 <div>
-                    <div class="gr-eyebrow">Resume Analysis</div>
+                    <div class="gr-eyebrow">Resume Analysis Complete</div>
                     <h2 class="gr-title">Your Resume & Career Profile</h2>
                     <p class="gr-subtitle">${escapeHTML(careerStatus)} · Career Profile Grade ${escapeHTML(careerGrade)}</p>
                 </div>
                 <div class="gr-score-pair">
-                    <div class="gr-score-box"><div class="gr-score-number">${escapeHTML(resumeScore)}</div><div class="gr-score-label">ATS Resume Score / 100</div><div class="gr-score-grade">Document quality</div></div>
-                    <div class="gr-score-box primary"><div class="gr-score-number">${escapeHTML(careerScore)}</div><div class="gr-score-label">Career Profile Score / 100</div><div class="gr-score-grade">Skills + evidence + profile</div></div>
+                    <div class="gr-score-box"><div class="gr-score-number">${resumeScore}</div><div class="gr-score-label">ATS Resume Score / 100</div><div class="gr-score-grade">Document quality</div></div>
+                    <div class="gr-score-box primary"><div class="gr-score-number">${careerScore}</div><div class="gr-score-label">Career Profile Score / 100</div><div class="gr-score-grade">Skills + evidence + profile</div></div>
                 </div>
             </div>
 
@@ -168,12 +191,13 @@
                         <div class="gr-metric"><span class="gr-metric-value">${escapeHTML(metrics.totalStars ?? 0)}</span><span class="gr-metric-label">Stars</span></div>
                         <div class="gr-metric"><span class="gr-metric-value">${escapeHTML(metrics.readmeCoverage ?? 0)}%</span><span class="gr-metric-label">README coverage</span></div>
                         <div class="gr-metric"><span class="gr-metric-value">${escapeHTML(metrics.matchedResumeProjects ?? 0)}</span><span class="gr-metric-label">Verified projects</span></div>
+                        <div class="gr-metric"><span class="gr-metric-value">${escapeHTML(metrics.matchingResumeSkills ?? 0)}</span><span class="gr-metric-label">Verified skills</span></div>
                     </div>
                 </div>
             </div>
             ${renderProjectMatches(github.projectMatches)}
             ` : `
-            <div class="gr-section"><div class="gr-panel"><h3>GitHub Verification</h3><p class="gr-empty">Live GitHub verification is still running or a public GitHub profile was not available.</p></div></div>
+            <div class="gr-section"><div class="gr-panel gr-no-github"><h3>GitHub Verification</h3><p class="gr-empty">No live GitHub evidence was available for this analysis.</p></div></div>
             `}
         `;
 
