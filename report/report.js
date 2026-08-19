@@ -120,7 +120,7 @@
         if (!result || typeof result.total !== "number") return;
 
         const container = ensureContainer();
-        const resumeResult = result.resumeScoreResult || {};
+        const resumeResult = result.resumeScoreResult || { total: result.resumeScore ?? result.total, sections: result.sections || {}, feedback: result.feedback || [] };
         const careerResult = result.careerProfileResult || result;
         const github = result.githubAnalysis || null;
         const metrics = github && github.metrics || {};
@@ -128,6 +128,7 @@
         const careerScore = Number(result.careerProfileScore ?? result.total ?? 0);
         const careerGrade = careerResult.grade || result.grade || "";
         const careerStatus = careerResult.status || result.status || "Analysis complete";
+        const careerSections = result.careerSections || (careerResult && careerResult.sections) || {};
 
         container.innerHTML = `
             <div class="gr-top">
@@ -149,7 +150,7 @@
 
             <div class="gr-section">
                 <div class="gr-section-head"><h3>Career Profile Score</h3><span class="gr-section-note">How strongly the candidate is supported by evidence</span></div>
-                <div class="gr-grid">${renderCards(result.sections, maxForCareer)}</div>
+                <div class="gr-grid">${renderCards(careerSections, maxForCareer)}</div>
             </div>
 
             <div class="gr-bottom">
@@ -200,7 +201,7 @@
                 const signature = JSON.stringify({
                     resumeScore: result.resumeScore,
                     careerScore: result.careerProfileScore ?? result.total,
-                    githubScore: result.sections && result.sections.github,
+                    githubScore: result.githubScore ?? (result.sections && result.sections.github),
                     githubAvailable: Boolean(result.githubAnalysis),
                     projectMatches: result.githubAnalysis && result.githubAnalysis.projectMatches,
                     feedback: result.feedback && result.feedback.length
