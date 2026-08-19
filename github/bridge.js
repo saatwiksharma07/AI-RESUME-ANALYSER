@@ -1,76 +1,113 @@
 // ============================================
-// GitHub Analyzer Bridge V5
+// GO RESUME — GITHUB ANALYSIS BRIDGE V6
 // ============================================
-// GitHub evidence belongs to Career Profile only.
-// ATS Resume Score must never include GitHub points.
+// The analyzer must finish before the final result is published.
+// ATS scoring stays independent from GitHub.
+// Career Profile is finalized only after GitHub evidence is complete.
 // ============================================
 
-(function installGitHubAnalyzerBridge() {
-    let analyzerLoaded = false;
-    let scoringPatched = false;
+(function installGitHubAnalysisBridge() {
+    let analyzerPromise = null;
+
+    function setStage(stage, detail) {
+        try {
+            if (typeof window.goResumeAnalysisProgress === "function") {
+                window.goResumeAnalysisProgress(stage, detail);
+            }
+        } catch (_) {}
+    }
 
     function loadAnalyzer() {
-        if (analyzerLoaded || document.querySelector('script[data-github-analyzer="true"]')) {
-            analyzerLoaded = true;
-            return;
+        if (typeof window.analyzeGitHubProfile === "function" && typeof window.applyGitHubAnalysisToATSResult === "function") {
+            return Promise.resolve();
         }
 
-        const script = document.createElement("script");
-        script.src = "../github/analyzer-v6.js";
-        script.async = false;
-        script.dataset.githubAnalyzer = "true";
-        script.onload = () => {
-            analyzerLoaded = true;
-            console.log("GitHub analyzer V6 loaded through bridge.");
-        };
-        script.onerror = () => console.warn("GitHub analyzer V6 could not be loaded.");
-        document.head.appendChild(script);
+        if (analyzerPromise) return analyzerPromise;
+
+        analyzerPromise = new Promise((resolve, reject) => {
+            const existing = document.querySelector('script[data-github-analyzer="true"]');
+            if (existing) {
+                if (typeof window.analyzeGitHubProfile === "function") {
+                    resolve();
+                    return;
+                }
+                existing.addEventListener("load", () => resolve(), { once: true });
+                existing.addEventListener("error", () => reject(new Error("GitHub analyzer could not be loaded.")), { once: true });
+                return;
+            }
+
+            const script = document.createElement("script");
+            script.src = "../github/analyzer-v6.js";
+            script.async = false;
+            script.dataset.githubAnalyzer = "true";
+            script.onload = () => resolve();
+            script.onerror = () => reject(new Error("GitHub analyzer could not be loaded."));
+            document.head.appendChild(script);
+        });
+
+        return analyzerPromise;
     }
 
-    function patchScoring() {
-        if (scoringPatched) return;
-        if (typeof calculateFullATSScore !== "function") return;
-        if (typeof analyzeGitHubProfile !== "function") return;
-        if (typeof applyGitHubAnalysisToATSResult !== "function") return;
+    // This is the ONLY entry point used by the analysis workflow.
+    // It deliberately returns only after the GitHub analyzer has finished.
+    window.calculateFullATSScoreAsync = async function (resume) {
+        const candidate = resume || {};
+        setStage("Preparing analysis", "Calculating the resume scores first...");
 
-        const originalCalculateFullATSScore = calculateFullATSScore;
+        if (typeof window.calculateFullATSScore !== "function") {
+            throw new Error("ATS scoring engine is not loaded.");
+        }
 
-        window.calculateFullATSScore = function (resume) {
-            const result = originalCalculateFullATSScore(resume);
+        const resumeResult = window.calculateFullATSScore(candidate);
 
-            analyzeGitHubProfile(resume && resume.github, resume || {})
-                .then(githubAnalysis => {
-                    const updatedResult = applyGitHubAnalysisToATSResult(result, githubAnalysis);
+        setStage("Checking GitHub", "Reading the public profile and repositories...");
 
-                    try { latestATSResult = updatedResult; } catch (_) {}
+        try {
+            await loadAnalyzer();
 
-                    if (githubAnalysis && githubAnalysis.available) {
-                        console.log("LIVE GITHUB ANALYSIS COMPLETE");
-                        console.log("GitHub Score:", updatedResult.githubScore, "/ 15");
-                        console.log("Career Profile Score:", updatedResult.careerProfileScore, "/ 100");
-                        console.log("ATS Resume Score:", updatedResult.resumeScore, "/ 100");
-                        console.log("GitHub Metrics:", githubAnalysis.metrics);
-                        console.log("Project Matches:", githubAnalysis.projectMatches);
-                    } else {
-                        console.warn(
-                            "LIVE GITHUB VERIFICATION UNAVAILABLE:",
-                            ...(githubAnalysis && githubAnalysis.feedback || ["Unknown GitHub error."])
-                        );
-                    }
-                })
-                .catch(error => console.warn("Live GitHub analysis failed:", error));
+            if (typeof window.analyzeGitHubProfile !== "function" || typeof window.applyGitHubAnalysisToATSResult !== "function") {
+                throw new Error("GitHub analyzer API is unavailable.");
+            }
 
-            return result;
-        };
+            const githubUrl = candidate.github || "";
+            const githubAnalysis = await window.analyzeGitHubProfile(githubUrl, candidate);
 
-        scoringPatched = true;
-        console.log("Live GitHub scoring bridge V5 connected.");
-    }
+            setStage("Verifying projects", "Comparing resume projects with GitHub evidence...");
 
-    loadAnalyzer();
+            // applyGitHubAnalysisToATSResult is synchronous because all network work
+            // has already completed above. Nothing is published until this finishes.
+            const finalResult = window.applyGitHubAnalysisToATSResult(resumeResult, githubAnalysis);
 
-    const timer = setInterval(() => {
-        patchScoring();
-        if (scoringPatched) clearInterval(timer);
-    }, 50);
+            setStage("Finalizing report", "Combining ATS, career and GitHub evidence...");
+
+            // Publish exactly once — after every asynchronous dependency is complete.
+            window.latestATSResult = finalResult;
+
+            return finalResult;
+        } catch (error) {
+            console.warn("GitHub verification unavailable. Finalizing without live GitHub evidence.", error);
+
+            setStage("Finalizing report", "GitHub verification was unavailable, so the resume result is being finalized.");
+
+            const fallback = {
+                ...resumeResult,
+                githubAnalysis: {
+                    available: false,
+                    score: null,
+                    maxScore: 15,
+                    feedback: [error.message || "Live GitHub verification was unavailable."],
+                    strengths: [],
+                    metrics: {},
+                    projectMatches: []
+                }
+            };
+
+            window.latestATSResult = fallback;
+            return fallback;
+        }
+    };
+
+    // Backward-compatible helper for other code that wants to know whether
+    // the analyzer is ready. It does not start scoring by itself.
+    window.waitForGitHubAnalyzer = loadAnalyzer;
 })();
