@@ -1,8 +1,9 @@
 // ============================================
-// GitHub Analyzer Bridge V3
+// GitHub Analyzer Bridge V4
 // ============================================
 // Connects live GitHub evidence to the scoring engine.
-// A GitHub API failure must never be treated as a zero score.
+// GitHub points belong to the Career Profile score,
+// not the ATS Resume score.
 // ============================================
 
 (function installGitHubAnalyzerBridge() {
@@ -40,23 +41,62 @@
 
             analyzeGitHubProfile(resume && resume.github, resume || {})
                 .then(githubAnalysis => {
-                    const updatedResult = applyGitHubAnalysisToATSResult(result, githubAnalysis);
-                    updatedResult.githubAnalysis = githubAnalysis;
-
-                    if (githubAnalysis && githubAnalysis.available) {
-                        updatedResult.careerProfileScore = updatedResult.total;
-                        try { latestATSResult = updatedResult; } catch (_) {}
-
-                        console.log("LIVE GITHUB ANALYSIS COMPLETE");
-                        console.log("GitHub Score:", updatedResult.sections.github, "/ 15");
-                        console.log("Career Profile Score:", updatedResult.total, "/ 100");
-                        console.log("ATS Resume Score:", updatedResult.resumeScore ?? updatedResult.total, "/ 100");
-                        console.log("GitHub Metrics:", githubAnalysis.metrics);
-                        console.log("Project Matches:", githubAnalysis.projectMatches);
-                    } else {
-                        console.warn("LIVE GITHUB VERIFICATION UNAVAILABLE:", ...(githubAnalysis.feedback || ["Unknown GitHub error."]));
-                        console.log("Resume score retained; GitHub points were NOT set to zero.");
+                    if (!githubAnalysis || !githubAnalysis.available) {
+                        result.githubAnalysis = githubAnalysis;
+                        try { latestATSResult = result; } catch (_) {}
+                        console.warn(
+                            "LIVE GITHUB VERIFICATION UNAVAILABLE:",
+                            ...(githubAnalysis && githubAnalysis.feedback || ["Unknown GitHub error."])
+                        );
+                        return;
                     }
+
+                    const liveGithubScore = Math.max(
+                        0,
+                        Math.min(15, Number(githubAnalysis.score || 0))
+                    );
+
+                    // Preserve the ATS Resume Score exactly as calculated
+                    // from resume-document quality.
+                    result.githubAnalysis = githubAnalysis;
+                    result.githubVerificationAvailable = true;
+                    result.githubScore = liveGithubScore;
+
+                    // Keep ATS sections clean: GitHub is not an ATS section.
+                    if (result.sections && Object.prototype.hasOwnProperty.call(result.sections, "github")) {
+                        delete result.sections.github;
+                    }
+
+                    // Recalculate only the Career Profile score with live GitHub evidence.
+                    const careerSections = {
+                        ...(result.careerSections || {}),
+                        github: liveGithubScore
+                    };
+
+                    const careerTotal = Object.values(careerSections)
+                        .reduce((sum, value) => sum + (Number(value) || 0), 0);
+
+                    result.careerSections = careerSections;
+                    result.careerProfileScore = Math.max(0, Math.min(100, Math.round(careerTotal)));
+                    result.careerScore = result.careerProfileScore;
+
+                    // ATS result remains the resume score.
+                    result.resumeScore = result.total;
+                    result.atsResumeScore = result.total;
+
+                    result.feedback = [
+                        ...(result.feedback || []),
+                        ...(githubAnalysis.feedback || []).slice(0, 5)
+                    ].filter((item, index, array) => array.indexOf(item) === index);
+
+                    try { latestATSResult = result; } catch (_) {}
+
+                    console.log("LIVE GITHUB ANALYSIS COMPLETE");
+                    console.log("GitHub Score:", liveGithubScore, "/ 15");
+                    console.log("Career Profile Score:", result.careerProfileScore, "/ 100");
+                    console.log("ATS Resume Score:", result.resumeScore, "/ 100");
+                    console.log("GitHub Metrics:", githubAnalysis.metrics);
+                    console.log("Project Matches:", githubAnalysis.projectMatches);
                 })
                 .catch(error => console.warn("Live GitHub analysis failed:", error));
 
@@ -64,7 +104,7 @@
         };
 
         scoringPatched = true;
-        console.log("Live GitHub scoring bridge V3 connected.");
+        console.log("Live GitHub scoring bridge V4 connected.");
     }
 
     loadAnalyzer();
