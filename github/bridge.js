@@ -1,13 +1,11 @@
 // ============================================
-// GO RESUME — GITHUB + LINKEDIN ANALYSIS BRIDGE V7
+// GO RESUME — GITHUB + LINKEDIN ANALYSIS BRIDGE V8
 // ============================================
-// The analyzer must finish before the final result is published.
-// ATS scoring stays independent from external profile evidence.
-// Career Profile is finalized only after GitHub and LinkedIn evidence
-// have both been applied.
+// The final report is published only after all requested external evidence
+// checks have completed. GitHub and LinkedIn are never applied later.
 // ============================================
 
-(function installGitHubAnalysisBridge() {
+(function installExternalAnalysisBridge() {
     let analyzerPromise = null;
 
     function setStage(stage, detail) {
@@ -38,7 +36,7 @@
             }
 
             const script = document.createElement("script");
-            script.src = "../github/analyzer-v6.js?v=7";
+            script.src = "../github/analyzer-v6.js?v=8";
             script.async = false;
             script.dataset.githubAnalyzer = "true";
             script.onload = () => resolve();
@@ -49,11 +47,20 @@
         return analyzerPromise;
     }
 
-    function applyLinkedInEvidence(result) {
-        if (typeof window.applyLinkedInEvidenceToATSResult === "function") {
-            return window.applyLinkedInEvidenceToATSResult(result, window.linkedinEvidence || null);
+    async function getLinkedInEvidence(candidate) {
+        if (typeof window.fetchLinkedInEvidence !== "function") {
+            return {
+                available: false,
+                verified: false,
+                score: 0,
+                maxScore: 10,
+                status: "Not verified",
+                feedback: ["LinkedIn evidence engine is unavailable."],
+                strengths: [],
+                checks: []
+            };
         }
-        return result;
+        return window.fetchLinkedInEvidence(candidate);
     }
 
     window.calculateFullATSScoreAsync = async function (resume) {
@@ -64,11 +71,11 @@
             throw new Error("ATS scoring engine is not loaded.");
         }
 
-        // This calculates the ATS document score. It does not publish the report.
-        let resumeResult = window.calculateFullATSScore(candidate);
-        setStage("Checking GitHub", "Reading the public profile and repositories...");
+        // ATS is calculated first, but nothing is published yet.
+        let finalResult = window.calculateFullATSScore(candidate);
 
         try {
+            setStage("Checking GitHub", "Reading the public profile and repositories...");
             await loadAnalyzer();
 
             if (typeof window.analyzeGitHubProfile !== "function" || typeof window.applyGitHubAnalysisToATSResult !== "function") {
@@ -78,24 +85,37 @@
             const githubAnalysis = await window.analyzeGitHubProfile(candidate.github || "", candidate);
 
             setStage("Verifying projects", "Comparing resume projects with GitHub evidence...");
-            let finalResult = window.applyGitHubAnalysisToATSResult(resumeResult, githubAnalysis);
+            finalResult = window.applyGitHubAnalysisToATSResult(finalResult, githubAnalysis);
 
-            // LinkedIn is intentionally conservative: a resume URL is NOT proof
-            // that the LinkedIn profile was actually verified.
-            setStage("Checking LinkedIn", "Verifying LinkedIn evidence before calculating the final career score...");
-            finalResult = applyLinkedInEvidence(finalResult);
+            setStage("Checking LinkedIn", "Verifying your authenticated LinkedIn identity...");
+            const linkedinEvidence = await getLinkedInEvidence(candidate);
+            window.linkedinEvidence = linkedinEvidence;
 
-            setStage("Finalizing report", "All available evidence is complete. Preparing your final results...");
+            if (typeof window.applyLinkedInEvidenceToATSResult === "function") {
+                finalResult = window.applyLinkedInEvidenceToATSResult(finalResult, linkedinEvidence);
+            }
+
+            setStage("Finalizing report", "GitHub and LinkedIn checks are complete. Preparing the final report...");
             window.latestATSResult = finalResult;
             return finalResult;
         } catch (error) {
             console.warn("External verification could not be completed:", error);
 
-            // Even when GitHub is unavailable, LinkedIn must be evaluated separately
-            // and remain 0/10 unless authenticated evidence exists.
-            const fallback = applyLinkedInEvidence({
-                ...resumeResult,
-                githubAnalysis: {
+            // Never allow a failed verification to manufacture LinkedIn points.
+            const linkedinFallback = {
+                available: false,
+                verified: false,
+                score: 0,
+                maxScore: 10,
+                status: "Not verified",
+                feedback: ["Connect LinkedIn to verify your professional identity and calculate this score."],
+                strengths: [],
+                checks: []
+            };
+
+            finalResult = {
+                ...finalResult,
+                githubAnalysis: finalResult.githubAnalysis || {
                     available: false,
                     score: null,
                     maxScore: 15,
@@ -104,11 +124,15 @@
                     metrics: {},
                     projectMatches: []
                 }
-            });
+            };
+
+            if (typeof window.applyLinkedInEvidenceToATSResult === "function") {
+                finalResult = window.applyLinkedInEvidenceToATSResult(finalResult, linkedinFallback);
+            }
 
             setStage("Finalizing report", "Verification is complete. Preparing your final results...");
-            window.latestATSResult = fallback;
-            return fallback;
+            window.latestATSResult = finalResult;
+            return finalResult;
         }
     };
 
