@@ -1,141 +1,323 @@
-# AI Resume Analyzer 🚀
+# GO RESUME — AI Resume Analyzer 🚀
 
-An intelligent, modern resume analysis platform that helps students and job seekers understand how strong their resume is, identify missing information, and improve it for Applicant Tracking Systems (ATS).
+**GO RESUME** is a resume-intelligence and career-readiness platform designed to help students, developers, fresh graduates and professionals understand the strength of their resume and identify the highest-impact improvements.
 
-The project is being built as a practical SaaS-style career tool rather than a simple resume parser. It combines structured PDF resume parsing, ATS-oriented checks, resume insights, skill analysis, and planned AI-powered career guidance into one platform.
+The product goes beyond a single resume score. It combines **PDF resume parsing, ATS-oriented scoring, career-profile scoring, public GitHub evidence, project verification and job-description matching** in one workspace.
 
-## ✨ What It Does
+> **Development note:** the current resume analysis and scoring engine is primarily rule-based JavaScript. The Gemini/LLM layer is reserved for the next stage of the product, where it will provide deeper rewriting, recommendations and career-roadmap generation.
 
-### 📄 Resume Upload & Parsing
-- Upload a PDF resume directly in the application.
-- Extract text from the PDF using **PDF.js**.
-- Reconstruct PDF text into meaningful lines before processing it.
-- Detect and organize common resume sections such as Summary, Education, Experience, Skills, Projects, Certifications, and Achievements.
-- Extract structured information from resume content instead of treating the document as plain text.
+---
 
-### 🎯 ATS Resume Analysis
-The analyzer evaluates important resume signals that can affect ATS readability and completeness, including:
-- Candidate name
-- Email address
-- Phone number
-- LinkedIn profile
-- GitHub profile
-- Resume section structure
-- Skills and technical keywords
-- Projects and experience information
-- Overall resume completeness
+## ✨ Current Features
 
-The ATS score is designed to provide actionable feedback rather than being presented as an absolute hiring probability.
+### 📄 Resume Upload & Structured Parsing
 
-### 🧠 Skill Intelligence
-- Detect skills mentioned in the resume.
-- Identify technical skills from resume content.
-- Highlight areas where the candidate's skill profile can be strengthened.
-- Recommend additional skills to learn through future AI-powered analysis.
+- Upload a PDF resume directly in the web application.
+- Extract PDF text with **PDF.js**.
+- Reconstruct PDF text into usable lines before parsing.
+- Detect common resume sections.
+- Extract structured candidate information instead of treating the resume as plain text.
+- Current extractors cover:
+  - Contact information
+  - Summary
+  - Skills
+  - Education
+  - Experience
+  - Projects
+  - Certifications
+  - Languages
+  - Achievements
+  - Interests
 
-### 💼 Experience Improvement
-The project is designed to help improve resume experience descriptions by identifying weak or generic descriptions, encouraging stronger action verbs, improving impact, and making statements more professional.
+### 🎯 ATS Resume Score
 
-### 🚀 AI Career Roadmap
-A planned core feature is an AI-powered career roadmap that can turn resume analysis into a personalized development path, including skills to learn, skills to improve, suggested projects, career recommendations, and resume improvement priorities.
+The ATS-oriented score focuses on the **quality of the resume document**, rather than pretending to predict whether a company will hire someone.
 
-### 🔗 GitHub & LinkedIn Intelligence
-The long-term architecture includes analyzing publicly available GitHub and LinkedIn information provided by the user to make the profile assessment more precise, rather than relying only on the uploaded PDF.
+It evaluates signals such as:
+
+- Contact information
+- Resume structure
+- Professional summary
+- Skills
+- Experience
+- Projects
+- Achievements
+- Education
+- Certifications
+
+The scoring engine also produces section-level feedback and improvement recommendations.
+
+### 🧠 Career Profile Score
+
+GO RESUME separates resume-document quality from candidate evidence.
+
+The **Career Profile Score** evaluates areas such as:
+
+- Experience
+- Projects
+- Skills
+- GitHub evidence
+- LinkedIn presence
+- Achievements
+- Education + certifications
+
+This prevents GitHub/profile evidence from being mixed into the core ATS document score.
+
+### 🔗 Live GitHub Evidence
+
+The project includes a live GitHub analysis layer that can use a public GitHub profile supplied by the resume.
+
+The current GitHub analysis architecture includes:
+
+- Public repository information
+- Followers
+- Repository stars
+- README coverage
+- Repository/project signals
+- Resume ↔ GitHub project matching
+- Evidence used to strengthen the Career Profile Score
+
+GitHub evidence is intentionally kept separate from the ATS Resume Score.
+
+### 💼 Job Description Matching
+
+The current job-match engine compares a parsed resume against a pasted job description.
+
+It considers:
+
+- Technical evidence
+- Experience relevance
+- Project relevance
+- GitHub evidence
+- LinkedIn evidence
+- Keyword / ATS coverage
+
+The engine also identifies technical requirements that are **demonstrated, mentioned or missing** and produces recommendations for improvement.
+
+### 📊 Analysis Report
+
+After analysis, GO RESUME generates a dedicated report containing:
+
+- ATS Resume Score
+- Career Profile Score
+- Resume section breakdown
+- Career evidence breakdown
+- Improvement recommendations
+- GitHub evidence metrics when available
+- Resume ↔ GitHub project verification
+
+---
+
+## 🏗️ Product Flow
+
+```text
+                    GO RESUME
+                        │
+                        ▼
+               Login / Registration
+                        │
+                        ▼
+                 Resume Workspace
+                        │
+                        ▼
+                    PDF Upload
+                        │
+                        ▼
+                 PDF.js Extraction
+                        │
+                        ▼
+               PDF Line Reconstruction
+                        │
+                        ▼
+                 Resume Section Parser
+                        │
+             ┌──────────┴──────────┐
+             ▼                     ▼
+       ATS Resume Score      Career Profile Score
+             │                     │
+             │              ┌──────┴──────┐
+             │              ▼             ▼
+             │          GitHub Evidence  LinkedIn
+             │              │
+             │              ▼
+             │        Project Verification
+             │
+             └──────────────┬──────────────┘
+                            ▼
+                   Improvement Report
+                            │
+                            ▼
+                    Job Description Match
+```
+
+---
+
+## 🧩 Project Architecture
+
+```text
+AI-RESUME-ANALYSER/
+│
+├── main/
+│   ├── index.html          # Canonical login page
+│   ├── register.html       # Registration page
+│   ├── login.html           # Login compatibility page
+│   ├── home.html            # Main resume workspace
+│   ├── auth.css             # Authentication UI
+│   ├── auth.js              # Authentication/demo session flow
+│   └── home.css             # Workspace UI
+│
+├── parser/
+│   ├── parser.js
+│   ├── utils.js
+│   └── extractors/
+│       ├── contact.js
+│       ├── skills.js
+│       ├── education.js
+│       ├── experience.js
+│       ├── projects.js
+│       ├── certifications.js
+│       ├── languages.js
+│       ├── achievements.js
+│       └── interests.js
+│
+├── ats/
+│   ├── ats.js
+│   ├── scoring.js
+│   └── insights.js
+│
+├── github/
+│   ├── analyzer.js
+│   ├── analyzer-v4.js
+│   ├── analyzer-v6.js
+│   └── bridge.js
+│
+├── job/
+│   ├── job-ui.js
+│   └── job-match.js
+│
+├── report/
+│   └── report.js
+│
+├── ai/
+│   ├── gemini-config.js
+│   └── gemini.js
+│
+├── data/
+├── js/
+│   └── script.js
+│
+├── index.html             # Root redirect to canonical login
+├── login.html             # Root login redirect
+├── register.html          # Root registration redirect
+├── auth.js                # Legacy/root auth compatibility
+└── README.md
+```
+
+The project intentionally keeps parsing, scoring, GitHub analysis, job matching and reporting as separate modules so that each part can evolve without rewriting the entire application.
+
+---
 
 ## 🛠️ Technology Stack
 
-- **HTML5** — application structure
-- **CSS3** — responsive, modern UI and animations
-- **JavaScript** — application logic, parsing and analysis
-- **PDF.js** — extracting text from uploaded PDF resumes
-- **AI/LLM integration** — planned for advanced recommendations and career intelligence
-- **GitHub** — source control and project development
-- **Vercel / GitHub Pages** — planned deployment options
+| Technology | Purpose |
+|---|---|
+| **HTML5** | Application structure |
+| **CSS3** | Responsive UI, animations and visual design |
+| **JavaScript** | Parsing, scoring, GitHub analysis and application logic |
+| **PDF.js** | Reading uploaded PDF resumes in the browser |
+| **GitHub REST API** | Public GitHub evidence and repository analysis |
+| **Gemini / LLM layer** | Planned advanced AI recommendations and rewriting |
+| **GitHub** | Source control and development |
+| **Vercel / GitHub Pages** | Deployment targets |
 
-## 🏗️ How It Works
+---
 
-```text
-Resume PDF
-    ↓
-PDF.js Text Extraction
-    ↓
-PDF Line Reconstruction
-    ↓
-Section Detection
-    ↓
-Structured Resume Parser
-    ↓
-Contact + Skills + Experience + Projects Analysis
-    ↓
-ATS / Resume Insights
-    ↓
-Improvement Recommendations
-    ↓
-AI Career Roadmap (planned)
-```
+## 🔐 Authentication Status
 
-## 📁 Project Architecture
+The current authentication pages are a **frontend/demo authentication layer**.
 
-The project uses separate parsing and analysis responsibilities so individual resume sections can be improved without rewriting the entire application.
+They provide:
 
-```text
-Parser
-├── Contact
-├── Education
-├── Experience
-├── Skills
-├── Projects
-├── Certifications
-└── Achievements
-```
+- Login UI
+- Registration UI
+- Password visibility toggle
+- Form validation
+- Demo workspace access
+- Session state for the current browser session
 
-The parser configuration includes rules for section headings, PDF line reconstruction, name detection, phone-number validation, and structured section extraction.
+Passwords are **not stored in localStorage or sessionStorage**.
+
+For production, authentication should be moved to a secure backend with hashed passwords, sessions/tokens, database storage and proper account recovery.
+
+---
+
+## 🤖 AI / LLM Roadmap
+
+The repository contains the initial Gemini integration structure, but the current `ai/gemini.js` implementation is intentionally not the primary analysis engine yet.
+
+The planned AI layer will add:
+
+- AI-powered resume rewriting
+- Action-verb improvements
+- Context-aware skill recommendations
+- Skill-gap analysis
+- Job-specific resume suggestions
+- Personalized career-roadmap generation
+- More natural explanations of scoring results
+
+The existing deterministic parser and scoring engine will remain the foundation so that AI recommendations are based on structured resume evidence rather than raw text alone.
+
+---
 
 ## 🎯 Project Goals
 
-This project aims to evolve into a complete career-readiness platform that can:
+GO RESUME is being developed toward a complete career-readiness platform that can:
 
-1. Analyze a resume automatically.
-2. Give a meaningful ATS-oriented score.
-3. Explain why the score was given.
-4. Detect missing or weak resume sections.
-5. Recommend relevant skills to learn.
-6. Improve experience descriptions using stronger language.
-7. Analyze projects and technical skills.
-8. Use GitHub and LinkedIn data for deeper profile analysis.
-9. Generate a personalized AI career roadmap.
-10. Provide a polished SaaS-style experience suitable for real users.
+1. Parse resumes automatically.
+2. Produce a transparent ATS-oriented score.
+3. Explain exactly where points are gained or lost.
+4. Separate resume quality from candidate/profile evidence.
+5. Verify public GitHub work when available.
+6. Match resume projects to GitHub repositories.
+7. Compare a resume against target job descriptions.
+8. Identify technical skill gaps.
+9. Recommend skills and projects to improve career readiness.
+10. Generate AI-assisted career roadmaps.
+11. Support real user accounts and saved analyses.
+12. Provide a polished SaaS-style experience.
 
-## 🔮 Future Improvements
+---
 
-- [ ] AI-powered resume rewriting
-- [ ] Job-description vs. resume matching
-- [ ] GitHub repository analysis
-- [ ] LinkedIn profile analysis
-- [ ] More accurate job-specific ATS scoring
-- [ ] Skill-gap analysis against target roles
-- [ ] Personalized career roadmap generation
-- [ ] Resume improvement suggestions powered by an LLM
-- [ ] User accounts and saved analyses
-- [ ] Secure backend/API architecture for production AI features
+## 🔮 Planned Improvements
+
+- [ ] Production authentication and database
+- [ ] Secure backend/API architecture
+- [ ] Gemini-powered resume rewriting
+- [ ] AI-generated career roadmap
+- [ ] AI skill-gap recommendations
+- [ ] LinkedIn profile intelligence
+- [ ] More job-specific ATS scoring
 - [ ] Resume version comparison
-- [ ] Exportable analysis reports
+- [ ] Saved analysis history
+- [ ] Exportable professional reports
+- [ ] Resume improvement tracking over time
+- [ ] Production deployment and monitoring
 
-## ⚠️ Current Development Status
+---
 
-This project is actively under development. The resume parser and ATS-oriented analysis are being improved continuously, while advanced AI, GitHub/LinkedIn intelligence, and career-roadmap functionality are being developed as the next stages of the product.
+## ⚠️ Important Scoring Note
 
-## 💡 Why This Project?
+ATS and Career Profile scores are **internal product signals**, not guarantees of interview selection or hiring outcomes.
 
-Most resume tools stop after giving a score or checking keywords. **AI Resume Analyzer** is being designed to go further: understand the structure of a candidate's resume, explain weaknesses, identify skill gaps, and eventually turn that information into a practical career-development plan.
+A strong score should be interpreted together with the target job description, actual candidate experience and evidence.
 
-The goal is to build a tool that is useful not only for checking a resume, but for helping a candidate become more job-ready.
+---
 
 ## 👨‍💻 Author
 
 **Saatwik Sharma**
 
-Built as an evolving AI-powered career technology project.
+GO RESUME is an evolving career-technology project focused on turning resume analysis into practical career improvement.
 
 ---
 
