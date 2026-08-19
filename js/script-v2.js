@@ -49,6 +49,7 @@ function resetResumeData() {
 function setAnalysisOverlay(visible) {
     if (!analysisOverlay) return;
     analysisOverlay.classList.toggle("visible", visible);
+    analysisOverlay.setAttribute("aria-busy", String(visible));
     document.body.classList.toggle("analysis-running", visible);
 }
 
@@ -68,6 +69,20 @@ function clearPreviousReport() {
         report.classList.remove("visible");
         report.innerHTML = "";
     }
+}
+
+function waitForFinalReport(timeout = 5000) {
+    return new Promise(resolve => {
+        const started = Date.now();
+        const timer = setInterval(() => {
+            const report = document.getElementById("goResumeAnalysisReport");
+            const ready = report && report.innerHTML.trim().length > 0;
+            if (ready || Date.now() - started >= timeout) {
+                clearInterval(timer);
+                resolve(ready);
+            }
+        }, 80);
+    });
 }
 
 function showFinalReport() {
@@ -188,7 +203,6 @@ async function runCompleteAnalysis() {
         // IMPORTANT: this promise does not resolve until GitHub profile/repository
         // analysis and project verification are finished.
         const finalResult = await window.calculateFullATSScoreAsync(resumeData);
-
         window.latestATSResult = finalResult;
 
         console.log("========================================");
@@ -201,11 +215,12 @@ async function runCompleteAnalysis() {
 
         window.goResumeAnalysisProgress("Finalizing report", "All checks are complete. Preparing your final results...");
 
-        // Give the report watcher one event loop turn to consume the final result.
-        await new Promise(resolve => setTimeout(resolve, 80));
+        // report.js consumes latestATSResult. Wait for it to render before removing
+        // the full-screen state, so the user never sees an intermediate score.
+        const reportReady = await waitForFinalReport();
         setAnalysisOverlay(false);
         analyzeBtn.textContent = "Analysis Complete ✓";
-        showFinalReport();
+        if (reportReady) showFinalReport();
 
     } catch (error) {
         console.error("GO RESUME analysis failed:", error);
