@@ -2,7 +2,7 @@ const GO_RESUME_SESSION = "goResume.session";
 const GO_RESUME_DEMO = "goResume.demo";
 
 function goToWorkspace() {
-    window.location.href = "home/home.html";
+    window.location.href = "main/home.html";
 }
 
 function setMessage(message, type = "error") {
@@ -81,7 +81,6 @@ if (registerForm) {
             return;
         }
 
-        // UI-only registration. Never store passwords in localStorage/sessionStorage.
         sessionStorage.setItem(GO_RESUME_SESSION, JSON.stringify({ name, email, signedInAt: Date.now() }));
         message.style.color = "#5eead4";
         message.textContent = "Account created for this demo. Opening your workspace...";
