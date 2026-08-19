@@ -6,11 +6,8 @@
     const SESSION_KEY = "goResume.session";
 
     function getSession() {
-        try {
-            return JSON.parse(sessionStorage.getItem(SESSION_KEY) || "null");
-        } catch (_) {
-            return null;
-        }
+        try { return JSON.parse(sessionStorage.getItem(SESSION_KEY) || "null"); }
+        catch (_) { return null; }
     }
 
     function initials(name, email) {
@@ -22,14 +19,20 @@
 
     function escapeHTML(value) {
         return String(value ?? "")
-            .replace(/&/g, "&amp;")
-            .replace(/</g, "&lt;")
-            .replace(/>/g, "&gt;")
-            .replace(/\"/g, "&quot;")
+            .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;").replace(/\"/g, "&quot;")
             .replace(/'/g, "&#039;");
     }
 
-    function render() {
+    async function getLinkedInStatus() {
+        try {
+            const response = await fetch("/api/linkedin/me", { credentials: "same-origin" });
+            if (!response.ok) return { connected: false };
+            return await response.json();
+        } catch (_) { return { connected: false }; }
+    }
+
+    async function render() {
         const area = document.getElementById("accountArea");
         if (!area) return;
 
@@ -42,34 +45,34 @@
         const name = String(session.name || session.email.split("@")[0] || "User").trim();
         const email = String(session.email || "").trim();
         const label = session.demo ? "Demo account" : "Signed in";
+        const linkedIn = await getLinkedInStatus();
 
         area.innerHTML = `
             <div class="account-menu" id="accountMenu">
                 <button class="account-trigger" id="accountTrigger" type="button" aria-expanded="false" aria-controls="accountDropdown">
                     <span class="account-avatar">${escapeHTML(initials(name, email))}</span>
-                    <span class="account-copy">
-                        <strong>${escapeHTML(name)}</strong>
-                        <small>${escapeHTML(label)}</small>
-                    </span>
+                    <span class="account-copy"><strong>${escapeHTML(name)}</strong><small>${escapeHTML(label)}</small></span>
                     <span class="account-chevron">⌄</span>
                 </button>
                 <div class="account-dropdown" id="accountDropdown" hidden>
                     <div class="account-dropdown-head">
                         <span class="account-avatar large">${escapeHTML(initials(name, email))}</span>
-                        <div>
-                            <strong>${escapeHTML(name)}</strong>
-                            <small>${escapeHTML(email)}</small>
-                        </div>
+                        <div><strong>${escapeHTML(name)}</strong><small>${escapeHTML(email)}</small></div>
+                    </div>
+                    <div class="account-divider"></div>
+                    <div class="linkedin-account-status ${linkedIn.connected ? "connected" : ""}">
+                        <div><strong>LinkedIn</strong><small>${linkedIn.connected ? "Profile connected and verified" : "Not connected"}</small></div>
+                        ${linkedIn.connected ? '<span class="linkedin-check">✓</span>' : '<button class="linkedin-connect-btn" id="connectLinkedIn" type="button">Connect</button>'}
                     </div>
                     <div class="account-divider"></div>
                     <button class="logout-btn" id="logoutBtn" type="button">Log out</button>
                 </div>
-            </div>
-        `;
+            </div>`;
 
         const trigger = document.getElementById("accountTrigger");
         const dropdown = document.getElementById("accountDropdown");
         const logout = document.getElementById("logoutBtn");
+        const connect = document.getElementById("connectLinkedIn");
 
         trigger.addEventListener("click", () => {
             const open = dropdown.hidden;
@@ -84,16 +87,20 @@
             }
         });
 
+        if (connect) connect.addEventListener("click", () => { window.location.href = "/api/linkedin/login"; });
+
         logout.addEventListener("click", () => {
             sessionStorage.removeItem(SESSION_KEY);
             sessionStorage.removeItem("goResume.demo");
             window.location.replace("index.html");
         });
+
+        const params = new URLSearchParams(window.location.search);
+        if (params.get("linkedin") === "error" || params.get("linkedin") === "connected") {
+            window.history.replaceState({}, document.title, window.location.pathname);
+        }
     }
 
-    if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", render);
-    } else {
-        render();
-    }
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", render);
+    else render();
 })();
