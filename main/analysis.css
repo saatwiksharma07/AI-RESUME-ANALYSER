@@ -46,6 +46,18 @@
     animation: analysisPulse 1.7s ease-in-out infinite;
 }
 
+/* The loader must remain visually complete even when Font Awesome is unavailable. */
+.analysis-loader-mark {
+    display: block;
+    font-family: Poppins, Arial, sans-serif;
+    font-size: 16px;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -.04em;
+    color: #fff;
+    text-shadow: 0 1px 8px rgba(255,255,255,.2);
+}
+
 .analysis-loader-icon i { font-size: 22px; }
 
 .analysis-loader-eyebrow {
