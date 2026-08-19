@@ -1,0 +1,28 @@
+{
+  "name": "ai-resume-analyser",
+  "version": "1.0.0",
+  "description": "GO RESUME is a resume-intelligence and career-readiness platform designed to help students, developers, fresh graduates and professionals understand the strength of their resume and identify the highest-impact improvements.",
+  "scripts": {
+    "test": "echo \"No tests specified yet\" && exit 0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/saatwiksharma07/AI-RESUME-ANALYSER.git"
+  },
+  "keywords": [
+    "resume",
+    "ats",
+    "career",
+    "analysis",
+    "ai"
+  ],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/saatwiksharma07/AI-RESUME-ANALYSER/issues"
+  },
+  "homepage": "https://github.com/saatwiksharma07/AI-RESUME-ANALYSER#readme",
+  "dependencies": {
+    "@vercel/speed-insights": "^2.0.0"
+  }
+}
