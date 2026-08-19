@@ -37,7 +37,7 @@
             }
 
             const script = document.createElement("script");
-            script.src = "../github/analyzer-v6.js";
+            script.src = "../github/analyzer-v6.js?v=6";
             script.async = false;
             script.dataset.githubAnalyzer = "true";
             script.onload = () => resolve();
@@ -48,8 +48,6 @@
         return analyzerPromise;
     }
 
-    // This is the ONLY entry point used by the analysis workflow.
-    // It deliberately returns only after the GitHub analyzer has finished.
     window.calculateFullATSScoreAsync = async function (resume) {
         const candidate = resume || {};
         setStage("Preparing analysis", "Calculating the resume scores first...");
@@ -59,7 +57,6 @@
         }
 
         const resumeResult = window.calculateFullATSScore(candidate);
-
         setStage("Checking GitHub", "Reading the public profile and repositories...");
 
         try {
@@ -69,24 +66,16 @@
                 throw new Error("GitHub analyzer API is unavailable.");
             }
 
-            const githubUrl = candidate.github || "";
-            const githubAnalysis = await window.analyzeGitHubProfile(githubUrl, candidate);
+            const githubAnalysis = await window.analyzeGitHubProfile(candidate.github || "", candidate);
 
             setStage("Verifying projects", "Comparing resume projects with GitHub evidence...");
-
-            // applyGitHubAnalysisToATSResult is synchronous because all network work
-            // has already completed above. Nothing is published until this finishes.
             const finalResult = window.applyGitHubAnalysisToATSResult(resumeResult, githubAnalysis);
 
             setStage("Finalizing report", "Combining ATS, career and GitHub evidence...");
-
-            // Publish exactly once — after every asynchronous dependency is complete.
             window.latestATSResult = finalResult;
-
             return finalResult;
         } catch (error) {
             console.warn("GitHub verification unavailable. Finalizing without live GitHub evidence.", error);
-
             setStage("Finalizing report", "GitHub verification was unavailable, so the resume result is being finalized.");
 
             const fallback = {
@@ -107,7 +96,5 @@
         }
     };
 
-    // Backward-compatible helper for other code that wants to know whether
-    // the analyzer is ready. It does not start scoring by itself.
     window.waitForGitHubAnalyzer = loadAnalyzer;
 })();
