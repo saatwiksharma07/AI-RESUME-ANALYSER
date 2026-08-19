@@ -2,7 +2,7 @@ const GO_RESUME_SESSION = "goResume.session";
 const GO_RESUME_DEMO = "goResume.demo";
 
 function goToWorkspace() {
-    window.location.href = "main/home.html";
+    window.location.href = "home.html";
 }
 
 function setMessage(message, type = "error") {
@@ -14,6 +14,14 @@ function setMessage(message, type = "error") {
 
 function validCredentials(email, password) {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && password.length >= 6;
+}
+
+function displayNameFromEmail(email) {
+    const local = String(email || "").split("@")[0] || "User";
+    return local
+        .replace(/[._-]+/g, " ")
+        .replace(/\b\w/g, character => character.toUpperCase())
+        .trim() || "User";
 }
 
 document.querySelectorAll(".password-toggle").forEach(button => {
@@ -39,7 +47,13 @@ if (loginForm) {
             return;
         }
 
-        sessionStorage.setItem(GO_RESUME_SESSION, JSON.stringify({ email, signedInAt: Date.now() }));
+        sessionStorage.setItem(GO_RESUME_SESSION, JSON.stringify({
+            name: displayNameFromEmail(email),
+            email,
+            demo: false,
+            signedInAt: Date.now()
+        }));
+
         setMessage("Signed in. Opening your workspace...", "success");
         setTimeout(goToWorkspace, 350);
     });
@@ -48,8 +62,14 @@ if (loginForm) {
 const demoLogin = document.getElementById("demoLogin");
 if (demoLogin) {
     demoLogin.addEventListener("click", () => {
+        const email = "demo@goresume.local";
         sessionStorage.setItem(GO_RESUME_DEMO, "true");
-        sessionStorage.setItem(GO_RESUME_SESSION, JSON.stringify({ email: "demo@gresume.local", demo: true, signedInAt: Date.now() }));
+        sessionStorage.setItem(GO_RESUME_SESSION, JSON.stringify({
+            name: "Demo User",
+            email,
+            demo: true,
+            signedInAt: Date.now()
+        }));
         goToWorkspace();
     });
 }
@@ -81,7 +101,13 @@ if (registerForm) {
             return;
         }
 
-        sessionStorage.setItem(GO_RESUME_SESSION, JSON.stringify({ name, email, signedInAt: Date.now() }));
+        // UI-only registration. Never store passwords in localStorage/sessionStorage.
+        sessionStorage.setItem(GO_RESUME_SESSION, JSON.stringify({
+            name,
+            email,
+            demo: false,
+            signedInAt: Date.now()
+        }));
         message.style.color = "#5eead4";
         message.textContent = "Account created for this demo. Opening your workspace...";
         setTimeout(goToWorkspace, 500);

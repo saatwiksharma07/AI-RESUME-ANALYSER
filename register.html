@@ -3,11 +3,55 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="refresh" content="0; url=main/register.html">
+    <meta name="description" content="Create your GO RESUME workspace.">
     <title>GO RESUME — Create Account</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="auth.css">
 </head>
-<body>
-    <p>Opening GO RESUME registration…</p>
-    <script>window.location.replace("main/register.html");</script>
+<body class="auth-page">
+    <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div><div class="grid-overlay"></div>
+    <header class="auth-nav">
+        <a class="brand" href="index.html"><span class="brand-mark">G</span><span>GO RESUME</span></a>
+        <div class="nav-status"><span></span> AI Career Intelligence</div>
+    </header>
+    <main class="auth-shell">
+        <section class="auth-story">
+            <div class="eyebrow"><span>✦</span> YOUR CAREER WORKSPACE</div>
+            <h1>Build a profile that tells your <em>full story.</em></h1>
+            <p class="story-copy">GO RESUME brings resume quality, skills, projects and career evidence into one workspace.</p>
+            <div class="story-points">
+                <div class="story-point"><span class="point-icon">01</span><div><strong>One workspace</strong><small>Keep your resume analysis and career insights together.</small></div></div>
+                <div class="story-point"><span class="point-icon">02</span><div><strong>Evidence matters</strong><small>Go beyond keywords with projects and profile signals.</small></div></div>
+                <div class="story-point"><span class="point-icon">03</span><div><strong>Improve continuously</strong><small>Turn every analysis into your next action.</small></div></div>
+            </div>
+        </section>
+        <section class="auth-card" aria-labelledby="register-title">
+            <div class="card-glow"></div>
+            <div class="auth-card-inner">
+                <div class="mobile-brand"><span class="brand-mark">G</span> GO RESUME</div>
+                <span class="card-label">GET STARTED</span>
+                <h2 id="register-title">Create your workspace</h2>
+                <p class="card-subtitle">Set up your account and start building a stronger career profile.</p>
+                <form id="registerForm" novalidate>
+                    <label for="registerName">Full name</label>
+                    <div class="input-wrap"><span>◉</span><input id="registerName" type="text" placeholder="Your name" autocomplete="name" required></div>
+                    <div class="label-row"><label for="registerEmail">Email address</label></div>
+                    <div class="input-wrap"><span>✉</span><input id="registerEmail" type="email" placeholder="you@example.com" autocomplete="email" required></div>
+                    <div class="label-row"><label for="registerPassword">Password</label></div>
+                    <div class="input-wrap"><span>⌑</span><input id="registerPassword" type="password" placeholder="At least 6 characters" autocomplete="new-password" required><button type="button" class="password-toggle" data-target="registerPassword">Show</button></div>
+                    <div class="label-row"><label for="registerConfirm">Confirm password</label></div>
+                    <div class="input-wrap"><span>⌑</span><input id="registerConfirm" type="password" placeholder="Repeat your password" autocomplete="new-password" required><button type="button" class="password-toggle" data-target="registerConfirm">Show</button></div>
+                    <p class="form-message" id="registerMessage" role="alert"></p>
+                    <button class="auth-submit" type="submit"><span>Create workspace</span><span>→</span></button>
+                </form>
+                <p class="switch-copy">Already have an account? <a href="index.html">Sign in</a></p>
+                <p class="demo-note">Demo authentication only — connect a secure backend before production use.</p>
+            </div>
+        </section>
+    </main>
+    <footer class="auth-footer"><span>© 2026 GO RESUME</span><span>AI-powered resume intelligence</span></footer>
+    <script src="auth.js"></script>
 </body>
 </html>
