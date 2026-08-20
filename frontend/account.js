@@ -26,10 +26,29 @@
 
     async function getLinkedInStatus() {
         try {
-            const response = await fetch("/api/linkedin/me", { credentials: "same-origin" });
+            const response = await fetch("/api/linkedin/me", {
+                credentials: "same-origin",
+                cache: "no-store"
+            });
             if (!response.ok) return { connected: false };
             return await response.json();
         } catch (_) { return { connected: false }; }
+    }
+
+    function showLinkedInNotice() {
+        const params = new URLSearchParams(window.location.search);
+        const state = params.get("linkedin");
+        const message = params.get("message");
+
+        if (state === "connected") {
+            window.setTimeout(() => alert("LinkedIn connected successfully. Re-run your resume analysis to refresh the LinkedIn score."), 0);
+        } else if (state === "error") {
+            window.setTimeout(() => alert(`LinkedIn connection failed: ${message || "Please try again."}`), 0);
+        }
+
+        if (state === "error" || state === "connected") {
+            window.history.replaceState({}, document.title, window.location.pathname);
+        }
     }
 
     async function render() {
@@ -95,10 +114,7 @@
             window.location.replace("index.html");
         });
 
-        const params = new URLSearchParams(window.location.search);
-        if (params.get("linkedin") === "error" || params.get("linkedin") === "connected") {
-            window.history.replaceState({}, document.title, window.location.pathname);
-        }
+        showLinkedInNotice();
     }
 
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", render);
