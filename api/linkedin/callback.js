@@ -13,7 +13,7 @@ export default async function handler(req, res) {
     const { code, state, error, error_description } = req.query || {};
 
     if (error) {
-        return redirectWithError(res, error_description || error);
+        return redirectWithError(res, friendlyError(error_description || error));
     }
 
     const cookies = parseCookies(req.headers.cookie || "");
@@ -21,50 +21,87 @@ export default async function handler(req, res) {
         return redirectWithError(res, "The LinkedIn sign-in session expired. Please connect again.");
     }
 
-    if (!code) return redirectWithError(res, "LinkedIn did not return an authorization code. Please try again.");
+    if (!code) {
+        return redirectWithError(res, "LinkedIn did not return an authorization code. Please try again.");
+    }
 
-    const required = ["LINKEDIN_CLIENT_ID", "LINKEDIN_CLIENT_SECRET", "LINKEDIN_REDIRECT_URI", "GO_RESUME_SESSION_SECRET"];
-    const missing = required.filter(name => !process.env[name]);
-    if (missing.length) return redirectWithError(res, `Server configuration is incomplete: ${missing.join(", ")}`);
+    const config = {
+        clientId: env("LINKEDIN_CLIENT_ID"),
+        clientSecret: env("LINKEDIN_CLIENT_SECRET"),
+        redirectUri: env("LINKEDIN_REDIRECT_URI"),
+        sessionSecret: env("GO_RESUME_SESSION_SECRET")
+    };
+
+    const missing = [];
+    if (!config.clientId) missing.push("LINKEDIN_CLIENT_ID");
+    if (!config.clientSecret) missing.push("LINKEDIN_CLIENT_SECRET");
+    if (!config.redirectUri) missing.push("LINKEDIN_REDIRECT_URI");
+    if (!config.sessionSecret) missing.push("GO_RESUME_SESSION_SECRET");
+    if (missing.length) {
+        return redirectWithError(res, `Server configuration is incomplete: ${missing.join(", ")}`);
+    }
 
     try {
+        // LinkedIn's current 3-legged OAuth flow requires these exact form fields.
         const tokenResponse = await fetch("https://www.linkedin.com/oauth/v2/accessToken", {
             method: "POST",
-            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            headers: {
+                "Content-Type": "application/x-www-form-urlencoded",
+                Accept: "application/json"
+            },
             body: new URLSearchParams({
                 grant_type: "authorization_code",
-                code,
-                redirect_uri: process.env.LINKEDIN_REDIRECT_URI,
-                client_id: process.env.LINKEDIN_CLIENT_ID,
-                client_secret: process.env.LINKEDIN_CLIENT_SECRET
-            })
+                code: String(code),
+                client_id: config.clientId,
+                client_secret: config.clientSecret,
+                redirect_uri: config.redirectUri
+            }).toString()
         });
 
         const token = await safeJson(tokenResponse);
         if (!tokenResponse.ok || !token.access_token) {
-            console.error("LinkedIn token exchange failed", token);
-            return redirectWithError(res, describeLinkedInError(token, "LinkedIn could not exchange the authorization code."));
+            console.error("LinkedIn token exchange failed", {
+                status: tokenResponse.status,
+                error: token?.error,
+                error_description: token?.error_description,
+                message: token?.message
+            });
+            return redirectWithError(res, explainTokenError(token, tokenResponse.status));
         }
 
         const profileResponse = await fetch("https://api.linkedin.com/v2/userinfo", {
-            headers: { Authorization: `Bearer ${token.access_token}` }
+            headers: {
+                Authorization: `Bearer ${token.access_token}`,
+                Accept: "application/json"
+            }
         });
         const profile = await safeJson(profileResponse);
 
         if (!profileResponse.ok) {
-            console.error("LinkedIn userinfo failed", profile);
-            return redirectWithError(res, describeLinkedInError(profile, "LinkedIn connected, but profile information could not be read."));
+            console.error("LinkedIn userinfo failed", {
+                status: profileResponse.status,
+                error: profile?.error,
+                message: profile?.message
+            });
+            return redirectWithError(
+                res,
+                "LinkedIn approved the sign-in, but GO RESUME could not read the profile. Check that the OpenID Connect product is enabled for the LinkedIn app."
+            );
         }
 
         const linkedInIdentity = {
-            sub: profile.sub || "",
-            name: profile.name || [profile.given_name, profile.family_name].filter(Boolean).join(" "),
-            email: profile.email || "",
-            picture: profile.picture || "",
+            sub: String(profile.sub || ""),
+            name: String(profile.name || [profile.given_name, profile.family_name].filter(Boolean).join(" ")),
+            email: String(profile.email || ""),
+            picture: String(profile.picture || ""),
             connectedAt: Date.now()
         };
 
-        const session = signPayload(linkedInIdentity, process.env.GO_RESUME_SESSION_SECRET);
+        if (!linkedInIdentity.sub) {
+            return redirectWithError(res, "LinkedIn did not return a member identity for this app.");
+        }
+
+        const session = signPayload(linkedInIdentity, config.sessionSecret);
 
         res.setHeader("Set-Cookie", [
             "goResumeLinkedInState=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0",
@@ -78,14 +115,39 @@ export default async function handler(req, res) {
     }
 }
 
+function env(name) {
+    return String(process.env[name] || "").trim();
+}
+
 async function safeJson(response) {
     try { return await response.json(); }
     catch (_) { return {}; }
 }
 
-function describeLinkedInError(data, fallback) {
-    const message = String(data?.error_description || data?.message || data?.error || fallback).trim();
-    return message.slice(0, 220);
+function explainTokenError(data, status) {
+    const raw = String(data?.error_description || data?.message || data?.error || "").trim();
+    const normalized = raw.toLowerCase();
+
+    if (normalized.includes("client authentication failed") || normalized.includes("invalid_client")) {
+        return "LinkedIn rejected the client credentials. Replace LINKEDIN_CLIENT_ID and LINKEDIN_CLIENT_SECRET in Vercel with the exact current values from your LinkedIn app, without quotes or extra spaces, then redeploy.";
+    }
+
+    if (normalized.includes("redirect uri") || normalized.includes("invalid_redirect_uri")) {
+        return "The redirect URI does not match. LINKEDIN_REDIRECT_URI in Vercel, the LinkedIn Auth settings, and the OAuth request must be exactly the same URL.";
+    }
+
+    if (normalized.includes("authorization code") || normalized.includes("code verifier") || normalized.includes("code not found")) {
+        return "The LinkedIn authorization code expired or no longer matches this sign-in attempt. Please start the connection again and approve it once.";
+    }
+
+    if (raw) return raw.slice(0, 220);
+    return `LinkedIn could not exchange the authorization code (HTTP ${status || "error"}).`;
+}
+
+function friendlyError(message) {
+    const text = String(message || "LinkedIn authorization was cancelled.").trim();
+    if (/cancel/i.test(text)) return "LinkedIn authorization was cancelled.";
+    return text.slice(0, 220);
 }
 
 function signPayload(payload, secret) {
