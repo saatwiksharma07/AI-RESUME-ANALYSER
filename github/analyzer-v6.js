@@ -208,6 +208,20 @@ function decodeBase64V6(value) {
     }
 }
 
+function readmeEntryV6(entries) {
+    return (Array.isArray(entries) ? entries : []).find(entry =>
+        entry && entry.type === "file" && /^readme(?:\.[^/]+)?$/i.test(String(entry.name || ""))
+    ) || null;
+}
+
+function repoOwnerV6(repo, fallbackUsername) {
+    return String(
+        repo && repo.owner && repo.owner.login ||
+        repo && String(repo.full_name || "").split("/")[0] ||
+        fallbackUsername || ""
+    ).trim();
+}
+
 async function enrichV6(username, repos, projects) {
     const originals = repos.filter(repo => !repo.fork);
     const selected = new Map();
@@ -231,11 +245,29 @@ async function enrichV6(username, repos, projects) {
         .forEach(repo => selected.set(repo.id || repo.full_name || repo.name, repo));
 
     for (const repo of [...selected.values()].slice(0, 6)) {
-        const readme = await githubOptionalV6(`/repos/${encodeURIComponent(username)}/${encodeURIComponent(repo.name)}/readme`);
-        repo.__hasReadme = Boolean(readme && readme.content);
-        repo.__readmeText = repo.__hasReadme ? decodeBase64V6(readme.content) : "";
+        const owner = repoOwnerV6(repo, username);
+        const repoName = String(repo.name || "").trim();
 
-        const languages = await githubOptionalV6(`/repos/${encodeURIComponent(username)}/${encodeURIComponent(repo.name)}/languages`);
+        repo.__hasReadme = false;
+        repo.__readmeText = "";
+        repo.__languages = [];
+
+        if (!owner || !repoName) continue;
+
+        // List the repository root first. A repository without a README is normal,
+        // so this avoids intentionally requesting /readme and generating a 404.
+        const contents = await githubOptionalV6(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}/contents`);
+        const readmeEntry = readmeEntryV6(contents);
+
+        if (readmeEntry && readmeEntry.path) {
+            const readme = await githubOptionalV6(
+                `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}/contents/${readmeEntry.path.split("/").map(encodeURIComponent).join("/")}`
+            );
+            repo.__hasReadme = Boolean(readme && readme.content);
+            repo.__readmeText = repo.__hasReadme ? decodeBase64V6(readme.content) : "";
+        }
+
+        const languages = await githubOptionalV6(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}/languages`);
         repo.__languages = languages && typeof languages === "object" ? Object.keys(languages) : [];
     }
 
