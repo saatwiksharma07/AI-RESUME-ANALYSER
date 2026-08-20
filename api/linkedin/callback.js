@@ -18,14 +18,14 @@ export default async function handler(req, res) {
 
     const cookies = parseCookies(req.headers.cookie || "");
     if (!state || !cookies.goResumeLinkedInState || state !== cookies.goResumeLinkedInState) {
-        return res.status(400).send("Invalid LinkedIn OAuth state.");
+        return redirectWithError(res, "The LinkedIn sign-in session expired. Please connect again.");
     }
 
-    if (!code) return res.status(400).send("Missing LinkedIn authorization code.");
+    if (!code) return redirectWithError(res, "LinkedIn did not return an authorization code. Please try again.");
 
     const required = ["LINKEDIN_CLIENT_ID", "LINKEDIN_CLIENT_SECRET", "LINKEDIN_REDIRECT_URI", "GO_RESUME_SESSION_SECRET"];
     const missing = required.filter(name => !process.env[name]);
-    if (missing.length) return res.status(500).send(`Missing Vercel environment variables: ${missing.join(", ")}`);
+    if (missing.length) return redirectWithError(res, `Server configuration is incomplete: ${missing.join(", ")}`);
 
     try {
         const tokenResponse = await fetch("https://www.linkedin.com/oauth/v2/accessToken", {
@@ -40,24 +40,22 @@ export default async function handler(req, res) {
             })
         });
 
-        const token = await tokenResponse.json();
+        const token = await safeJson(tokenResponse);
         if (!tokenResponse.ok || !token.access_token) {
             console.error("LinkedIn token exchange failed", token);
-            return redirectWithError(res, "LinkedIn authorization could not be completed.");
+            return redirectWithError(res, describeLinkedInError(token, "LinkedIn could not exchange the authorization code."));
         }
 
         const profileResponse = await fetch("https://api.linkedin.com/v2/userinfo", {
             headers: { Authorization: `Bearer ${token.access_token}` }
         });
-        const profile = await profileResponse.json();
+        const profile = await safeJson(profileResponse);
 
         if (!profileResponse.ok) {
             console.error("LinkedIn userinfo failed", profile);
-            return redirectWithError(res, "LinkedIn profile information could not be read.");
+            return redirectWithError(res, describeLinkedInError(profile, "LinkedIn connected, but profile information could not be read."));
         }
 
-        // Only store the minimum non-sensitive identity data in the signed cookie.
-        // The LinkedIn access token itself is deliberately never sent to the browser.
         const linkedInIdentity = {
             sub: profile.sub || "",
             name: profile.name || [profile.given_name, profile.family_name].filter(Boolean).join(" "),
@@ -67,16 +65,27 @@ export default async function handler(req, res) {
         };
 
         const session = signPayload(linkedInIdentity, process.env.GO_RESUME_SESSION_SECRET);
+
         res.setHeader("Set-Cookie", [
-            `goResumeLinkedInState=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`,
+            "goResumeLinkedInState=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0",
             `goResumeLinkedIn=${encodeURIComponent(session)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=2592000`
         ]);
 
-        return res.redirect(`${HOME_PATH}?linkedin=connected`);
+        return res.redirect(302, `${HOME_PATH}?linkedin=connected`);
     } catch (err) {
         console.error("LinkedIn callback error", err);
-        return redirectWithError(res, "LinkedIn connection failed. Please try again.");
+        return redirectWithError(res, "LinkedIn connection failed on the server. Please try again.");
     }
+}
+
+async function safeJson(response) {
+    try { return await response.json(); }
+    catch (_) { return {}; }
+}
+
+function describeLinkedInError(data, fallback) {
+    const message = String(data?.error_description || data?.message || data?.error || fallback).trim();
+    return message.slice(0, 220);
 }
 
 function signPayload(payload, secret) {
@@ -86,7 +95,7 @@ function signPayload(payload, secret) {
 }
 
 function parseCookies(header) {
-    return Object.fromEntries(header.split(";").map(part => {
+    return Object.fromEntries(header.split(";").filter(Boolean).map(part => {
         const index = part.indexOf("=");
         if (index < 0) return [part.trim(), ""];
         return [part.slice(0, index).trim(), decodeURIComponent(part.slice(index + 1).trim())];
@@ -94,5 +103,5 @@ function parseCookies(header) {
 }
 
 function redirectWithError(res, message) {
-    return res.redirect(`${HOME_PATH}?linkedin=error&message=${encodeURIComponent(message)}`);
+    return res.redirect(302, `${HOME_PATH}?linkedin=error&message=${encodeURIComponent(message)}`);
 }
