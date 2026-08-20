@@ -7,6 +7,8 @@
 
 import crypto from "node:crypto";
 
+const HOME_PATH = "/frontend/home.html";
+
 export default async function handler(req, res) {
     const { code, state, error, error_description } = req.query || {};
 
@@ -70,7 +72,7 @@ export default async function handler(req, res) {
             `goResumeLinkedIn=${encodeURIComponent(session)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=2592000`
         ]);
 
-        return res.redirect("/main/home.html?linkedin=connected");
+        return res.redirect(`${HOME_PATH}?linkedin=connected`);
     } catch (err) {
         console.error("LinkedIn callback error", err);
         return redirectWithError(res, "LinkedIn connection failed. Please try again.");
@@ -92,5 +94,5 @@ function parseCookies(header) {
 }
 
 function redirectWithError(res, message) {
-    return res.redirect(`/main/home.html?linkedin=error&message=${encodeURIComponent(message)}`);
+    return res.redirect(`${HOME_PATH}?linkedin=error&message=${encodeURIComponent(message)}`);
 }
