@@ -4,6 +4,7 @@
 
 (function initAccountUI() {
     const SESSION_KEY = "goResume.session";
+    const LINKEDIN_NOTICE_KEY = "goResume.linkedin.notice";
 
     function getSession() {
         try { return JSON.parse(sessionStorage.getItem(SESSION_KEY) || "null"); }
@@ -24,6 +25,37 @@
             .replace(/'/g, "&#039;");
     }
 
+    // Consume the callback parameters immediately. This prevents refresh loops
+    // and prevents the same success/error message from being processed again.
+    function consumeLinkedInNotice() {
+        const url = new URL(window.location.href);
+        const state = url.searchParams.get("linkedin");
+        const message = url.searchParams.get("message");
+        if (!state) return null;
+
+        url.searchParams.delete("linkedin");
+        url.searchParams.delete("message");
+        window.history.replaceState({}, document.title, `${url.pathname}${url.search}${url.hash}`);
+
+        const notice = {
+            state,
+            message: message || ""
+        };
+
+        try { sessionStorage.setItem(LINKEDIN_NOTICE_KEY, JSON.stringify(notice)); }
+        catch (_) {}
+        return notice;
+    }
+
+    function takeLinkedInNotice() {
+        let notice = null;
+        try {
+            notice = JSON.parse(sessionStorage.getItem(LINKEDIN_NOTICE_KEY) || "null");
+            sessionStorage.removeItem(LINKEDIN_NOTICE_KEY);
+        } catch (_) {}
+        return notice;
+    }
+
     async function getLinkedInStatus() {
         try {
             const response = await fetch("/api/linkedin/me", {
@@ -31,29 +63,39 @@
                 cache: "no-store"
             });
             if (!response.ok) return { connected: false };
-            return await response.json();
-        } catch (_) { return { connected: false }; }
+            const data = await response.json();
+            return data && data.connected === true ? data : { connected: false };
+        } catch (_) {
+            return { connected: false };
+        }
     }
 
-    function showLinkedInNotice() {
-        const params = new URLSearchParams(window.location.search);
-        const state = params.get("linkedin");
-        const message = params.get("message");
+    function showLinkedInNotice(notice, linkedIn) {
+        if (!notice) return;
 
-        if (state === "connected") {
-            window.setTimeout(() => alert("LinkedIn connected successfully. Re-run your resume analysis to refresh the LinkedIn score."), 0);
-        } else if (state === "error") {
-            window.setTimeout(() => alert(`LinkedIn connection failed: ${message || "Please try again."}`), 0);
-        }
-
-        if (state === "error" || state === "connected") {
-            window.history.replaceState({}, document.title, window.location.pathname);
+        if (notice.state === "connected") {
+            if (linkedIn && linkedIn.connected) {
+                window.setTimeout(() => {
+                    alert("LinkedIn connected successfully. Your next resume analysis will use the verified LinkedIn identity score.");
+                }, 0);
+            } else {
+                window.setTimeout(() => {
+                    alert("LinkedIn returned successfully, but the connection session was not saved. Please connect again.");
+                }, 0);
+            }
+        } else if (notice.state === "error") {
+            window.setTimeout(() => {
+                alert(`LinkedIn connection failed: ${notice.message || "Please try again."}`);
+            }, 0);
         }
     }
 
     async function render() {
         const area = document.getElementById("accountArea");
         if (!area) return;
+
+        // Clean callback parameters before any asynchronous work.
+        const callbackNotice = consumeLinkedInNotice();
 
         const session = getSession();
         if (!session || !session.email) {
@@ -106,15 +148,22 @@
             }
         });
 
-        if (connect) connect.addEventListener("click", () => { window.location.href = "/api/linkedin/login"; });
+        if (connect) {
+            connect.addEventListener("click", () => {
+                connect.disabled = true;
+                connect.textContent = "Connecting...";
+                window.location.assign("/api/linkedin/login");
+            });
+        }
 
         logout.addEventListener("click", () => {
             sessionStorage.removeItem(SESSION_KEY);
             sessionStorage.removeItem("goResume.demo");
+            sessionStorage.removeItem(LINKEDIN_NOTICE_KEY);
             window.location.replace("index.html");
         });
 
-        showLinkedInNotice();
+        showLinkedInNotice(callbackNotice || takeLinkedInNotice(), linkedIn);
     }
 
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", render);
