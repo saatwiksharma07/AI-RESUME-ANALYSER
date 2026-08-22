@@ -1,5 +1,5 @@
 // ============================================
-// GO RESUME — GITHUB + LINKEDIN ANALYSIS BRIDGE V9
+// GO RESUME — GITHUB + LINKEDIN ANALYSIS BRIDGE V10
 // ============================================
 // The final report is published only after all requested external evidence
 // checks have completed. GitHub and LinkedIn are independent: failure of one
@@ -16,6 +16,48 @@
             }
         } catch (_) {}
     }
+
+    function installGitHubReportGuard() {
+        if (window.__goResumeGitHubReportGuardInstalled) return;
+        window.__goResumeGitHubReportGuardInstalled = true;
+
+        const updateReportState = () => {
+            const root = document.getElementById("goResumeAnalysisReport");
+            if (!root) return;
+
+            const github = window.latestATSResult && window.latestATSResult.githubAnalysis;
+            const metrics = github && github.metrics || {};
+            const verified = Boolean(github && github.available && github.verified !== false && metrics.username);
+
+            const badge = root.querySelector(".gr-live-badge");
+            if (badge) {
+                if (verified) {
+                    badge.textContent = "● Verified from public GitHub";
+                    badge.title = `Verified GitHub account: ${metrics.username}`;
+                } else {
+                    badge.textContent = "● GitHub could not be verified";
+                    badge.title = "No valid public GitHub profile was verified for this analysis.";
+                    badge.style.background = "rgba(251,191,36,.10)";
+                    badge.style.borderColor = "rgba(251,191,36,.20)";
+                }
+            }
+
+            if (!verified) {
+                root.querySelectorAll(".gr-projects .gr-empty").forEach(node => {
+                    if (/No resume projects could be confidently matched/i.test(node.textContent || "")) {
+                        node.textContent = "Project verification was skipped because a valid public GitHub profile could not be verified.";
+                    }
+                });
+            }
+        };
+
+        const observer = new MutationObserver(updateReportState);
+        observer.observe(document.documentElement, { childList: true, subtree: true });
+        document.addEventListener("goResumeReportRendered", updateReportState);
+        window.addEventListener("load", updateReportState);
+    }
+
+    installGitHubReportGuard();
 
     function loadAnalyzer() {
         if (typeof window.analyzeGitHubProfile === "function" && typeof window.applyGitHubAnalysisToATSResult === "function") {
@@ -37,7 +79,7 @@
             }
 
             const script = document.createElement("script");
-            script.src = "../github/analyzer-v6.js?v=9";
+            script.src = "../github/analyzer-v6.js?v=10";
             script.async = false;
             script.dataset.githubAnalyzer = "true";
             script.onload = () => resolve();
@@ -82,13 +124,8 @@
             throw new Error("ATS scoring engine is not loaded.");
         }
 
-        // ATS is calculated first, but nothing is published yet.
         let finalResult = window.calculateFullATSScore(candidate);
 
-        // --------------------------------------------------
-        // GitHub verification — isolated from LinkedIn.
-        // A GitHub failure must not stop LinkedIn verification.
-        // --------------------------------------------------
         try {
             setStage("Checking GitHub", "Reading the public profile and repositories...");
             await loadAnalyzer();
@@ -107,6 +144,7 @@
                 ...finalResult,
                 githubAnalysis: finalResult.githubAnalysis || {
                     available: false,
+                    verified: false,
                     score: null,
                     maxScore: 15,
                     feedback: [error.message || "Live GitHub verification was unavailable."],
@@ -117,9 +155,6 @@
             };
         }
 
-        // --------------------------------------------------
-        // LinkedIn verification — always runs independently.
-        // --------------------------------------------------
         setStage("Checking LinkedIn", "Verifying your authenticated LinkedIn identity...");
         const linkedinEvidence = await getLinkedInEvidence(candidate);
         window.linkedinEvidence = linkedinEvidence;
@@ -132,6 +167,7 @@
 
         setStage("Finalizing report", "GitHub and LinkedIn checks are complete. Preparing the final report...");
         window.latestATSResult = finalResult;
+        window.dispatchEvent(new Event("goResumeExternalAnalysisReady"));
         return finalResult;
     };
 
