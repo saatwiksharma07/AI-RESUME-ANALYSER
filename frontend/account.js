@@ -37,8 +37,46 @@
             return { connected: false };
         } catch (_) { return { connected: false }; }
     }
-    async function waitForLinkedInStatus(attempts = 4, delay = 350) { for (let i=0;i<attempts;i++) { const status=await getLinkedInStatus(); if(status.connected) return status; if(i<attempts-1) await new Promise(r=>setTimeout(r,delay)); } return {connected:false}; }
-    function showLinkedInNotice(notice, linkedIn) { if (!notice) return; if (notice.state === "connected") window.setTimeout(()=>alert(linkedIn?.connected ? "LinkedIn connected successfully. Your next resume analysis will use the verified LinkedIn identity score." : "LinkedIn authorization completed, but the connection could not be verified. Please reconnect."),0); else if(notice.state === "error") window.setTimeout(()=>alert(`LinkedIn connection failed: ${notice.message || "Please try again."}`),0); }
+
+    async function waitForLinkedInStatus(attempts = 4, delay = 350) {
+        for (let i = 0; i < attempts; i++) {
+            const status = await getLinkedInStatus();
+            if (status.connected) return status;
+            if (i < attempts - 1) await new Promise(resolve => setTimeout(resolve, delay));
+        }
+        return { connected: false };
+    }
+
+    function showToast(type, title, message) {
+        const existing = document.querySelector(".go-resume-toast");
+        if (existing) existing.remove();
+        const icon = type === "success" ? "✓" : "!";
+        const toast = document.createElement("div");
+        toast.className = `go-resume-toast ${type}`;
+        toast.setAttribute("role", "status");
+        toast.innerHTML = `<div class="go-resume-toast-icon">${icon}</div><div class="go-resume-toast-content"><strong>${escapeHTML(title)}</strong><span>${escapeHTML(message)}</span></div><button class="go-resume-toast-close" type="button" aria-label="Dismiss notification">×</button><div class="go-resume-toast-progress"></div>`;
+        document.body.appendChild(toast);
+        const dismiss = () => {
+            if (!toast.isConnected) return;
+            toast.classList.add("is-leaving");
+            setTimeout(() => toast.remove(), 260);
+        };
+        toast.querySelector(".go-resume-toast-close").addEventListener("click", dismiss);
+        const timer = setTimeout(dismiss, 5500);
+        toast.addEventListener("mouseenter", () => clearTimeout(timer), { once: true });
+    }
+
+    function showLinkedInNotice(notice, linkedIn) {
+        if (!notice) return;
+        window.setTimeout(() => {
+            if (notice.state === "connected") {
+                if (linkedIn?.connected) showToast("success", "LinkedIn connected", "Your verified LinkedIn identity is ready for your next resume analysis.");
+                else showToast("error", "Connection needs attention", "LinkedIn authorization finished, but verification was not completed. Please reconnect.");
+            } else if (notice.state === "error") {
+                showToast("error", "LinkedIn connection failed", notice.message || "Please try again in a moment.");
+            }
+        }, 350);
+    }
 
     async function render() {
         const area=document.getElementById("accountArea"); if(!area) return;
