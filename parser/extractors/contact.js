@@ -34,6 +34,12 @@ function extractLinkedIn(text) {
 }
 
 function extractGitHub(text) {
-    const match = text.match(/(?:https?:\/\/)?(?:www\.)?github\.com\/[A-Za-z0-9-]+/i);
-    return match ? match[0] : "GitHub Not Found";
+    // Preserve the complete GitHub username exactly as it appears in the resume.
+    // Do not collapse repeated characters: usernames such as "kaushaljindall"
+    // are valid and must never become "kaushaljindal".
+    const match = String(text || "").match(/(?:https?:\/\/)?(?:www\.)?github\.com\/([A-Za-z0-9](?:[A-Za-z0-9-]{0,38}[A-Za-z0-9])?)(?=$|[\s/?#.,;:|)\]])/i);
+    if (!match) return "GitHub Not Found";
+
+    const username = match[1];
+    return `https://github.com/${username}`;
 }
