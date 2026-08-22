@@ -1,5 +1,5 @@
 // ============================================
-// GO RESUME — GITHUB + LINKEDIN ANALYSIS BRIDGE V13
+// GO RESUME — GITHUB + LINKEDIN ANALYSIS BRIDGE V14
 // ============================================
 // External checks are independent, bounded and allowed to yield to the UI.
 // A report is rendered once after all bounded checks complete.
@@ -16,6 +16,55 @@
         let timer;
         const timeout = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`${label} took too long and was skipped for this run.`)), ms); });
         return Promise.race([Promise.resolve(promise), timeout]).finally(() => clearTimeout(timer));
+    }
+
+    function scoreGrade(score) {
+        if (score >= 90) return "A+";
+        if (score >= 85) return "A";
+        if (score >= 75) return "B";
+        if (score >= 65) return "C";
+        if (score >= 50) return "D";
+        return "F";
+    }
+
+    function scoreStatus(score) {
+        if (score >= 90) return "Excellent";
+        if (score >= 80) return "Very Good";
+        if (score >= 70) return "Good";
+        if (score >= 60) return "Needs Improvement";
+        return "Needs Major Improvement";
+    }
+
+    // The synchronous scoring engine initially uses a safe GitHub fallback of
+    // 3/15 when a GitHub URL exists. Once live V8 verification finishes, replace
+    // that fallback everywhere so the console, career score and report stay in sync.
+    function synchronizeGitHubScore(finalResult, githubAnalysis) {
+        const result = finalResult || {};
+        const liveScore = Math.max(0, Math.min(15, Math.round(Number(githubAnalysis?.score) || 0)));
+        const sections = result.careerSections || result.careerProfileResult?.sections;
+
+        if (sections && typeof sections === "object") {
+            sections.github = liveScore;
+            result.careerSections = sections;
+
+            const total = Object.values(sections)
+                .reduce((sum, value) => sum + (Number(value) || 0), 0);
+            const careerScore = Math.max(0, Math.min(100, Math.round(total)));
+
+            result.careerProfileScore = careerScore;
+            if (result.careerProfileResult && typeof result.careerProfileResult === "object") {
+                result.careerProfileResult.total = careerScore;
+                result.careerProfileResult.percentage = careerScore;
+                result.careerProfileResult.grade = scoreGrade(careerScore);
+                result.careerProfileResult.status = scoreStatus(careerScore);
+                result.careerProfileResult.sections = sections;
+            }
+            result.grade = result.careerProfileResult?.grade || scoreGrade(careerScore);
+            result.status = result.careerProfileResult?.status || scoreStatus(careerScore);
+        }
+
+        result.githubAnalysis = githubAnalysis;
+        return result;
     }
 
     function updateGitHubBadge() {
@@ -43,7 +92,7 @@
                 return;
             }
             const script = document.createElement("script");
-            script.src = "../github/analyzer-v6.js?v=13";
+            script.src = "../github/analyzer-v6.js?v=14";
             script.async = true;
             script.dataset.githubAnalyzer = "true";
             script.onload = resolve;
@@ -81,6 +130,7 @@
             setStage("Verifying projects", "Matching resume projects with public GitHub evidence...");
             await nextFrame();
             finalResult = window.applyGitHubAnalysisToATSResult(finalResult, githubResult.analysis);
+            finalResult = synchronizeGitHubScore(finalResult, githubResult.analysis);
         } else {
             finalResult.githubAnalysis = { available:false, verified:false, score:null, maxScore:15, feedback:[githubResult.error?.message || "Live GitHub verification was unavailable."], strengths:[], metrics:{}, projectMatches:[] };
         }
