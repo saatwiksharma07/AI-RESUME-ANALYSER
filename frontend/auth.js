@@ -1,4 +1,5 @@
 const GO_RESUME_SESSION = "goResume.session";
+const GO_RESUME_ACCOUNTS = "goResume.accounts.v1";
 const GO_RESUME_DEMO = "goResume.demo";
 
 function goToWorkspace() {
@@ -16,9 +17,46 @@ function validCredentials(email, password) {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && password.length >= 6;
 }
 
+function normalizeEmail(email) {
+    return String(email || "").trim().toLowerCase();
+}
+
 function displayNameFromEmail(email) {
     const local = String(email || "").split("@")[0] || "User";
     return local.replace(/[._-]+/g, " ").replace(/\b\w/g, character => character.toUpperCase()).trim() || "User";
+}
+
+function getAccounts() {
+    try {
+        const accounts = JSON.parse(localStorage.getItem(GO_RESUME_ACCOUNTS) || "[]");
+        return Array.isArray(accounts) ? accounts : [];
+    } catch (_) {
+        return [];
+    }
+}
+
+function saveAccounts(accounts) {
+    localStorage.setItem(GO_RESUME_ACCOUNTS, JSON.stringify(accounts));
+}
+
+async function hashPassword(password) {
+    const value = String(password || "");
+    if (window.crypto?.subtle && window.TextEncoder) {
+        const bytes = new TextEncoder().encode(value);
+        const digest = await crypto.subtle.digest("SHA-256", bytes);
+        return Array.from(new Uint8Array(digest)).map(byte => byte.toString(16).padStart(2, "0")).join("");
+    }
+    // Fallback is only for browsers without Web Crypto; no plaintext password is stored.
+    let hash = 5381;
+    for (let i = 0; i < value.length; i++) hash = ((hash << 5) + hash) ^ value.charCodeAt(i);
+    return `legacy-${hash >>> 0}`;
+}
+
+function setSession(session) {
+    const serialized = JSON.stringify(session);
+    // Keep the session across the LinkedIn OAuth round-trip. No password is stored.
+    localStorage.setItem(GO_RESUME_SESSION, serialized);
+    sessionStorage.setItem(GO_RESUME_SESSION, serialized);
 }
 
 document.querySelectorAll(".password-toggle").forEach(button => {
@@ -34,17 +72,31 @@ document.querySelectorAll(".password-toggle").forEach(button => {
 
 const loginForm = document.getElementById("loginForm");
 if (loginForm) {
-    loginForm.addEventListener("submit", event => {
+    loginForm.addEventListener("submit", async event => {
         event.preventDefault();
-        const email = document.getElementById("loginEmail").value.trim();
+        const email = normalizeEmail(document.getElementById("loginEmail").value);
         const password = document.getElementById("loginPassword").value;
+
         if (!validCredentials(email, password)) {
-            setMessage("Enter a valid email and a password with at least 6 characters.");
+            setMessage("Enter a valid registered email and password.");
             return;
         }
-        sessionStorage.setItem(GO_RESUME_SESSION, JSON.stringify({ name: displayNameFromEmail(email), email, demo: false, signedInAt: Date.now() }));
+
+        const account = getAccounts().find(item => item && item.email === email);
+        if (!account) {
+            setMessage("No account exists for this email. Please create an account first.");
+            return;
+        }
+
+        const passwordHash = await hashPassword(password);
+        if (account.passwordHash !== passwordHash) {
+            setMessage("Incorrect password. Please try again.");
+            return;
+        }
+
+        setSession({ name: account.name || displayNameFromEmail(email), email, demo: false, signedInAt: Date.now() });
         setMessage("Signed in. Opening your workspace...", "success");
-        setTimeout(goToWorkspace, 350);
+        setTimeout(goToWorkspace, 250);
     });
 }
 
@@ -53,7 +105,8 @@ if (demoLogin) {
     demoLogin.addEventListener("click", () => {
         const email = "demo@goresume.local";
         sessionStorage.setItem(GO_RESUME_DEMO, "true");
-        sessionStorage.setItem(GO_RESUME_SESSION, JSON.stringify({ name: "Demo User", email, demo: true, signedInAt: Date.now() }));
+        localStorage.setItem(GO_RESUME_DEMO, "true");
+        setSession({ name: "Demo User", email, demo: true, signedInAt: Date.now() });
         goToWorkspace();
     });
 }
@@ -62,19 +115,20 @@ const forgotPassword = document.getElementById("forgotPassword");
 if (forgotPassword) {
     forgotPassword.addEventListener("click", event => {
         event.preventDefault();
-        setMessage("Password recovery will be connected when the secure backend is added.");
+        setMessage("Password recovery is not available yet. Please use the account you registered in this browser.");
     });
 }
 
 const registerForm = document.getElementById("registerForm");
 if (registerForm) {
-    registerForm.addEventListener("submit", event => {
+    registerForm.addEventListener("submit", async event => {
         event.preventDefault();
         const name = document.getElementById("registerName").value.trim();
-        const email = document.getElementById("registerEmail").value.trim();
+        const email = normalizeEmail(document.getElementById("registerEmail").value);
         const password = document.getElementById("registerPassword").value;
         const confirm = document.getElementById("registerConfirm").value;
         const message = document.getElementById("registerMessage");
+
         if (!name || !validCredentials(email, password)) {
             message.textContent = "Enter your name, a valid email and a 6+ character password.";
             return;
@@ -83,9 +137,19 @@ if (registerForm) {
             message.textContent = "Passwords do not match.";
             return;
         }
-        sessionStorage.setItem(GO_RESUME_SESSION, JSON.stringify({ name, email, demo: false, signedInAt: Date.now() }));
+
+        const accounts = getAccounts();
+        if (accounts.some(item => item && item.email === email)) {
+            message.textContent = "An account already exists for this email. Please sign in instead.";
+            return;
+        }
+
+        const passwordHash = await hashPassword(password);
+        accounts.push({ name, email, passwordHash, createdAt: Date.now() });
+        saveAccounts(accounts);
+        setSession({ name, email, demo: false, signedInAt: Date.now() });
         message.style.color = "#5eead4";
-        message.textContent = "Account created for this demo. Opening your workspace...";
-        setTimeout(goToWorkspace, 500);
+        message.textContent = "Account created. Opening your workspace...";
+        setTimeout(goToWorkspace, 300);
     });
 }
