@@ -1,29 +1,30 @@
 // GO RESUME — LinkedIn OAuth start
-// Uses LinkedIn OpenID Connect.
-// Required Vercel environment variables:
-// LINKEDIN_CLIENT_ID
-// LINKEDIN_REDIRECT_URI
+// Uses a signed, short-lived OAuth state instead of relying on a browser cookie.
+// This keeps the flow working when Vercel/LinkedIn redirects cross aliases.
 
 import crypto from "node:crypto";
 
 export default function handler(req, res) {
     const clientId = env("LINKEDIN_CLIENT_ID");
     const redirectUri = env("LINKEDIN_REDIRECT_URI");
+    const sessionSecret = env("GO_RESUME_SESSION_SECRET");
 
-    if (!clientId || !redirectUri) {
+    if (!clientId || !redirectUri || !sessionSecret) {
         return res.status(500).json({
-            error: "LinkedIn OAuth is not configured. Add LINKEDIN_CLIENT_ID and LINKEDIN_REDIRECT_URI in Vercel."
+            error: "LinkedIn OAuth is not configured correctly on the server."
         });
     }
 
     if (!isValidRedirectUri(redirectUri)) {
-        return res.status(500).json({
-            error: "LINKEDIN_REDIRECT_URI must be an absolute HTTPS URL."
-        });
+        return res.status(500).json({ error: "LINKEDIN_REDIRECT_URI must be an absolute HTTPS URL." });
     }
 
-    const state = crypto.randomBytes(24).toString("hex");
-    const returnOrigin = getSafeReturnOrigin(req, redirectUri);
+    const state = signState({
+        nonce: crypto.randomBytes(24).toString("hex"),
+        origin: getSafeReturnOrigin(req, redirectUri),
+        exp: Date.now() + 10 * 60 * 1000
+    }, sessionSecret);
+
     const params = new URLSearchParams({
         response_type: "code",
         client_id: clientId,
@@ -32,43 +33,39 @@ export default function handler(req, res) {
         scope: "openid profile email"
     });
 
-    // Preserve both the OAuth state and the exact app origin that started the
-    // connection. Browser localStorage is origin-specific, so returning to a
-    // different Vercel/custom-domain origin would make the app appear logged out.
-    res.setHeader("Set-Cookie", [
-        `goResumeLinkedInState=${encodeURIComponent(state)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600`,
-        `goResumeLinkedInReturnOrigin=${encodeURIComponent(returnOrigin)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600`
-    ]);
-
+    res.setHeader("Cache-Control", "no-store");
     return res.redirect(302, `https://www.linkedin.com/oauth/v2/authorization?${params.toString()}`);
 }
 
-function env(name) {
-    return String(process.env[name] || "").trim();
-}
+function env(name) { return String(process.env[name] || "").trim(); }
 
 function isValidRedirectUri(value) {
-    try {
-        const url = new URL(value);
-        return url.protocol === "https:";
-    } catch (_) {
-        return false;
-    }
+    try { return new URL(value).protocol === "https:"; }
+    catch (_) { return false; }
+}
+
+function getRequestOrigin(req) {
+    const host = String(req.headers["x-forwarded-host"] || req.headers.host || "").split(",")[0].trim();
+    const proto = String(req.headers["x-forwarded-proto"] || "https").split(",")[0].trim();
+    try { return host ? new URL(`${proto}://${host}`).origin : ""; }
+    catch (_) { return ""; }
 }
 
 function getSafeReturnOrigin(req, redirectUri) {
-    const fallback = new URL(redirectUri).origin;
+    const requestOrigin = getRequestOrigin(req);
+    const fallback = requestOrigin || new URL(redirectUri).origin;
     const referer = String(req.headers.referer || req.headers.referrer || "").trim();
     try {
-        const url = new URL(referer);
-        if (url.protocol === "https:" || url.protocol === "http:") return url.origin;
+        const origin = new URL(referer).origin;
+        // Only preserve the app origin when it is the same deployment serving
+        // this OAuth endpoint. This prevents arbitrary open redirects.
+        if (origin === requestOrigin) return origin;
     } catch (_) {}
-
-    const host = String(req.headers["x-forwarded-host"] || req.headers.host || "").split(",")[0].trim();
-    const proto = String(req.headers["x-forwarded-proto"] || "https").split(",")[0].trim();
-    if (host) {
-        try { return new URL(`${proto}://${host}`).origin; }
-        catch (_) {}
-    }
     return fallback;
+}
+
+function signState(payload, secret) {
+    const encoded = Buffer.from(JSON.stringify(payload)).toString("base64url");
+    const signature = crypto.createHmac("sha256", secret).update(encoded).digest("base64url");
+    return `${encoded}.${signature}`;
 }
