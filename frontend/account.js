@@ -7,8 +7,16 @@
     const LINKEDIN_NOTICE_KEY = "goResume.linkedin.notice";
 
     function getSession() {
-        try { return JSON.parse(sessionStorage.getItem(SESSION_KEY) || "null"); }
-        catch (_) { return null; }
+        try {
+            // OAuth navigation can clear sessionStorage in some browser flows.
+            // Prefer the persisted, password-free session and migrate old sessions.
+            const raw = localStorage.getItem(SESSION_KEY) || sessionStorage.getItem(SESSION_KEY);
+            const session = JSON.parse(raw || "null");
+            if (session && session.email && !localStorage.getItem(SESSION_KEY)) {
+                localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+            }
+            return session;
+        } catch (_) { return null; }
     }
 
     function initials(name, email) {
@@ -25,8 +33,6 @@
             .replace(/'/g, "&#039;");
     }
 
-    // Consume the callback parameters immediately. This prevents refresh loops
-    // and prevents the same success/error message from being processed again.
     function consumeLinkedInNotice() {
         const url = new URL(window.location.href);
         const state = url.searchParams.get("linkedin");
@@ -37,31 +43,12 @@
         url.searchParams.delete("message");
         window.history.replaceState({}, document.title, `${url.pathname}${url.search}${url.hash}`);
 
-        const notice = {
-            state,
-            message: message || ""
-        };
-
-        try { sessionStorage.setItem(LINKEDIN_NOTICE_KEY, JSON.stringify(notice)); }
-        catch (_) {}
-        return notice;
-    }
-
-    function takeLinkedInNotice() {
-        let notice = null;
-        try {
-            notice = JSON.parse(sessionStorage.getItem(LINKEDIN_NOTICE_KEY) || "null");
-            sessionStorage.removeItem(LINKEDIN_NOTICE_KEY);
-        } catch (_) {}
-        return notice;
+        return { state, message: message || "" };
     }
 
     async function getLinkedInStatus() {
         try {
-            const response = await fetch("/api/linkedin/me", {
-                credentials: "same-origin",
-                cache: "no-store"
-            });
+            const response = await fetch("/api/linkedin/me", { credentials: "same-origin", cache: "no-store" });
             if (!response.ok) return { connected: false };
             const data = await response.json();
             return data && data.connected === true ? data : { connected: false };
@@ -70,23 +57,27 @@
         }
     }
 
+    async function waitForLinkedInStatus(attempts = 4, delay = 450) {
+        for (let attempt = 0; attempt < attempts; attempt++) {
+            const status = await getLinkedInStatus();
+            if (status.connected) return status;
+            if (attempt < attempts - 1) await new Promise(resolve => setTimeout(resolve, delay));
+        }
+        return { connected: false };
+    }
+
     function showLinkedInNotice(notice, linkedIn) {
         if (!notice) return;
 
         if (notice.state === "connected") {
             if (linkedIn && linkedIn.connected) {
-                window.setTimeout(() => {
-                    alert("LinkedIn connected successfully. Your next resume analysis will use the verified LinkedIn identity score.");
-                }, 0);
+                window.setTimeout(() => alert("LinkedIn connected successfully. Your next resume analysis will use the verified LinkedIn identity score."), 0);
             } else {
-                window.setTimeout(() => {
-                    alert("LinkedIn returned successfully, but the connection session was not saved. Please connect again.");
-                }, 0);
+                // Do not falsely report a timeout when OAuth itself completed.
+                window.setTimeout(() => alert("LinkedIn authorization completed. If the verified status does not appear after refreshing once, reconnect LinkedIn."), 0);
             }
         } else if (notice.state === "error") {
-            window.setTimeout(() => {
-                alert(`LinkedIn connection failed: ${notice.message || "Please try again."}`);
-            }, 0);
+            window.setTimeout(() => alert(`LinkedIn connection failed: ${notice.message || "Please try again."}`), 0);
         }
     }
 
@@ -94,9 +85,7 @@
         const area = document.getElementById("accountArea");
         if (!area) return;
 
-        // Clean callback parameters before any asynchronous work.
         const callbackNotice = consumeLinkedInNotice();
-
         const session = getSession();
         if (!session || !session.email) {
             window.location.replace("index.html");
@@ -106,7 +95,10 @@
         const name = String(session.name || session.email.split("@")[0] || "User").trim();
         const email = String(session.email || "").trim();
         const label = session.demo ? "Demo account" : "Signed in";
-        const linkedIn = await getLinkedInStatus();
+        // Immediately after OAuth, allow the signed cookie a moment to be visible.
+        const linkedIn = callbackNotice?.state === "connected"
+            ? await waitForLinkedInStatus()
+            : await getLinkedInStatus();
 
         area.innerHTML = `
             <div class="account-menu" id="accountMenu">
@@ -158,12 +150,14 @@
 
         logout.addEventListener("click", () => {
             sessionStorage.removeItem(SESSION_KEY);
+            localStorage.removeItem(SESSION_KEY);
             sessionStorage.removeItem("goResume.demo");
+            localStorage.removeItem("goResume.demo");
             sessionStorage.removeItem(LINKEDIN_NOTICE_KEY);
             window.location.replace("index.html");
         });
 
-        showLinkedInNotice(callbackNotice || takeLinkedInNotice(), linkedIn);
+        showLinkedInNotice(callbackNotice, linkedIn);
     }
 
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", render);
