@@ -1,10 +1,11 @@
 // GO RESUME — LinkedIn OAuth callback
-// Validates a signed, short-lived OAuth state so the flow does not depend on
-// a state cookie surviving LinkedIn/Vercel redirects.
+// Uses a signed state for OAuth validation and a signed LinkedIn identity token
+// so Vercel preview aliases can complete OAuth without losing the connection.
 
 import crypto from "node:crypto";
 
 const HOME_PATH = "/frontend/home.html";
+const LINKEDIN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 export default async function handler(req, res) {
     const { code, state, error, error_description } = req.query || {};
@@ -17,10 +18,7 @@ export default async function handler(req, res) {
 
     const stateData = verifyState(state, sessionSecret);
     const returnHome = stateData ? `${stateData.origin}${HOME_PATH}` : fallbackHome;
-
-    if (!stateData) {
-        return redirectWithError(res, "The LinkedIn connection session expired or could not be verified. Please connect again.", fallbackHome);
-    }
+    if (!stateData) return redirectWithError(res, "The LinkedIn connection session expired or could not be verified. Please connect again.", fallbackHome);
     if (!code) return redirectWithError(res, "LinkedIn did not return an authorization code. Please try again.", returnHome);
 
     const config = {
@@ -29,7 +27,6 @@ export default async function handler(req, res) {
         redirectUri,
         sessionSecret
     };
-
     const missing = [];
     if (!config.clientId) missing.push("LINKEDIN_CLIENT_ID");
     if (!config.clientSecret) missing.push("LINKEDIN_CLIENT_SECRET");
@@ -41,42 +38,36 @@ export default async function handler(req, res) {
             method: "POST",
             headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
             body: new URLSearchParams({
-                grant_type: "authorization_code",
-                code: String(code),
-                client_id: config.clientId,
-                client_secret: config.clientSecret,
-                redirect_uri: config.redirectUri
+                grant_type: "authorization_code", code: String(code), client_id: config.clientId,
+                client_secret: config.clientSecret, redirect_uri: config.redirectUri
             }).toString()
         });
-
         const token = await safeJson(tokenResponse);
-        if (!tokenResponse.ok || !token.access_token) {
-            console.error("LinkedIn token exchange failed", { status: tokenResponse.status, error: token?.error, message: token?.message });
-            return redirectWithError(res, explainTokenError(token, tokenResponse.status), returnHome);
-        }
+        if (!tokenResponse.ok || !token.access_token) return redirectWithError(res, explainTokenError(token, tokenResponse.status), returnHome);
 
         const profileResponse = await fetch("https://api.linkedin.com/v2/userinfo", {
             headers: { Authorization: `Bearer ${token.access_token}`, Accept: "application/json" }
         });
         const profile = await safeJson(profileResponse);
-        if (!profileResponse.ok) {
-            console.error("LinkedIn userinfo failed", { status: profileResponse.status, error: profile?.error, message: profile?.message });
-            return redirectWithError(res, "LinkedIn approved the sign-in, but GO RESUME could not read the profile. Check that the OpenID Connect product is enabled for the LinkedIn app.", returnHome);
-        }
+        if (!profileResponse.ok) return redirectWithError(res, "LinkedIn approved the sign-in, but GO RESUME could not read the profile. Check that the OpenID Connect product is enabled for the LinkedIn app.", returnHome);
 
         const linkedInIdentity = {
             sub: String(profile.sub || ""),
             name: String(profile.name || [profile.given_name, profile.family_name].filter(Boolean).join(" ")),
             email: String(profile.email || ""),
             picture: String(profile.picture || ""),
-            connectedAt: Date.now()
+            connectedAt: Date.now(),
+            exp: Date.now() + LINKEDIN_TTL_MS
         };
         if (!linkedInIdentity.sub) return redirectWithError(res, "LinkedIn did not return a member identity for this app.", returnHome);
 
         const session = signPayload(linkedInIdentity, config.sessionSecret);
+        // Works on the callback host (usually production).
         res.setHeader("Set-Cookie", `goResumeLinkedIn=${encodeURIComponent(session)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=2592000`);
         res.setHeader("Cache-Control", "no-store");
-        return res.redirect(302, `${returnHome}?linkedin=connected`);
+        // Also pass the signed token in the URL fragment. Fragments are never sent
+        // to servers, allowing preview aliases to save the connection locally.
+        return res.redirect(302, `${returnHome}?linkedin=connected#linkedin_token=${encodeURIComponent(session)}`);
     } catch (err) {
         console.error("LinkedIn callback error", err);
         return redirectWithError(res, "LinkedIn connection failed on the server. Please try again.", returnHome);
@@ -85,53 +76,21 @@ export default async function handler(req, res) {
 
 function env(name) { return String(process.env[name] || "").trim(); }
 async function safeJson(response) { try { return await response.json(); } catch (_) { return {}; } }
-
 function explainTokenError(data, status) {
     const raw = String(data?.error_description || data?.message || data?.error || "").trim();
     const normalized = raw.toLowerCase();
     if (normalized.includes("client authentication failed") || normalized.includes("invalid_client")) return "LinkedIn rejected the client credentials. Check LINKEDIN_CLIENT_ID and LINKEDIN_CLIENT_SECRET in Vercel.";
     if (normalized.includes("redirect uri") || normalized.includes("invalid_redirect_uri")) return "The redirect URI does not match the LinkedIn app settings.";
     if (normalized.includes("authorization code") || normalized.includes("code verifier") || normalized.includes("code not found")) return "The LinkedIn authorization code expired or was already used. Please start the connection again.";
-    if (raw) return raw.slice(0, 220);
-    return `LinkedIn could not exchange the authorization code (HTTP ${status || "error"}).`;
+    return raw ? raw.slice(0, 220) : `LinkedIn could not exchange the authorization code (HTTP ${status || "error"}).`;
 }
-
-function friendlyError(message) {
-    const text = String(message || "LinkedIn authorization was cancelled.").trim();
-    return /cancel/i.test(text) ? "LinkedIn authorization was cancelled." : text.slice(0, 220);
-}
-
-function signPayload(payload, secret) {
-    const encoded = Buffer.from(JSON.stringify(payload)).toString("base64url");
-    const signature = crypto.createHmac("sha256", secret).update(encoded).digest("base64url");
-    return `${encoded}.${signature}`;
-}
-
+function friendlyError(message) { const text = String(message || "LinkedIn authorization was cancelled.").trim(); return /cancel/i.test(text) ? "LinkedIn authorization was cancelled." : text.slice(0, 220); }
+function signPayload(payload, secret) { const encoded = Buffer.from(JSON.stringify(payload)).toString("base64url"); const signature = crypto.createHmac("sha256", secret).update(encoded).digest("base64url"); return `${encoded}.${signature}`; }
 function verifyState(value, secret) {
-    const [encoded, signature] = String(value || "").split(".");
-    if (!encoded || !signature) return null;
-    const expected = crypto.createHmac("sha256", secret).update(encoded).digest("base64url");
-    const a = Buffer.from(signature);
-    const b = Buffer.from(expected);
+    const [encoded, signature] = String(value || "").split("."); if (!encoded || !signature) return null;
+    const expected = crypto.createHmac("sha256", secret).update(encoded).digest("base64url"); const a = Buffer.from(signature); const b = Buffer.from(expected);
     if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
-    try {
-        const data = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8"));
-        const origin = new URL(String(data.origin || "")).origin;
-        if (!Number.isFinite(Number(data.exp)) || Number(data.exp) < Date.now()) return null;
-        return { origin, exp: Number(data.exp) };
-    } catch (_) { return null; }
+    try { const data = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8")); const origin = new URL(String(data.origin || "")).origin; if (!Number.isFinite(Number(data.exp)) || Number(data.exp) < Date.now()) return null; return { origin, exp: Number(data.exp) }; } catch (_) { return null; }
 }
-
-function getFallbackHome(req, redirectUri) {
-    try {
-        const host = String(req.headers["x-forwarded-host"] || req.headers.host || "").split(",")[0].trim();
-        const proto = String(req.headers["x-forwarded-proto"] || "https").split(",")[0].trim();
-        if (host) return `${new URL(`${proto}://${host}`).origin}${HOME_PATH}`;
-    } catch (_) {}
-    try { return `${new URL(String(redirectUri || "")).origin}${HOME_PATH}`; }
-    catch (_) { return HOME_PATH; }
-}
-
-function redirectWithError(res, message, returnHome) {
-    return res.redirect(302, `${returnHome}?linkedin=error&message=${encodeURIComponent(message)}`);
-}
+function getFallbackHome(req, redirectUri) { try { const host = String(req.headers["x-forwarded-host"] || req.headers.host || "").split(",")[0].trim(); const proto = String(req.headers["x-forwarded-proto"] || "https").split(",")[0].trim(); if (host) return `${new URL(`${proto}://${host}`).origin}${HOME_PATH}`; } catch (_) {} try { return `${new URL(String(redirectUri || "")).origin}${HOME_PATH}`; } catch (_) { return HOME_PATH; } }
+function redirectWithError(res, message, returnHome) { return res.redirect(302, `${returnHome}?linkedin=error&message=${encodeURIComponent(message)}`); }
