@@ -1,6 +1,6 @@
-// GO RESUME — LIVE GITHUB ANALYZER V8
+// GO RESUME — LIVE GITHUB ANALYZER V9
 // Public evidence scoring with bounded deep verification.
-// Keeps the 15-point V7 scoring model while fixing shallow language/project checks.
+// Keeps the 15-point scoring model while avoiding expected README 404 requests.
 
 const GITHUB_API_V8 = "https://api.github.com";
 const GITHUB_TIMEOUT_V8 = 4500;
@@ -31,7 +31,7 @@ async function githubFetchV8(path, timeout = GITHUB_TIMEOUT_V8) {
 }
 
 function normalizeV8(value) {
-    return String(value || "").toLowerCase().replace(/[^a-z0-9+#.]+/g, "").replace(/^nodejs$/, "node js").replace(/^javascript$/, "javascript");
+    return String(value || "").toLowerCase().replace(/[^a-z0-9+#.]+/g, " ").replace(/^nodejs$/, "node js").replace(/^javascript$/, "javascript");
 }
 
 function tokensV8(value) {
@@ -90,7 +90,6 @@ function projectMatchV8(project, repo) {
     const url = String(project?.github || project?.githubUrl || project?.repo || project?.repository || "").replace(/\/$/, "").toLowerCase();
     const repoUrl = String(repo?.html_url || "").replace(/\/$/, "").toLowerCase();
     if (url && url === repoUrl) return { confidence:100, reasons:["Exact GitHub repository URL is linked in the resume."] };
-
     const titleTokens = tokensV8(title);
     const name = String(repo?.name || "").toLowerCase();
     const text = repoTextV8(repo);
@@ -99,7 +98,6 @@ function projectMatchV8(project, repo) {
     const techHits = tech.filter(t => text.includes(t));
     const descTokens = tokensV8(project?.description || project?.details || "").filter(t => t.length >= 5);
     const descHits = descTokens.filter(t => text.includes(t));
-
     let confidence = 0;
     const reasons = [];
     if (titleTokens.length) confidence += Math.round((titleHits.length / titleTokens.length) * 55);
@@ -120,18 +118,40 @@ function rankReposV8(repos, projects) {
     }).sort((a,b) => b.priority - a.priority).slice(0, GITHUB_ENRICH_LIMIT_V8).map(x => x.repo);
 }
 
+function decodeGitHubContentV8(content) {
+    try {
+        return new TextDecoder("utf-8").decode(Uint8Array.from(atob(String(content || "").replace(/\n/g, "")), c => c.charCodeAt(0))).slice(0, 12000);
+    } catch (_) { return ""; }
+}
+
+// First inspect repository contents. Only request a README when one actually exists,
+// preventing the browser from emitting expected /readme 404 errors for repositories without it.
 async function enrichReposV8(username, repos, projects) {
     const selected = rankReposV8(repos, projects);
     await Promise.all(selected.map(async repo => {
-        const [readmeResult, languagesResult] = await Promise.allSettled([
-            githubFetchV8(`/repos/${encodeURIComponent(username)}/${encodeURIComponent(repo.name)}/readme`, 2500),
-            githubFetchV8(`/repos/${encodeURIComponent(username)}/${encodeURIComponent(repo.name)}/languages`, 2500)
+        const base = `/repos/${encodeURIComponent(username)}/${encodeURIComponent(repo.name)}`;
+        const [contentsResult, languagesResult] = await Promise.allSettled([
+            githubFetchV8(`${base}/contents`, 2500),
+            githubFetchV8(`${base}/languages`, 2500)
         ]);
-        if (readmeResult.status === "fulfilled" && readmeResult.value?.content) {
-            repo.__hasReadme = true;
-            try { repo.__readmeText = new TextDecoder("utf-8").decode(Uint8Array.from(atob(String(readmeResult.value.content).replace(/\n/g, "")), c => c.charCodeAt(0))).slice(0, 12000); } catch (_) { repo.__readmeText = ""; }
-        } else repo.__hasReadme = false;
+        repo.__hasReadme = false;
+        repo.__readmeText = "";
         repo.__languages = languagesResult.status === "fulfilled" && languagesResult.value && typeof languagesResult.value === "object" ? Object.keys(languagesResult.value) : [];
+        if (contentsResult.status !== "fulfilled" || !Array.isArray(contentsResult.value)) return;
+        const readme = contentsResult.value.find(item => item && item.type === "file" && /^readme(?:\.[^/]+)?$/i.test(String(item.name || "")));
+        if (!readme) return;
+        repo.__hasReadme = true;
+        if (readme.content) {
+            repo.__readmeText = decodeGitHubContentV8(readme.content);
+            return;
+        }
+        if (!readme.path) return;
+        try {
+            const readmeData = await githubFetchV8(`${base}/contents/${readme.path.split("/").map(encodeURIComponent).join("/")}`, 2500);
+            repo.__readmeText = decodeGitHubContentV8(readmeData?.content);
+        } catch (_) {
+            repo.__readmeText = "";
+        }
     }));
     return selected;
 }
@@ -158,44 +178,35 @@ function scoreGitHubV8(profile, repos, resume) {
     const originals = repos.filter(r => !r.fork);
     const feedback = [], strengths = [];
     let score = 0;
-
     const profileFields = [profile.name, profile.bio, profile.blog, profile.location].filter(Boolean).length;
     if (profileFields >= 3) { score += 2; strengths.push("GitHub profile is well populated."); }
     else if (profileFields >= 1) score += 1;
     else feedback.push("Add a professional GitHub bio and portfolio information.");
-
     const publicRepos = Number(profile.public_repos || repos.length || 0);
     if (publicRepos >= 8 && originals.length >= 5) { score += 2; strengths.push("GitHub has a substantial public repository portfolio."); }
     else if (publicRepos >= 3 && originals.length >= 2) score += 1;
     else feedback.push("Build a stronger public portfolio with more polished original repositories.");
-
     const recent = originals.filter(r => daysV8(r.pushed_at || r.updated_at) <= 180).length;
     if (recent >= 3) { score += 2; strengths.push("GitHub shows recent repository activity."); }
     else if (recent >= 1) score += 1;
     else feedback.push("Maintain and update your strongest GitHub projects more regularly.");
-
     const stars = originals.reduce((sum,r) => sum + Number(r.stargazers_count || 0), 0);
     const meaningful = originals.filter(r => r.description || Number(r.size || 0) > 50 || Number(r.stargazers_count || 0) > 0).length;
     if (stars >= 10 || meaningful >= 5) { score += 2; strengths.push("GitHub contains a meaningful set of original projects."); }
     else if (meaningful >= 2) score += 1;
     else feedback.push("Prioritize a few substantial original projects over many small repositories.");
-
     const githubTech = new Set();
-    repos.forEach(r => {
-        [r.language, ...(r.__languages || []), ...(r.topics || [])].filter(Boolean).forEach(v => skillAliasesV8(v).forEach(a => githubTech.add(a)));
-    });
+    repos.forEach(r => [r.language, ...(r.__languages || []), ...(r.topics || [])].filter(Boolean).forEach(v => skillAliasesV8(v).forEach(a => githubTech.add(a))));
     const skills = [...new Set(resumeSkillsV8(resume))];
     const matchingSkills = skills.filter(skill => [...skillAliasesV8(skill)].some(alias => githubTech.has(alias))).length;
     if (skills.length && matchingSkills / skills.length >= 0.2) { score += 2; strengths.push("Public repositories verify several resume technologies."); }
     else if (matchingSkills) score += 1;
     else feedback.push("Show more key resume technologies in public GitHub repositories.");
-
     const projectMatches = matchProjectsV8(resume?.projects || [], originals);
     if (projectMatches.length >= 3) { score += 3; strengths.push("Multiple resume projects have strong GitHub evidence."); }
     else if (projectMatches.length >= 2) { score += 2; strengths.push("Several resume projects have identifiable GitHub evidence."); }
     else if (projectMatches.length === 1) score += 1;
     else if ((resume?.projects || []).length) feedback.push("No resume project could be confidently matched to a public repository.");
-
     return { available:true, verified:true, score:Math.min(15, score), maxScore:15, feedback:[...new Set(feedback)], strengths:[...new Set(strengths)], projectMatches, metrics:{ username:profile.login, publicRepos, originalRepos:originals.length, followers:Number(profile.followers || 0), totalStars:stars, recentRepos:recent, readmeCoverage:null, inspectedRepositories:originals.filter(r => r.__hasReadme !== undefined).length, matchingResumeSkills:matchingSkills, matchedResumeProjects:projectMatches.length, languages:[...githubTech] } };
 }
 
@@ -210,7 +221,7 @@ window.analyzeGitHubProfile = async function(githubValue, resume) {
         const list = Array.isArray(repos) ? repos : [];
         await enrichReposV8(username, list, resume?.projects || []);
         const analysis = scoreGitHubV8(profile, list, resume || {});
-        console.log("GO RESUME GitHub V8 analysis:", analysis);
+        console.log("GO RESUME GitHub V9 analysis:", analysis);
         return analysis;
     } catch (error) {
         return { available:false, verified:false, score:0, maxScore:15, feedback:[error.message || "GitHub verification was unavailable."], strengths:[], metrics:{ username }, projectMatches:[] };
@@ -223,4 +234,4 @@ window.applyGitHubAnalysisToATSResult = function(result, githubAnalysis) {
     return finalResult;
 };
 
-console.log("GO RESUME GitHub Analyzer V8 loaded successfully.");
+console.log("GO RESUME GitHub Analyzer V9 loaded successfully.");
