@@ -1,4 +1,4 @@
-// GO RESUME — LINKEDIN EVIDENCE ENGINE V3
+// GO RESUME — LINKEDIN EVIDENCE ENGINE V4
 (function installLinkedInEvidenceEngine() {
     const MAX = 10;
     const TOKEN_KEY = "goResume.linkedin.token";
@@ -9,6 +9,19 @@
     const sameEmail=(a,b)=>{const l=text(a).toLowerCase(),r=text(b).toLowerCase();return !!l&&!!r&&l===r;};
     function notVerified(message){return{available:false,verified:false,score:0,maxScore:MAX,status:"Not verified",feedback:[message||"Connect LinkedIn to verify your professional identity and calculate this score."],strengths:[],checks:[]};}
     function getToken(){try{return sessionStorage.getItem(TOKEN_KEY)||"";}catch(_){return "";}}
+    function logLinkedInAnalysis(analysis){
+        const a=analysis||notVerified();
+        console.group("GO RESUME LinkedIn Analysis");
+        console.log("Available:",!!a.available);
+        console.log("Verified:",!!a.verified);
+        console.log("Status:",a.status||"Unknown");
+        console.log(`Score: ${Number(a.score)||0} / ${Number(a.maxScore)||MAX}`);
+        console.table((a.checks||[]).map(c=>({Check:c.label,Verified:!!c.verified,Points:Number(c.points)||0})));
+        if((a.feedback||[]).length)console.warn("Feedback:",a.feedback);
+        if((a.strengths||[]).length)console.log("Strengths:",a.strengths);
+        console.groupEnd();
+        return a;
+    }
     function calculateLinkedInEvidenceScore(resume,response){
         if(!response||response.connected!==true||!response.profile)return notVerified();
         const r=resume||{},p=response.profile||{};let score=0;const feedback=[],strengths=[],checks=[];
@@ -20,7 +33,39 @@
         if(/linkedin\.com\//i.test(text(r.linkedin))){score+=2;checks.push({label:"LinkedIn URL supplied in resume",verified:true,points:2});strengths.push("The resume contains a LinkedIn profile URL.");}else{checks.push({label:"LinkedIn URL supplied in resume",verified:false,points:0});feedback.push("Add the LinkedIn profile URL to the resume.");}
         return{available:true,verified:true,score:clamp(score),maxScore:MAX,status:"Identity verified",profile:{name:text(p.name),email:text(p.email),picture:text(p.picture),connectedAt:p.connectedAt||null},feedback:[...new Set(feedback)],strengths:[...new Set(strengths)],checks};
     }
-    async function fetchLinkedInEvidence(resume){try{const token=getToken();const response=await fetch("/api/linkedin/me",{credentials:"same-origin",cache:"no-store",headers:token?{Authorization:`Bearer ${token}`}:{}});if(!response.ok)return notVerified();const data=await response.json();if(!data?.connected&&token)try{sessionStorage.removeItem(TOKEN_KEY);}catch(_){}return calculateLinkedInEvidenceScore(resume,data);}catch(_){return notVerified("LinkedIn verification could not be reached during this analysis.");}}
-    window.fetchLinkedInEvidence=fetchLinkedInEvidence;window.calculateLinkedInEvidenceScore=calculateLinkedInEvidenceScore;
-    window.applyLinkedInEvidenceToATSResult=function(result,evidence){if(!result)return result;const analysis=evidence||notVerified(),career=result.careerProfileResult||result,sections={...(result.careerSections||career.careerSections||career.sections||{})},previousLinkedIn=clamp(sections.linkedin,MAX),newLinkedIn=clamp(analysis.score,MAX);sections.linkedin=newLinkedIn;const baseTotal=Number(result.careerProfileScore??career.careerProfileScore??career.total??0)||0,total=clamp(baseTotal-previousLinkedIn+newLinkedIn,100);result.linkedinAnalysis=analysis;result.linkedinVerificationAvailable=!!analysis.verified;result.careerSections=sections;result.careerProfileScore=total;result.careerScore=total;if(result.careerProfileResult&&result.careerProfileResult.sections){result.careerProfileResult.sections=sections;result.careerProfileResult.total=total;result.careerProfileResult.percentage=total;}result.feedback=[...new Set([...(result.feedback||[]),...(analysis.feedback||[])])].slice(0,15);return result;};
+    async function fetchLinkedInEvidence(resume){
+        try{
+            const token=getToken();
+            const response=await fetch("/api/linkedin/me",{credentials:"same-origin",cache:"no-store",headers:token?{Authorization:`Bearer ${token}`}:{}});
+            if(!response.ok){
+                console.warn("GO RESUME LinkedIn Analysis: profile endpoint returned",response.status);
+                return logLinkedInAnalysis(notVerified("LinkedIn verification is currently unavailable. Please reconnect LinkedIn and try again."));
+            }
+            const data=await response.json();
+            if(!data?.connected&&token)try{sessionStorage.removeItem(TOKEN_KEY);}catch(_){}
+            return logLinkedInAnalysis(calculateLinkedInEvidenceScore(resume,data));
+        }catch(error){
+            console.warn("GO RESUME LinkedIn Analysis: verification request failed.",error);
+            return logLinkedInAnalysis(notVerified("LinkedIn verification could not be reached during this analysis."));
+        }
+    }
+    window.fetchLinkedInEvidence=fetchLinkedInEvidence;
+    window.calculateLinkedInEvidenceScore=calculateLinkedInEvidenceScore;
+    window.logLinkedInAnalysis=logLinkedInAnalysis;
+    window.applyLinkedInEvidenceToATSResult=function(result,evidence){
+        if(!result)return result;
+        const analysis=evidence||notVerified(),career=result.careerProfileResult||result,sections={...(result.careerSections||career.careerSections||career.sections||{})},previousLinkedIn=clamp(sections.linkedin,MAX),newLinkedIn=clamp(analysis.score,MAX);
+        sections.linkedin=newLinkedIn;
+        const baseTotal=Number(result.careerProfileScore??career.careerProfileScore??career.total??0)||0,total=clamp(baseTotal-previousLinkedIn+newLinkedIn,100);
+        result.linkedinAnalysis=analysis;
+        result.linkedinVerificationAvailable=!!analysis.verified;
+        result.careerSections=sections;
+        result.careerProfileScore=total;
+        result.careerScore=total;
+        if(result.careerProfileResult&&result.careerProfileResult.sections){result.careerProfileResult.sections=sections;result.careerProfileResult.total=total;result.careerProfileResult.percentage=total;}
+        result.feedback=[...new Set([...(result.feedback||[]),...(analysis.feedback||[])])].slice(0,15);
+        console.log(`GO RESUME LinkedIn evidence applied: ${previousLinkedIn} → ${newLinkedIn} points; Career Profile Score: ${total}`);
+        return result;
+    };
+    console.log("GO RESUME LinkedIn Evidence Engine V4 loaded successfully.");
 })();
