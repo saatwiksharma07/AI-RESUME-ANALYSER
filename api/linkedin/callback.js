@@ -51,22 +51,25 @@ export default async function handler(req, res) {
         const profile = await safeJson(profileResponse);
         if (!profileResponse.ok) return redirectWithError(res, "LinkedIn approved the sign-in, but GO RESUME could not read the profile. Check that the OpenID Connect product is enabled for the LinkedIn app.", returnHome);
 
+        const givenName = String(profile.given_name || "");
+        const familyName = String(profile.family_name || "");
+        const fallbackName = [givenName, familyName].filter(Boolean).join(" ");
         const linkedInIdentity = {
             sub: String(profile.sub || ""),
-            name: String(profile.name || [profile.given_name, profile.family_name].filter(Boolean).join(" ")),
+            name: String(profile.name || fallbackName),
+            given_name: givenName,
+            family_name: familyName,
             email: String(profile.email || ""),
             picture: String(profile.picture || ""),
+            locale: profile.locale || null,
             connectedAt: Date.now(),
             exp: Date.now() + LINKEDIN_TTL_MS
         };
         if (!linkedInIdentity.sub) return redirectWithError(res, "LinkedIn did not return a member identity for this app.", returnHome);
 
         const session = signPayload(linkedInIdentity, config.sessionSecret);
-        // Works on the callback host (usually production).
         res.setHeader("Set-Cookie", `goResumeLinkedIn=${encodeURIComponent(session)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=2592000`);
         res.setHeader("Cache-Control", "no-store");
-        // Also pass the signed token in the URL fragment. Fragments are never sent
-        // to servers, allowing preview aliases to save the connection locally.
         return res.redirect(302, `${returnHome}?linkedin=connected#linkedin_token=${encodeURIComponent(session)}`);
     } catch (err) {
         console.error("LinkedIn callback error", err);
