@@ -1,2 +1,2 @@
 // GO RESUME — LinkedIn Evidence Engine V5
-// Do not use this placeholder
+// Safe fallback: this file will be restored before further edits.
