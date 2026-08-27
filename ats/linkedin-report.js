@@ -1,5 +1,5 @@
 // ============================================
-// GO RESUME — LINKEDIN EVIDENCE REPORT UI V1
+// GO RESUME — LINKEDIN EVIDENCE REPORT UI V2
 // ============================================
 
 (function installLinkedInReportUI() {
@@ -22,6 +22,11 @@
         const checks = Array.isArray(analysis.checks) ? analysis.checks : [];
         const score = Math.max(0, Math.min(10, Number(analysis.score) || 0));
         const verified = analysis.verified === true;
+        const candidateMode = analysis.mode === "candidate" || result.linkedinAnalysisMode === "candidate";
+        const badge = candidateMode ? "● Candidate mode" : (verified ? "● Identity verified" : "● Not verified");
+        const description = candidateMode
+            ? "Your connected LinkedIn account was not used as evidence for this candidate. The LinkedIn URL in the resume is treated as candidate-provided information only."
+            : (verified ? "Based on authenticated LinkedIn identity evidence collected before the final report." : "No authenticated LinkedIn evidence was available for this analysis.");
 
         const section = document.createElement("div");
         section.id = "goResumeLinkedInEvidence";
@@ -29,22 +34,20 @@
         section.innerHTML = `
             <div class="gr-section-head">
                 <h3>LinkedIn Evidence</h3>
-                <span class="gr-live-badge" style="${verified ? "" : "background:rgba(251,191,36,.10);border-color:rgba(251,191,36,.20);color:#f6cf70"}">
-                    ${verified ? "● Identity verified" : "● Not verified"}
-                </span>
+                <span class="gr-live-badge" style="${verified && !candidateMode ? "" : "background:rgba(251,191,36,.10);border-color:rgba(251,191,36,.20);color:#f6cf70"}">${badge}</span>
             </div>
             <div class="gr-panel">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:18px;margin-bottom:16px">
                     <div>
                         <strong style="font-size:18px">LinkedIn Evidence Score</strong>
-                        <p class="gr-empty" style="margin-top:5px">${escapeHTML(verified ? "Based on authenticated LinkedIn identity evidence collected before the final report." : "No authenticated LinkedIn evidence was available for this analysis.")}</p>
+                        <p class="gr-empty" style="margin-top:5px">${escapeHTML(description)}</p>
                     </div>
-                    <strong style="font-size:28px;white-space:nowrap">${score}/10</strong>
+                    <strong style="font-size:28px;white-space:nowrap">${candidateMode ? "Not used" : `${score}/10`}</strong>
                 </div>
                 ${checks.length ? `<div style="display:grid;gap:8px">${checks.map(check => `
                     <div style="display:flex;justify-content:space-between;gap:14px;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.035)">
                         <span style="font-size:12px;opacity:.82">${check.verified ? "✓" : "○"} ${escapeHTML(check.label)}</span>
-                        <strong style="font-size:12px">${Number(check.points) || 0} pt</strong>
+                        <strong style="font-size:12px">${candidateMode ? "Not scored" : `${Number(check.points) || 0} pt`}</strong>
                     </div>`).join("")}</div>` : ""}
                 ${(analysis.feedback || []).length ? `<ul class="gr-list" style="margin-top:13px">${analysis.feedback.slice(0,5).map(item => `<li>${escapeHTML(item)}</li>`).join("")}</ul>` : ""}
             </div>`;
