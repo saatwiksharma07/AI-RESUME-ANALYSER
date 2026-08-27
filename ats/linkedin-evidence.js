@@ -1,4 +1,6 @@
-// GO RESUME — LINKEDIN EVIDENCE ENGINE V4
+// GO RESUME — LINKEDIN EVIDENCE ENGINE V5
+// Resume-bound verification: authenticated LinkedIn data only earns evidence when it
+// can also be tied back to the resume by a confident name or email match.
 (function installLinkedInEvidenceEngine() {
     const MAX = 10;
     const TOKEN_KEY = "goResume.linkedin.token";
@@ -24,14 +26,35 @@
     }
     function calculateLinkedInEvidenceScore(resume,response){
         if(!response||response.connected!==true||!response.profile)return notVerified();
-        const r=resume||{},p=response.profile||{};let score=0;const feedback=[],strengths=[],checks=[];
-        score+=2;checks.push({label:"Authenticated LinkedIn connection",verified:true,points:2});strengths.push("LinkedIn was authenticated through the official OAuth flow.");
-        if(text(p.sub)){score+=2;checks.push({label:"Verified LinkedIn member identity",verified:true,points:2});strengths.push("LinkedIn returned an authenticated member identity.");}else{checks.push({label:"Verified LinkedIn member identity",verified:false,points:0});feedback.push("LinkedIn did not return a member identifier.");}
-        if(sameName(r.name,p.name)){score+=2;checks.push({label:"Resume ↔ LinkedIn name match",verified:true,points:2});strengths.push("The LinkedIn name matches the resume identity.");}else{checks.push({label:"Resume ↔ LinkedIn name match",verified:false,points:0});feedback.push("The LinkedIn name could not be confidently matched to the resume name.");}
-        if(sameEmail(r.email,p.email)){score+=1;checks.push({label:"Resume ↔ LinkedIn email match",verified:true,points:1});strengths.push("The available LinkedIn email matches the resume email.");}else if(text(p.email)){checks.push({label:"Resume ↔ LinkedIn email match",verified:false,points:0});feedback.push("The available LinkedIn email does not match the resume email.");}else checks.push({label:"Resume ↔ LinkedIn email match",verified:false,points:0});
-        if(text(p.picture)){score+=1;checks.push({label:"LinkedIn identity image",verified:true,points:1});}else checks.push({label:"LinkedIn identity image",verified:false,points:0});
-        if(/linkedin\.com\//i.test(text(r.linkedin))){score+=2;checks.push({label:"LinkedIn URL supplied in resume",verified:true,points:2});strengths.push("The resume contains a LinkedIn profile URL.");}else{checks.push({label:"LinkedIn URL supplied in resume",verified:false,points:0});feedback.push("Add the LinkedIn profile URL to the resume.");}
-        return{available:true,verified:true,score:clamp(score),maxScore:MAX,status:"Identity verified",profile:{name:text(p.name),email:text(p.email),picture:text(p.picture),connectedAt:p.connectedAt||null},feedback:[...new Set(feedback)],strengths:[...new Set(strengths)],checks};
+        const r=resume||{},p=response.profile||{};let rawScore=0;const feedback=[],strengths=[],checks=[];
+        rawScore+=2;checks.push({label:"Authenticated LinkedIn connection",verified:true,points:2});strengths.push("LinkedIn was authenticated through the official OAuth flow.");
+        if(text(p.sub)){rawScore+=2;checks.push({label:"Verified LinkedIn member identity",verified:true,points:2});strengths.push("LinkedIn returned an authenticated member identity.");}else{checks.push({label:"Verified LinkedIn member identity",verified:false,points:0});feedback.push("LinkedIn did not return a member identifier.");}
+        const nameMatch=sameName(r.name,p.name);
+        const emailMatch=sameEmail(r.email,p.email);
+        if(nameMatch){rawScore+=2;checks.push({label:"Resume ↔ LinkedIn name match",verified:true,points:2});strengths.push("The LinkedIn name matches the resume identity.");}else{checks.push({label:"Resume ↔ LinkedIn name match",verified:false,points:0});feedback.push("The LinkedIn name could not be confidently matched to the resume name.");}
+        if(emailMatch){rawScore+=1;checks.push({label:"Resume ↔ LinkedIn email match",verified:true,points:1});strengths.push("The available LinkedIn email matches the resume email.");}else if(text(p.email)){checks.push({label:"Resume ↔ LinkedIn email match",verified:false,points:0});feedback.push("The available LinkedIn email does not match the resume email.");}else checks.push({label:"Resume ↔ LinkedIn email match",verified:false,points:0});
+        if(text(p.picture)){rawScore+=1;checks.push({label:"LinkedIn identity image",verified:true,points:1});}else checks.push({label:"LinkedIn identity image",verified:false,points:0});
+        if(/linkedin\.com\//i.test(text(r.linkedin))){rawScore+=2;checks.push({label:"LinkedIn URL supplied in resume",verified:true,points:2});strengths.push("The resume contains a LinkedIn profile URL.");}else{checks.push({label:"LinkedIn URL supplied in resume",verified:false,points:0});feedback.push("Add the LinkedIn profile URL to the resume.");}
+
+        // Critical distinction: an authenticated LinkedIn account is not automatically
+        // evidence for this resume. At least one independent resume identity signal
+        // must match before any LinkedIn points are awarded.
+        const resumeIdentityMatched=nameMatch||emailMatch;
+        if(!resumeIdentityMatched){
+            feedback.unshift("The connected LinkedIn account could not be confidently tied to this resume, so LinkedIn evidence was not awarded.");
+        }
+        return{
+            available:true,
+            verified:resumeIdentityMatched,
+            score:resumeIdentityMatched?clamp(rawScore):0,
+            rawScore:clamp(rawScore),
+            maxScore:MAX,
+            status:resumeIdentityMatched?"Identity verified":"Identity mismatch",
+            profile:{name:text(p.name),email:text(p.email),picture:text(p.picture),connectedAt:p.connectedAt||null},
+            feedback:[...new Set(feedback)],
+            strengths:[...new Set(strengths)],
+            checks
+        };
     }
     async function fetchLinkedInEvidence(resume){
         try{
@@ -67,5 +90,5 @@
         console.log(`GO RESUME LinkedIn evidence applied: ${previousLinkedIn} → ${newLinkedIn} points; Career Profile Score: ${total}`);
         return result;
     };
-    console.log("GO RESUME LinkedIn Evidence Engine V4 loaded successfully.");
+    console.log("GO RESUME LinkedIn Evidence Engine V5 loaded successfully.");
 })();
