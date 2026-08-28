@@ -32,24 +32,26 @@
             url.searchParams.delete("message");
             window.history.replaceState({}, document.title, `${url.pathname}${url.search}${url.hash}`);
         }
+        // Remove any token left by an older deployment. The current flow uses
+        // only the HttpOnly cookie and never exposes the signed session to JS.
+        try { sessionStorage.removeItem("goResume.linkedin.token"); } catch (_) {}
         return state ? { state, message } : null;
     }
 
     async function getLinkedInStatus() {
         try {
-            // LinkedIn authentication is intentionally HttpOnly. Never read or
-            // store the signed session token in JavaScript/sessionStorage.
             const response = await fetch("/api/linkedin/me", {
                 credentials: "same-origin",
                 cache: "no-store",
                 headers: { Accept: "application/json" }
             });
             if (!response.ok) return { connected: false };
-            return await response.json();
+            const data = await response.json();
+            return data?.connected === true ? data : { connected: false };
         } catch (_) { return { connected: false }; }
     }
 
-    async function waitForLinkedInStatus(attempts = 5, delay = 300) {
+    async function waitForLinkedInStatus(attempts = 8, delay = 500) {
         for (let i = 0; i < attempts; i++) {
             const status = await getLinkedInStatus();
             if (status.connected) return status;
@@ -82,7 +84,7 @@
         window.setTimeout(() => {
             if (notice.state === "connected") {
                 if (linkedIn?.connected) showToast("success", "LinkedIn connected", "Your verified LinkedIn identity is ready for your next resume analysis.");
-                else showToast("error", "Connection needs attention", "LinkedIn authorization finished, but verification was not completed. Please reconnect.");
+                else showToast("error", "Connection needs attention", "LinkedIn authorization finished, but the session could not be verified. Please reconnect.");
             } else if (notice.state === "error") {
                 showToast("error", "LinkedIn connection failed", notice.message || "Please try again in a moment.");
             }
@@ -94,10 +96,7 @@
         if (!area) return;
         const callbackNotice = consumeLinkedInCallback();
         const session = getSession();
-        if (!session?.email) {
-            window.location.replace("index.html");
-            return;
-        }
+        if (!session?.email) { window.location.replace("index.html"); return; }
 
         const name = String(session.name || session.email.split("@")[0] || "User").trim();
         const email = String(session.email || "").trim();
@@ -110,7 +109,6 @@
         const dropdown = document.getElementById("accountDropdown");
         const logout = document.getElementById("logoutBtn");
         const connect = document.getElementById("connectLinkedIn");
-
         trigger.addEventListener("click", () => {
             const open = dropdown.hidden;
             dropdown.hidden = !open;
@@ -132,6 +130,7 @@
             localStorage.removeItem(SESSION_KEY);
             sessionStorage.removeItem("goResume.demo");
             localStorage.removeItem("goResume.demo");
+            sessionStorage.removeItem("goResume.linkedin.token");
             window.location.replace("index.html");
         });
         showLinkedInNotice(callbackNotice, linkedIn);
