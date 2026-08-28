@@ -1,9 +1,11 @@
-// GO RESUME — LINKEDIN EVIDENCE ENGINE V8
+// GO RESUME — LINKEDIN EVIDENCE ENGINE V9
 // Uses the HttpOnly LinkedIn session cookie created by /api/linkedin/callback.
-// Candidate mode never uses the reviewer's LinkedIn account as candidate evidence.
+// Candidate mode is explicit and versioned so stale settings from older builds
+// cannot silently force every normal analysis to score LinkedIn as zero.
 (function installLinkedInEvidenceEngine() {
     const MAX = 10;
-    const MODE_KEY = "goResume.linkedin.mode";
+    const MODE_KEY = "goResume.linkedin.mode.v2";
+    const LEGACY_MODE_KEY = "goResume.linkedin.mode";
     const DEFAULT_MODE = "own";
     const text = v => String(v ?? "").trim();
     const normalize = v => text(v).toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(/\s+/g, " ").trim();
@@ -11,13 +13,20 @@
     const clamp = (v, max = MAX) => Math.max(0, Math.min(max, Math.round(Number(v) || 0)));
 
     function getMode() {
-        try { return sessionStorage.getItem(MODE_KEY) === "candidate" ? "candidate" : DEFAULT_MODE; }
-        catch (_) { return DEFAULT_MODE; }
+        try {
+            // Ignore the old mode key. Earlier versions could leave "candidate"
+            // in sessionStorage and silently make LinkedIn score 0 forever.
+            const value = sessionStorage.getItem(MODE_KEY);
+            return value === "candidate" ? "candidate" : DEFAULT_MODE;
+        } catch (_) { return DEFAULT_MODE; }
     }
 
     function setMode(mode) {
         const value = mode === "candidate" ? "candidate" : DEFAULT_MODE;
-        try { sessionStorage.setItem(MODE_KEY, value); } catch (_) {}
+        try {
+            sessionStorage.setItem(MODE_KEY, value);
+            sessionStorage.removeItem(LEGACY_MODE_KEY);
+        } catch (_) {}
         window.goResumeLinkedInMode = value;
         document.documentElement.dataset.linkedinMode = value;
         return value;
@@ -102,8 +111,6 @@
         const mode = getMode();
         if (mode === "candidate") return candidateModeEvidence(resume);
         try {
-            // Do NOT call getToken(): the session is intentionally HttpOnly.
-            // The browser automatically sends goResumeLinkedIn with same-origin credentials.
             const response = await fetch("/api/linkedin/me", { credentials:"same-origin", cache:"no-store", headers:{Accept:"application/json"} });
             if (!response.ok) return notVerified("LinkedIn verification is currently unavailable. Please reconnect LinkedIn and try again.");
             return calculateLinkedInEvidenceScore(resume, await response.json());
@@ -155,5 +162,5 @@
 
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded",installModeSelector);
     else installModeSelector();
-    console.log("GO RESUME LinkedIn Evidence Engine V8 loaded successfully.");
+    console.log("GO RESUME LinkedIn Evidence Engine V9 loaded successfully.");
 })();
