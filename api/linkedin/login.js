@@ -1,6 +1,7 @@
 // GO RESUME — LinkedIn OAuth start
-// Uses a signed, short-lived OAuth state instead of relying on a browser cookie.
-// This keeps the flow working when Vercel/LinkedIn redirects cross aliases.
+// Uses a signed, short-lived OAuth state.
+// The callback stores the LinkedIn identity in an HttpOnly cookie, so the
+// OAuth return URL must stay on the same origin as LINKEDIN_REDIRECT_URI.
 
 import crypto from "node:crypto";
 
@@ -19,9 +20,14 @@ export default function handler(req, res) {
         return res.status(500).json({ error: "LINKEDIN_REDIRECT_URI must be an absolute HTTPS URL." });
     }
 
+    // The LinkedIn callback sets an HttpOnly cookie. Never return the user to
+    // a different Vercel preview alias, because cookies cannot cross aliases.
+    // Always use the callback origin for the OAuth return URL.
+    const callbackOrigin = new URL(redirectUri).origin;
+
     const state = signState({
         nonce: crypto.randomBytes(24).toString("hex"),
-        origin: getSafeReturnOrigin(req, redirectUri),
+        origin: callbackOrigin,
         exp: Date.now() + 10 * 60 * 1000
     }, sessionSecret);
 
@@ -42,26 +48,6 @@ function env(name) { return String(process.env[name] || "").trim(); }
 function isValidRedirectUri(value) {
     try { return new URL(value).protocol === "https:"; }
     catch (_) { return false; }
-}
-
-function getRequestOrigin(req) {
-    const host = String(req.headers["x-forwarded-host"] || req.headers.host || "").split(",")[0].trim();
-    const proto = String(req.headers["x-forwarded-proto"] || "https").split(",")[0].trim();
-    try { return host ? new URL(`${proto}://${host}`).origin : ""; }
-    catch (_) { return ""; }
-}
-
-function getSafeReturnOrigin(req, redirectUri) {
-    const requestOrigin = getRequestOrigin(req);
-    const fallback = requestOrigin || new URL(redirectUri).origin;
-    const referer = String(req.headers.referer || req.headers.referrer || "").trim();
-    try {
-        const origin = new URL(referer).origin;
-        // Only preserve the app origin when it is the same deployment serving
-        // this OAuth endpoint. This prevents arbitrary open redirects.
-        if (origin === requestOrigin) return origin;
-    } catch (_) {}
-    return fallback;
 }
 
 function signState(payload, secret) {
