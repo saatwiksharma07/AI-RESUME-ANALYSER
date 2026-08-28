@@ -1,17 +1,22 @@
 // GO RESUME — LinkedIn connected identity
+// The HttpOnly cookie is the canonical browser session. An Authorization
+// bearer token is accepted only as a compatibility fallback for older sessions.
 import crypto from "node:crypto";
 
 export default function handler(req, res) {
     const secret = String(process.env.GO_RESUME_SESSION_SECRET || "").trim();
     const cookies = parseCookies(req.headers.cookie || "");
-    const bearer = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "").trim();
-    const token = bearer || cookies.goResumeLinkedIn;
+    const cookieToken = cookies.goResumeLinkedIn || "";
+    const bearerToken = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "").trim();
 
     res.setHeader("Cache-Control", "no-store");
-    if (!token || !secret) return res.status(200).json({ connected: false });
+    if (!secret) return res.status(200).json({ connected: false, reason: "server_secret_missing" });
 
-    const identity = verifyToken(token, secret);
+    // Prefer the HttpOnly cookie so an old/stale browser token cannot override
+    // a valid LinkedIn connection stored by the current OAuth callback.
+    const identity = verifyToken(cookieToken, secret) || verifyToken(bearerToken, secret);
     if (!identity) return res.status(200).json({ connected: false });
+
     return res.status(200).json({ connected: true, profile: identity });
 }
 
@@ -20,7 +25,8 @@ function verifyToken(token, secret) {
         const [payload, signature] = String(token).split(".");
         if (!payload || !signature) return null;
         const expected = crypto.createHmac("sha256", secret).update(payload).digest("base64url");
-        const actual = Buffer.from(signature); const expectedBuffer = Buffer.from(expected);
+        const actual = Buffer.from(signature);
+        const expectedBuffer = Buffer.from(expected);
         if (actual.length !== expectedBuffer.length || !crypto.timingSafeEqual(actual, expectedBuffer)) return null;
         const identity = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
         if (!identity || !identity.sub) return null;
