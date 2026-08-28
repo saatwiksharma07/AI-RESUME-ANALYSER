@@ -1,5 +1,3 @@
-const GO_RESUME_SESSION = "goResume.session";
-const GO_RESUME_ACCOUNTS = "goResume.accounts.v1";
 const GO_RESUME_DEMO = "goResume.demo";
 
 function goToWorkspace() {
@@ -7,56 +5,32 @@ function goToWorkspace() {
 }
 
 function setMessage(message, type = "error") {
-    const element = document.getElementById("loginMessage");
+    const element = document.getElementById("loginMessage") || document.getElementById("registerMessage");
     if (!element) return;
     element.textContent = message;
     element.style.color = type === "success" ? "#5eead4" : "#fb7185";
-}
-
-function validCredentials(email, password) {
-    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && password.length >= 6;
 }
 
 function normalizeEmail(email) {
     return String(email || "").trim().toLowerCase();
 }
 
-function displayNameFromEmail(email) {
-    const local = String(email || "").split("@")[0] || "User";
-    return local.replace(/[._-]+/g, " ").replace(/\b\w/g, character => character.toUpperCase()).trim() || "User";
+function validCredentials(email, password) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && String(password || "").length >= 8;
 }
 
-function getAccounts() {
-    try {
-        const accounts = JSON.parse(localStorage.getItem(GO_RESUME_ACCOUNTS) || "[]");
-        return Array.isArray(accounts) ? accounts : [];
-    } catch (_) {
-        return [];
-    }
-}
-
-function saveAccounts(accounts) {
-    localStorage.setItem(GO_RESUME_ACCOUNTS, JSON.stringify(accounts));
-}
-
-async function hashPassword(password) {
-    const value = String(password || "");
-    if (window.crypto?.subtle && window.TextEncoder) {
-        const bytes = new TextEncoder().encode(value);
-        const digest = await crypto.subtle.digest("SHA-256", bytes);
-        return Array.from(new Uint8Array(digest)).map(byte => byte.toString(16).padStart(2, "0")).join("");
-    }
-    // Fallback is only for browsers without Web Crypto; no plaintext password is stored.
-    let hash = 5381;
-    for (let i = 0; i < value.length; i++) hash = ((hash << 5) + hash) ^ value.charCodeAt(i);
-    return `legacy-${hash >>> 0}`;
-}
-
-function setSession(session) {
-    const serialized = JSON.stringify(session);
-    // Keep the session across the LinkedIn OAuth round-trip. No password is stored.
-    localStorage.setItem(GO_RESUME_SESSION, serialized);
-    sessionStorage.setItem(GO_RESUME_SESSION, serialized);
+async function callAuth(path, payload) {
+    const response = await fetch(path, {
+        method: "POST",
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify(payload)
+    });
+    let data = {};
+    try { data = await response.json(); } catch (_) {}
+    if (!response.ok) throw new Error(data.error || "Authentication request failed.");
+    return data;
 }
 
 document.querySelectorAll(".password-toggle").forEach(button => {
@@ -76,37 +50,32 @@ if (loginForm) {
         event.preventDefault();
         const email = normalizeEmail(document.getElementById("loginEmail").value);
         const password = document.getElementById("loginPassword").value;
-
         if (!validCredentials(email, password)) {
-            setMessage("Enter a valid registered email and password.");
+            setMessage("Enter a valid email and password of at least 8 characters.");
             return;
         }
-
-        const account = getAccounts().find(item => item && item.email === email);
-        if (!account) {
-            setMessage("No account exists for this email. Please create an account first.");
-            return;
+        const button = loginForm.querySelector('button[type="submit"]');
+        if (button) { button.disabled = true; button.textContent = "Signing in..."; }
+        try {
+            const data = await callAuth("/api/auth/login", { email, password });
+            sessionStorage.removeItem(GO_RESUME_DEMO);
+            localStorage.removeItem(GO_RESUME_DEMO);
+            setMessage("Signed in. Opening your workspace...", "success");
+            window.setTimeout(goToWorkspace, 250);
+            return data;
+        } catch (error) {
+            setMessage(error.message);
+        } finally {
+            if (button) { button.disabled = false; button.textContent = "Sign In"; }
         }
-
-        const passwordHash = await hashPassword(password);
-        if (account.passwordHash !== passwordHash) {
-            setMessage("Incorrect password. Please try again.");
-            return;
-        }
-
-        setSession({ name: account.name || displayNameFromEmail(email), email, demo: false, signedInAt: Date.now() });
-        setMessage("Signed in. Opening your workspace...", "success");
-        setTimeout(goToWorkspace, 250);
     });
 }
 
 const demoLogin = document.getElementById("demoLogin");
 if (demoLogin) {
     demoLogin.addEventListener("click", () => {
-        const email = "demo@goresume.local";
         sessionStorage.setItem(GO_RESUME_DEMO, "true");
         localStorage.setItem(GO_RESUME_DEMO, "true");
-        setSession({ name: "Demo User", email, demo: true, signedInAt: Date.now() });
         goToWorkspace();
     });
 }
@@ -115,7 +84,7 @@ const forgotPassword = document.getElementById("forgotPassword");
 if (forgotPassword) {
     forgotPassword.addEventListener("click", event => {
         event.preventDefault();
-        setMessage("Password recovery is not available yet. Please use the account you registered in this browser.");
+        setMessage("Password recovery is not available yet. Please contact support or create a new account.");
     });
 }
 
@@ -129,8 +98,8 @@ if (registerForm) {
         const confirm = document.getElementById("registerConfirm").value;
         const message = document.getElementById("registerMessage");
 
-        if (!name || !validCredentials(email, password)) {
-            message.textContent = "Enter your name, a valid email and a 6+ character password.";
+        if (!name || name.length > 100 || !validCredentials(email, password)) {
+            message.textContent = "Enter your name, a valid email and an 8+ character password.";
             return;
         }
         if (password !== confirm) {
@@ -138,18 +107,20 @@ if (registerForm) {
             return;
         }
 
-        const accounts = getAccounts();
-        if (accounts.some(item => item && item.email === email)) {
-            message.textContent = "An account already exists for this email. Please sign in instead.";
-            return;
+        const button = registerForm.querySelector('button[type="submit"]');
+        if (button) { button.disabled = true; button.textContent = "Creating account..."; }
+        try {
+            await callAuth("/api/auth/register", { name, email, password });
+            sessionStorage.removeItem(GO_RESUME_DEMO);
+            localStorage.removeItem(GO_RESUME_DEMO);
+            message.style.color = "#5eead4";
+            message.textContent = "Account created. Opening your workspace...";
+            window.setTimeout(goToWorkspace, 300);
+        } catch (error) {
+            message.style.color = "#fb7185";
+            message.textContent = error.message;
+        } finally {
+            if (button) { button.disabled = false; button.textContent = "Create Account"; }
         }
-
-        const passwordHash = await hashPassword(password);
-        accounts.push({ name, email, passwordHash, createdAt: Date.now() });
-        saveAccounts(accounts);
-        setSession({ name, email, demo: false, signedInAt: Date.now() });
-        message.style.color = "#5eead4";
-        message.textContent = "Account created. Opening your workspace...";
-        setTimeout(goToWorkspace, 300);
     });
 }
