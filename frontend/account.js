@@ -3,42 +3,53 @@
 // ============================================
 (function initAccountUI() {
     const SESSION_KEY = "goResume.session";
-    const LINKEDIN_TOKEN_KEY = "goResume.linkedin.token";
 
-    function getSession() { try { const raw = localStorage.getItem(SESSION_KEY) || sessionStorage.getItem(SESSION_KEY); const session = JSON.parse(raw || "null"); if (session?.email && !localStorage.getItem(SESSION_KEY)) localStorage.setItem(SESSION_KEY, JSON.stringify(session)); return session; } catch (_) { return null; } }
-    function initials(name, email) { const source = String(name || email || "U").trim(); const parts = source.split(/\s+/).filter(Boolean); return parts.length >= 2 ? (parts[0][0] + parts[1][0]).toUpperCase() : source.slice(0, 2).toUpperCase(); }
-    function escapeHTML(value) { return String(value ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/\"/g,"&quot;").replace(/'/g,"&#039;"); }
+    function getSession() {
+        try {
+            const raw = localStorage.getItem(SESSION_KEY) || sessionStorage.getItem(SESSION_KEY);
+            const session = JSON.parse(raw || "null");
+            if (session?.email && !localStorage.getItem(SESSION_KEY)) localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+            return session;
+        } catch (_) { return null; }
+    }
+
+    function initials(name, email) {
+        const source = String(name || email || "U").trim();
+        const parts = source.split(/\s+/).filter(Boolean);
+        return parts.length >= 2 ? (parts[0][0] + parts[1][0]).toUpperCase() : source.slice(0, 2).toUpperCase();
+    }
+
+    function escapeHTML(value) {
+        return String(value ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/\"/g,"&quot;").replace(/'/g,"&#039;");
+    }
 
     function consumeLinkedInCallback() {
         const url = new URL(window.location.href);
         const state = url.searchParams.get("linkedin");
         const message = url.searchParams.get("message") || "";
-        const hash = new URLSearchParams(String(window.location.hash || "").replace(/^#/, ""));
-        const token = hash.get("linkedin_token");
-        if (token) { try { sessionStorage.setItem(LINKEDIN_TOKEN_KEY, token); } catch (_) {} }
-        if (state || token) {
-            url.searchParams.delete("linkedin"); url.searchParams.delete("message");
-            url.hash = "";
-            window.history.replaceState({}, document.title, `${url.pathname}${url.search}`);
+        if (state) {
+            url.searchParams.delete("linkedin");
+            url.searchParams.delete("message");
+            window.history.replaceState({}, document.title, `${url.pathname}${url.search}${url.hash}`);
         }
         return state ? { state, message } : null;
     }
 
-    function getLinkedInToken() { try { return sessionStorage.getItem(LINKEDIN_TOKEN_KEY) || ""; } catch (_) { return ""; } }
     async function getLinkedInStatus() {
         try {
-            const token = getLinkedInToken();
-            const headers = token ? { Authorization: `Bearer ${token}` } : {};
-            const response = await fetch("/api/linkedin/me", { credentials: "same-origin", cache: "no-store", headers });
+            // LinkedIn authentication is intentionally HttpOnly. Never read or
+            // store the signed session token in JavaScript/sessionStorage.
+            const response = await fetch("/api/linkedin/me", {
+                credentials: "same-origin",
+                cache: "no-store",
+                headers: { Accept: "application/json" }
+            });
             if (!response.ok) return { connected: false };
-            const data = await response.json();
-            if (data?.connected) return data;
-            if (token) sessionStorage.removeItem(LINKEDIN_TOKEN_KEY);
-            return { connected: false };
+            return await response.json();
         } catch (_) { return { connected: false }; }
     }
 
-    async function waitForLinkedInStatus(attempts = 4, delay = 350) {
+    async function waitForLinkedInStatus(attempts = 5, delay = 300) {
         for (let i = 0; i < attempts; i++) {
             const status = await getLinkedInStatus();
             if (status.connected) return status;
@@ -79,18 +90,53 @@
     }
 
     async function render() {
-        const area=document.getElementById("accountArea"); if(!area) return;
-        const callbackNotice=consumeLinkedInCallback(); const session=getSession();
-        if(!session?.email) { window.location.replace("index.html"); return; }
-        const name=String(session.name||session.email.split("@")[0]||"User").trim(); const email=String(session.email||"").trim(); const label=session.demo?"Demo account":"Signed in";
-        const linkedIn=callbackNotice?.state === "connected" ? await waitForLinkedInStatus() : await getLinkedInStatus();
-        area.innerHTML=`<div class="account-menu" id="accountMenu"><button class="account-trigger" id="accountTrigger" type="button" aria-expanded="false" aria-controls="accountDropdown"><span class="account-avatar">${escapeHTML(initials(name,email))}</span><span class="account-copy"><strong>${escapeHTML(name)}</strong><small>${escapeHTML(label)}</small></span><span class="account-chevron">⌄</span></button><div class="account-dropdown" id="accountDropdown" hidden><div class="account-dropdown-head"><span class="account-avatar large">${escapeHTML(initials(name,email))}</span><div><strong>${escapeHTML(name)}</strong><small>${escapeHTML(email)}</small></div></div><div class="account-divider"></div><div class="linkedin-account-status ${linkedIn.connected?"connected":""}"><div><strong>LinkedIn</strong><small>${linkedIn.connected?"Profile connected and verified":"Not connected"}</small></div>${linkedIn.connected?'<span class="linkedin-check">✓</span>':'<button class="linkedin-connect-btn" id="connectLinkedIn" type="button">Connect</button>'}</div><div class="account-divider"></div><button class="logout-btn" id="logoutBtn" type="button">Log out</button></div></div>`;
-        const trigger=document.getElementById("accountTrigger"), dropdown=document.getElementById("accountDropdown"), logout=document.getElementById("logoutBtn"), connect=document.getElementById("connectLinkedIn");
-        trigger.addEventListener("click",()=>{const open=dropdown.hidden; dropdown.hidden=!open; trigger.setAttribute("aria-expanded",String(open));});
-        document.addEventListener("click",event=>{if(!document.getElementById("accountMenu")?.contains(event.target)){dropdown.hidden=true;trigger.setAttribute("aria-expanded","false");}});
-        if(connect) connect.addEventListener("click",()=>{connect.disabled=true;connect.textContent="Connecting...";window.location.assign("/api/linkedin/login");});
-        logout.addEventListener("click",()=>{sessionStorage.removeItem(SESSION_KEY);localStorage.removeItem(SESSION_KEY);sessionStorage.removeItem("goResume.demo");localStorage.removeItem("goResume.demo");sessionStorage.removeItem(LINKEDIN_TOKEN_KEY);window.location.replace("index.html");});
-        showLinkedInNotice(callbackNotice,linkedIn);
+        const area = document.getElementById("accountArea");
+        if (!area) return;
+        const callbackNotice = consumeLinkedInCallback();
+        const session = getSession();
+        if (!session?.email) {
+            window.location.replace("index.html");
+            return;
+        }
+
+        const name = String(session.name || session.email.split("@")[0] || "User").trim();
+        const email = String(session.email || "").trim();
+        const label = session.demo ? "Demo account" : "Signed in";
+        const linkedIn = callbackNotice?.state === "connected" ? await waitForLinkedInStatus() : await getLinkedInStatus();
+
+        area.innerHTML = `<div class="account-menu" id="accountMenu"><button class="account-trigger" id="accountTrigger" type="button" aria-expanded="false" aria-controls="accountDropdown"><span class="account-avatar">${escapeHTML(initials(name,email))}</span><span class="account-copy"><strong>${escapeHTML(name)}</strong><small>${escapeHTML(label)}</small></span><span class="account-chevron">⌄</span></button><div class="account-dropdown" id="accountDropdown" hidden><div class="account-dropdown-head"><span class="account-avatar large">${escapeHTML(initials(name,email))}</span><div><strong>${escapeHTML(name)}</strong><small>${escapeHTML(email)}</small></div></div><div class="account-divider"></div><div class="linkedin-account-status ${linkedIn.connected ? "connected" : ""}"><div><strong>LinkedIn</strong><small>${linkedIn.connected ? "Profile connected and verified" : "Not connected"}</small></div>${linkedIn.connected ? '<span class="linkedin-check">✓</span>' : '<button class="linkedin-connect-btn" id="connectLinkedIn" type="button">Connect</button>'}</div><div class="account-divider"></div><button class="logout-btn" id="logoutBtn" type="button">Log out</button></div></div>`;
+
+        const trigger = document.getElementById("accountTrigger");
+        const dropdown = document.getElementById("accountDropdown");
+        const logout = document.getElementById("logoutBtn");
+        const connect = document.getElementById("connectLinkedIn");
+
+        trigger.addEventListener("click", () => {
+            const open = dropdown.hidden;
+            dropdown.hidden = !open;
+            trigger.setAttribute("aria-expanded", String(open));
+        });
+        document.addEventListener("click", event => {
+            if (!document.getElementById("accountMenu")?.contains(event.target)) {
+                dropdown.hidden = true;
+                trigger.setAttribute("aria-expanded", "false");
+            }
+        });
+        if (connect) connect.addEventListener("click", () => {
+            connect.disabled = true;
+            connect.textContent = "Connecting...";
+            window.location.assign("/api/linkedin/login");
+        });
+        logout.addEventListener("click", () => {
+            sessionStorage.removeItem(SESSION_KEY);
+            localStorage.removeItem(SESSION_KEY);
+            sessionStorage.removeItem("goResume.demo");
+            localStorage.removeItem("goResume.demo");
+            window.location.replace("index.html");
+        });
+        showLinkedInNotice(callbackNotice, linkedIn);
     }
-    if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",render); else render();
+
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", render);
+    else render();
 })();
