@@ -1,15 +1,24 @@
 // ============================================
 // GO RESUME — ACCOUNT UI
+// Persistent account state is server-side. No password or auth session is
+// stored in localStorage; the server session is an HttpOnly cookie.
 // ============================================
 (function initAccountUI() {
-    const SESSION_KEY = "goResume.session";
+    const DEMO_KEY = "goResume.demo";
 
-    function getSession() {
+    async function getSession() {
         try {
-            const raw = localStorage.getItem(SESSION_KEY) || sessionStorage.getItem(SESSION_KEY);
-            const session = JSON.parse(raw || "null");
-            if (session?.email && !localStorage.getItem(SESSION_KEY)) localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-            return session;
+            if (localStorage.getItem(DEMO_KEY) === "true" || sessionStorage.getItem(DEMO_KEY) === "true") {
+                return { name: "Demo User", email: "demo@goresume.local", demo: true };
+            }
+            const response = await fetch("/api/auth/me", {
+                credentials: "same-origin",
+                cache: "no-store",
+                headers: { Accept: "application/json" }
+            });
+            if (!response.ok) return null;
+            const data = await response.json();
+            return data?.authenticated ? { ...data.user, demo: false } : null;
         } catch (_) { return null; }
     }
 
@@ -32,19 +41,13 @@
             url.searchParams.delete("message");
             window.history.replaceState({}, document.title, `${url.pathname}${url.search}${url.hash}`);
         }
-        // Remove any token left by an older deployment. The current flow uses
-        // only the HttpOnly cookie and never exposes the signed session to JS.
         try { sessionStorage.removeItem("goResume.linkedin.token"); } catch (_) {}
         return state ? { state, message } : null;
     }
 
     async function getLinkedInStatus() {
         try {
-            const response = await fetch("/api/linkedin/me", {
-                credentials: "same-origin",
-                cache: "no-store",
-                headers: { Accept: "application/json" }
-            });
+            const response = await fetch("/api/linkedin/me", { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } });
             if (!response.ok) return { connected: false };
             const data = await response.json();
             return data?.connected === true ? data : { connected: false };
@@ -62,16 +65,19 @@
 
     async function disconnectLinkedIn() {
         try {
-            const response = await fetch("/api/linkedin/logout", {
-                method: "POST",
-                credentials: "same-origin",
-                cache: "no-store",
-                headers: { Accept: "application/json" }
-            });
+            const response = await fetch("/api/linkedin/logout", { method: "POST", credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } });
             return response.ok;
-        } catch (_) {
-            return false;
-        }
+        } catch (_) { return false; }
+    }
+
+    async function logoutAccount() {
+        try {
+            await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } });
+        } catch (_) {}
+        sessionStorage.removeItem(DEMO_KEY);
+        localStorage.removeItem(DEMO_KEY);
+        sessionStorage.removeItem("goResume.linkedin.token");
+        window.location.replace("index.html");
     }
 
     function showToast(type, title, message) {
@@ -83,11 +89,7 @@
         toast.setAttribute("role", "status");
         toast.innerHTML = `<div class="go-resume-toast-icon">${icon}</div><div class="go-resume-toast-content"><strong>${escapeHTML(title)}</strong><span>${escapeHTML(message)}</span></div><button class="go-resume-toast-close" type="button" aria-label="Dismiss notification">×</button><div class="go-resume-toast-progress"></div>`;
         document.body.appendChild(toast);
-        const dismiss = () => {
-            if (!toast.isConnected) return;
-            toast.classList.add("is-leaving");
-            setTimeout(() => toast.remove(), 260);
-        };
+        const dismiss = () => { if (toast.isConnected) { toast.classList.add("is-leaving"); setTimeout(() => toast.remove(), 260); } };
         toast.querySelector(".go-resume-toast-close").addEventListener("click", dismiss);
         const timer = setTimeout(dismiss, 5500);
         toast.addEventListener("mouseenter", () => clearTimeout(timer), { once: true });
@@ -99,9 +101,7 @@
             if (notice.state === "connected") {
                 if (linkedIn?.connected) showToast("success", "LinkedIn connected", "Your verified LinkedIn identity is ready for your next resume analysis.");
                 else showToast("error", "Connection needs attention", "LinkedIn authorization finished, but the session could not be verified. Please reconnect.");
-            } else if (notice.state === "error") {
-                showToast("error", "LinkedIn connection failed", notice.message || "Please try again in a moment.");
-            }
+            } else if (notice.state === "error") showToast("error", "LinkedIn connection failed", notice.message || "Please try again in a moment.");
         }, 350);
     }
 
@@ -109,7 +109,7 @@
         const area = document.getElementById("accountArea");
         if (!area) return;
         const callbackNotice = consumeLinkedInCallback();
-        const session = getSession();
+        const session = await getSession();
         if (!session?.email) { window.location.replace("index.html"); return; }
 
         const name = String(session.name || session.email.split("@")[0] || "User").trim();
@@ -124,44 +124,17 @@
         const logout = document.getElementById("logoutBtn");
         const connect = document.getElementById("connectLinkedIn");
         const disconnect = document.getElementById("disconnectLinkedIn");
-        trigger.addEventListener("click", () => {
-            const open = dropdown.hidden;
-            dropdown.hidden = !open;
-            trigger.setAttribute("aria-expanded", String(open));
-        });
-        document.addEventListener("click", event => {
-            if (!document.getElementById("accountMenu")?.contains(event.target)) {
-                dropdown.hidden = true;
-                trigger.setAttribute("aria-expanded", "false");
-            }
-        });
-        if (connect) connect.addEventListener("click", () => {
-            connect.disabled = true;
-            connect.textContent = "Connecting...";
-            window.location.assign("/api/linkedin/login");
-        });
+        trigger.addEventListener("click", () => { const open = dropdown.hidden; dropdown.hidden = !open; trigger.setAttribute("aria-expanded", String(open)); });
+        document.addEventListener("click", event => { if (!document.getElementById("accountMenu")?.contains(event.target)) { dropdown.hidden = true; trigger.setAttribute("aria-expanded", "false"); } });
+        if (connect) connect.addEventListener("click", () => { connect.disabled = true; connect.textContent = "Connecting..."; window.location.assign("/api/linkedin/login"); });
         if (disconnect) disconnect.addEventListener("click", async () => {
-            disconnect.disabled = true;
-            disconnect.textContent = "Disconnecting...";
+            disconnect.disabled = true; disconnect.textContent = "Disconnecting...";
             const cleared = await disconnectLinkedIn();
-            if (!cleared) {
-                disconnect.disabled = false;
-                disconnect.textContent = "Disconnect";
-                showToast("error", "Disconnect failed", "The LinkedIn session could not be cleared. Please try again.");
-                return;
-            }
+            if (!cleared) { disconnect.disabled = false; disconnect.textContent = "Disconnect"; showToast("error", "Disconnect failed", "The LinkedIn session could not be cleared. Please try again."); return; }
             showToast("success", "LinkedIn disconnected", "The authenticated LinkedIn session has been cleared.");
             await render();
         });
-        logout.addEventListener("click", async () => {
-            await disconnectLinkedIn();
-            sessionStorage.removeItem(SESSION_KEY);
-            localStorage.removeItem(SESSION_KEY);
-            sessionStorage.removeItem("goResume.demo");
-            localStorage.removeItem("goResume.demo");
-            sessionStorage.removeItem("goResume.linkedin.token");
-            window.location.replace("index.html");
-        });
+        logout.addEventListener("click", logoutAccount);
         showLinkedInNotice(callbackNotice, linkedIn);
     }
 
