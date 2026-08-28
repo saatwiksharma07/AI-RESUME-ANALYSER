@@ -1,0 +1,22 @@
+const { json, supabase, normalizeEmail, validCredentials, verifyPassword, createSession, setSessionCookie } = require("../_auth");
+
+module.exports = async function handler(req, res) {
+  if (req.method !== "POST") return json(res, 405, { error: "Method not allowed" });
+  try {
+    const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
+    const email = normalizeEmail(body.email);
+    const password = String(body.password || "");
+    if (!validCredentials(email, password)) return json(res, 400, { error: "Enter a valid email and password of at least 8 characters." });
+
+    const rows = await supabase(`users?select=id,name,email,password_hash&email=eq.${encodeURIComponent(email)}&limit=1`);
+    const user = Array.isArray(rows) ? rows[0] : null;
+    if (!user || !(await verifyPassword(password, user.password_hash))) return json(res, 401, { error: "Incorrect email or password." });
+
+    const session = await createSession(user.id);
+    setSessionCookie(res, session.token);
+    return json(res, 200, { user: { id: user.id, name: user.name, email: user.email } });
+  } catch (error) {
+    console.error("GO RESUME auth login error", error);
+    return json(res, 500, { error: "Unable to sign in right now." });
+  }
+};
