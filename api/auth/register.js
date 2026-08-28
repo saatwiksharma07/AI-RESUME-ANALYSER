@@ -1,0 +1,35 @@
+const { json, supabase, normalizeEmail, validCredentials, hashPassword, createSession, setSessionCookie } = require("../_auth");
+
+module.exports = async function handler(req, res) {
+  if (req.method !== "POST") return json(res, 405, { error: "Method not allowed" });
+  try {
+    const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
+    const name = String(body.name || "").trim();
+    const email = normalizeEmail(body.email);
+    const password = String(body.password || "");
+
+    if (!name || name.length > 100 || !validCredentials(email, password)) {
+      return json(res, 400, { error: "Enter a name, valid email, and password of at least 8 characters." });
+    }
+
+    const existing = await supabase(`users?select=id&email=eq.${encodeURIComponent(email)}&limit=1`);
+    if (Array.isArray(existing) && existing.length) return json(res, 409, { error: "An account already exists for this email." });
+
+    const passwordHash = await hashPassword(password);
+    const created = await supabase("users", {
+      method: "POST",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify({ name, email, password_hash: passwordHash })
+    });
+    const user = Array.isArray(created) ? created[0] : null;
+    if (!user?.id) return json(res, 500, { error: "Account could not be created." });
+
+    const session = await createSession(user.id);
+    setSessionCookie(res, session.token);
+    return json(res, 201, { user: { id: user.id, name: user.name, email: user.email } });
+  } catch (error) {
+    if (error?.status === 409) return json(res, 409, { error: "An account already exists for this email." });
+    console.error("GO RESUME auth register error", error);
+    return json(res, 500, { error: "Unable to create the account right now." });
+  }
+};
