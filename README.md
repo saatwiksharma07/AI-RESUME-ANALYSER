@@ -1,43 +1,21 @@
 # GO RESUME — AI Resume Analyzer 🚀
 
-**GO RESUME** is a resume-intelligence and career-readiness platform designed to help students, developers, fresh graduates and professionals understand the strength of their resume and identify the highest-impact improvements.
+GO RESUME is a resume-intelligence and career-readiness platform that turns a PDF resume into structured data, ATS-oriented scoring, career evidence signals, GitHub verification, LinkedIn evidence and job-description matching.
 
-The product goes beyond a single resume score. It combines **PDF resume parsing, ATS-oriented scoring, career-profile scoring, public GitHub evidence, project verification and job-description matching** in one workspace.
+> **Current implementation:** parsing and scoring are primarily rule-based JavaScript. The Gemini/LLM layer is planned for deeper rewriting, recommendations and career-roadmap generation.
 
-> **Development note:** the current resume analysis and scoring engine is primarily rule-based JavaScript. The Gemini/LLM layer is reserved for the next stage of the product, where it will provide deeper rewriting, recommendations and career-roadmap generation.
+## ✨ Features
 
----
+### Resume parsing
+- PDF upload with a 5 MB client-side limit.
+- PDF.js text extraction and line reconstruction.
+- Structured extraction of contact details, summary, skills, education, experience, projects, certifications, languages, achievements and interests.
 
-## ✨ Current Features
-
-### 📄 Resume Upload & Structured Parsing
-
-- Upload a PDF resume directly in the web application.
-- Extract PDF text with **PDF.js**.
-- Reconstruct PDF text into usable lines before parsing.
-- Detect common resume sections.
-- Extract structured candidate information instead of treating the resume as plain text.
-- Current extractors cover:
-  - Contact information
-  - Summary
-  - Skills
-  - Education
-  - Experience
-  - Projects
-  - Certifications
-  - Languages
-  - Achievements
-  - Interests
-
-### 🎯 ATS Resume Score
-
-The ATS-oriented score focuses on the **quality of the resume document**, rather than pretending to predict whether a company will hire someone.
-
-It evaluates signals such as:
-
-- Contact information
-- Resume structure
-- Professional summary
+### ATS Resume Score
+Measures resume-document quality across:
+- Contact
+- Structure
+- Summary
 - Skills
 - Experience
 - Projects
@@ -45,130 +23,66 @@ It evaluates signals such as:
 - Education
 - Certifications
 
-The scoring engine also produces section-level feedback and improvement recommendations.
+The ATS score is intentionally separate from external career evidence.
 
-### 🧠 Career Profile Score
-
-GO RESUME separates resume-document quality from candidate evidence.
-
-The **Career Profile Score** evaluates areas such as:
-
+### Career Profile Score
+Measures candidate strength and evidence across:
 - Experience
 - Projects
 - Skills
 - GitHub evidence
-- LinkedIn presence
+- LinkedIn evidence
 - Achievements
 - Education + certifications
 
-This prevents GitHub/profile evidence from being mixed into the core ATS document score.
+**LinkedIn's 10 career-profile points are evidence-only.** A LinkedIn URL inside a resume does not create candidate evidence.
 
-### 🔗 Live GitHub Evidence
+### GitHub evidence
+The live GitHub layer can analyze public profile/repository signals and verify resume projects against public repositories. GitHub evidence is kept separate from the ATS document score.
 
-The project includes a live GitHub analysis layer that can use a public GitHub profile supplied by the resume.
+### LinkedIn evidence
+GO RESUME uses LinkedIn OAuth with a server-side HttpOnly session cookie. There are two intended analysis modes:
 
-The current GitHub analysis architecture includes:
+- **My Resume:** the connected LinkedIn identity can be checked against the resume owner.
+- **Someone Else's Resume:** the connected LinkedIn account is treated as authenticated reviewer/source evidence; it is not presented as the candidate's identity.
 
-- Public repository information
-- Followers
-- Repository stars
-- README coverage
-- Repository/project signals
-- Resume ↔ GitHub project matching
-- Evidence used to strengthen the Career Profile Score
+### Job matching
+A pasted job description can be compared with the parsed resume using technical requirements, experience, projects, evidence and keyword coverage.
 
-GitHub evidence is intentionally kept separate from the ATS Resume Score.
-
-### 💼 Job Description Matching
-
-The current job-match engine compares a parsed resume against a pasted job description.
-
-It considers:
-
-- Technical evidence
-- Experience relevance
-- Project relevance
-- GitHub evidence
-- LinkedIn evidence
-- Keyword / ATS coverage
-
-The engine also identifies technical requirements that are **demonstrated, mentioned or missing** and produces recommendations for improvement.
-
-### 📊 Analysis Report
-
-After analysis, GO RESUME generates a dedicated report containing:
-
+### Analysis report
+The final report combines:
 - ATS Resume Score
 - Career Profile Score
 - Resume section breakdown
 - Career evidence breakdown
 - Improvement recommendations
-- GitHub evidence metrics when available
-- Resume ↔ GitHub project verification
+- GitHub evidence and project verification
+- LinkedIn evidence status
 
----
-
-## 🏗️ Product Flow
-
-```text
-                    GO RESUME
-                        │
-                        ▼
-               Login / Registration
-                        │
-                        ▼
-                 Resume Workspace
-                        │
-                        ▼
-                    PDF Upload
-                        │
-                        ▼
-                 PDF.js Extraction
-                        │
-                        ▼
-               PDF Line Reconstruction
-                        │
-                        ▼
-                 Resume Section Parser
-                        │
-             ┌──────────┴──────────┐
-             ▼                     ▼
-       ATS Resume Score      Career Profile Score
-             │                     │
-             │              ┌──────┴──────┐
-             │              ▼             ▼
-             │          GitHub Evidence  LinkedIn
-             │              │
-             │              ▼
-             │        Project Verification
-             │
-             └──────────────┬──────────────┘
-                            ▼
-                   Improvement Report
-                            │
-                            ▼
-                    Job Description Match
-```
-
----
-
-## 🧩 Project Architecture
+## 🏗️ Architecture
 
 ```text
 AI-RESUME-ANALYSER/
 │
-├── main/
-│   ├── index.html          # Canonical login page
-│   ├── register.html       # Registration page
-│   ├── login.html           # Login compatibility page
-│   ├── home.html            # Main resume workspace
-│   ├── auth.css             # Authentication UI
-│   ├── auth.js              # Authentication/demo session flow
-│   └── home.css             # Workspace UI
+├── api/
+│   └── linkedin/
+│       ├── login.js       # LinkedIn OAuth start
+│       ├── callback.js    # Code exchange + signed HttpOnly session
+│       ├── me.js          # Authenticated profile/status endpoint
+│       └── logout.js      # Clears LinkedIn session cookie
+│
+├── frontend/
+│   ├── index.html         # Canonical entry/login page
+│   ├── register.html      # Registration UI
+│   ├── login.html         # Login compatibility page
+│   ├── home.html          # Main resume workspace
+│   ├── account.js         # Account + LinkedIn controls
+│   ├── auth.js            # Browser-local account/demo flow
+│   ├── *.css              # UI styles
+│   └── analysis.css
 │
 ├── parser/
 │   ├── parser.js
-│   ├── utils.js
 │   └── extractors/
 │       ├── contact.js
 │       ├── skills.js
@@ -183,142 +97,93 @@ AI-RESUME-ANALYSER/
 ├── ats/
 │   ├── ats.js
 │   ├── scoring.js
-│   └── insights.js
+│   ├── insights.js
+│   ├── linkedin-evidence.js
+│   └── linkedin-report.js
 │
 ├── github/
 │   ├── analyzer.js
 │   ├── analyzer-v4.js
 │   ├── analyzer-v6.js
-│   └── bridge.js
+│   ├── bridge.js
+│   └── network-guard.js
 │
 ├── job/
-│   ├── job-ui.js
-│   └── job-match.js
+│   ├── job-match.js
+│   ├── job-match-v4.js
+│   └── job-ui.js
 │
 ├── report/
 │   └── report.js
 │
-├── ai/
-│   ├── gemini-config.js
-│   └── gemini.js
-│
 ├── data/
 ├── js/
-│   └── script.js
-│
-├── index.html             # Root redirect to canonical login
-├── login.html             # Root login redirect
-├── register.html          # Root registration redirect
-├── auth.js                # Legacy/root auth compatibility
-└── README.md
+│   └── script-v2.js
+├── index.html
+└── vercel.json
 ```
 
-The project intentionally keeps parsing, scoring, GitHub analysis, job matching and reporting as separate modules so that each part can evolve without rewriting the entire application.
+## 🔄 Analysis flow
 
----
+```text
+PDF upload
+   ↓
+PDF.js extraction
+   ↓
+Resume parser
+   ↓
+┌───────────────────────┬────────────────────────┐
+│ ATS Resume Score      │ Career Profile Score   │
+│                       │                        │
+│ Document quality      │ Candidate evidence    │
+│                       │ ├─ GitHub              │
+│                       │ └─ LinkedIn evidence   │
+└───────────────────────┴────────────────────────┘
+              ↓
+       Final analysis report
+              ↓
+       Job description match
+```
 
-## 🛠️ Technology Stack
+## 🔐 Security notes
 
-| Technology | Purpose |
-|---|---|
-| **HTML5** | Application structure |
-| **CSS3** | Responsive UI, animations and visual design |
-| **JavaScript** | Parsing, scoring, GitHub analysis and application logic |
-| **PDF.js** | Reading uploaded PDF resumes in the browser |
-| **GitHub REST API** | Public GitHub evidence and repository analysis |
-| **Gemini / LLM layer** | Planned advanced AI recommendations and rewriting |
-| **GitHub** | Source control and development |
-| **Vercel / GitHub Pages** | Deployment targets |
+- LinkedIn OAuth client credentials stay on the server through Vercel environment variables.
+- LinkedIn identity sessions are stored in an `HttpOnly`, `Secure`, `SameSite=Lax` cookie.
+- OAuth state is signed and short-lived.
+- The LinkedIn session is explicitly cleared by the server-side logout endpoint.
+- Baseline security headers are configured in `vercel.json`.
+- The current app account/login system is **browser-local**: account records and the login session are stored in browser storage. It should not be treated as production-grade server authentication until a real server-side identity/database system is added.
 
----
+## ⚙️ Deployment configuration
 
-## 🔐 Authentication Status
+Set these Vercel environment variables for LinkedIn OAuth:
 
-The current authentication pages are a **frontend/demo authentication layer**.
+```text
+LINKEDIN_CLIENT_ID
+LINKEDIN_CLIENT_SECRET
+LINKEDIN_REDIRECT_URI
+GO_RESUME_SESSION_SECRET
+```
 
-They provide:
+`LINKEDIN_REDIRECT_URI` must exactly match the callback URL configured in the LinkedIn application and must use HTTPS.
 
-- Login UI
-- Registration UI
-- Password visibility toggle
-- Form validation
-- Demo workspace access
-- Session state for the current browser session
+## 🧪 Testing checklist
 
-Passwords are **not stored in localStorage or sessionStorage**.
+1. Upload a valid PDF under 5 MB.
+2. Confirm the parser extracts the expected sections.
+3. Run analysis with LinkedIn disconnected.
+4. Connect LinkedIn and repeat the analysis.
+5. Test **Someone Else's Resume** with a different person's resume and the authenticated reviewer account.
+6. Confirm LinkedIn evidence is shown separately from resume quality.
+7. Test GitHub with a public profile and at least one project repository.
+8. Test job matching with a target job description.
+9. Test logout and confirm `/api/linkedin/me` reports the LinkedIn session as disconnected.
+10. Check the browser console for unexpected errors after each flow.
 
-For production, authentication should be moved to a secure backend with hashed passwords, sessions/tokens, database storage and proper account recovery.
+## 🚀 Deployment
 
----
+The application is deployed on Vercel. The latest `main` branch is configured as the deployment source.
 
-## 🤖 AI / LLM Roadmap
+## 📌 Project status
 
-The repository contains the initial Gemini integration structure, but the current `ai/gemini.js` implementation is intentionally not the primary analysis engine yet.
-
-The planned AI layer will add:
-
-- AI-powered resume rewriting
-- Action-verb improvements
-- Context-aware skill recommendations
-- Skill-gap analysis
-- Job-specific resume suggestions
-- Personalized career-roadmap generation
-- More natural explanations of scoring results
-
-The existing deterministic parser and scoring engine will remain the foundation so that AI recommendations are based on structured resume evidence rather than raw text alone.
-
----
-
-## 🎯 Project Goals
-
-GO RESUME is being developed toward a complete career-readiness platform that can:
-
-1. Parse resumes automatically.
-2. Produce a transparent ATS-oriented score.
-3. Explain exactly where points are gained or lost.
-4. Separate resume quality from candidate/profile evidence.
-5. Verify public GitHub work when available.
-6. Match resume projects to GitHub repositories.
-7. Compare a resume against target job descriptions.
-8. Identify technical skill gaps.
-9. Recommend skills and projects to improve career readiness.
-10. Generate AI-assisted career roadmaps.
-11. Support real user accounts and saved analyses.
-12. Provide a polished SaaS-style experience.
-
----
-
-## 🔮 Planned Improvements
-
-- [ ] Production authentication and database
-- [ ] Secure backend/API architecture
-- [ ] Gemini-powered resume rewriting
-- [ ] AI-generated career roadmap
-- [ ] AI skill-gap recommendations
-- [ ] LinkedIn profile intelligence
-- [ ] More job-specific ATS scoring
-- [ ] Resume version comparison
-- [ ] Saved analysis history
-- [ ] Exportable professional reports
-- [ ] Resume improvement tracking over time
-- [ ] Production deployment and monitoring
-
----
-
-## ⚠️ Important Scoring Note
-
-ATS and Career Profile scores are **internal product signals**, not guarantees of interview selection or hiring outcomes.
-
-A strong score should be interpreted together with the target job description, actual candidate experience and evidence.
-
----
-
-## 👨‍💻 Author
-
-**Saatwik Sharma**
-
-GO RESUME is an evolving career-technology project focused on turning resume analysis into practical career improvement.
-
----
-
-⭐ If you find the project interesting, consider starring the repository and following its development.
+Core resume parsing, ATS scoring, GitHub evidence, LinkedIn OAuth/evidence, reporting and job matching are implemented. The next major product layer is the AI/Gemini experience for richer recommendations and resume rewriting.
