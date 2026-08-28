@@ -1,11 +1,10 @@
-// GO RESUME — LINKEDIN EVIDENCE ENGINE V9
+// GO RESUME — LINKEDIN EVIDENCE ENGINE V10
 // Uses the HttpOnly LinkedIn session cookie created by /api/linkedin/callback.
-// Candidate mode is explicit and versioned so stale settings from older builds
-// cannot silently force every normal analysis to score LinkedIn as zero.
+// Candidate mode is an explicit, per-page choice. Normal resume analysis always
+// starts in My Resume mode so stale browser state can never force LinkedIn to 0.
 (function installLinkedInEvidenceEngine() {
     const MAX = 10;
-    const MODE_KEY = "goResume.linkedin.mode.v2";
-    const LEGACY_MODE_KEY = "goResume.linkedin.mode";
+    const MODE_KEY = "goResume.linkedin.mode.v3";
     const DEFAULT_MODE = "own";
     const text = v => String(v ?? "").trim();
     const normalize = v => text(v).toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(/\s+/g, " ").trim();
@@ -14,19 +13,13 @@
 
     function getMode() {
         try {
-            // Ignore the old mode key. Earlier versions could leave "candidate"
-            // in sessionStorage and silently make LinkedIn score 0 forever.
-            const value = sessionStorage.getItem(MODE_KEY);
-            return value === "candidate" ? "candidate" : DEFAULT_MODE;
+            return sessionStorage.getItem(MODE_KEY) === "candidate" ? "candidate" : DEFAULT_MODE;
         } catch (_) { return DEFAULT_MODE; }
     }
 
     function setMode(mode) {
         const value = mode === "candidate" ? "candidate" : DEFAULT_MODE;
-        try {
-            sessionStorage.setItem(MODE_KEY, value);
-            sessionStorage.removeItem(LEGACY_MODE_KEY);
-        } catch (_) {}
+        try { sessionStorage.setItem(MODE_KEY, value); } catch (_) {}
         window.goResumeLinkedInMode = value;
         document.documentElement.dataset.linkedinMode = value;
         return value;
@@ -53,7 +46,12 @@
                 : "My Resume mode: authenticated LinkedIn evidence is awarded only when it matches the resume owner.";
         };
         box.querySelectorAll("[data-linkedin-mode]").forEach(button => button.addEventListener("click", () => refresh(setMode(button.dataset.linkedinMode))));
-        refresh(setMode(getMode()));
+
+        // Reset the mode at the start of every fresh page load. This is deliberate:
+        // candidate mode is a special review workflow, not a sticky account setting.
+        // It prevents old candidate selections from silently zeroing normal analyses.
+        const initialMode = setMode(DEFAULT_MODE);
+        refresh(initialMode);
     }
 
     function nameMatch(a, b) {
@@ -162,5 +160,5 @@
 
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded",installModeSelector);
     else installModeSelector();
-    console.log("GO RESUME LinkedIn Evidence Engine V9 loaded successfully.");
+    console.log("GO RESUME LinkedIn Evidence Engine V10 loaded successfully.");
 })();
