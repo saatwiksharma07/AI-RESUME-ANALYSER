@@ -1,6 +1,7 @@
 // GO RESUME — LinkedIn OAuth callback
-// Uses a signed state for OAuth validation and a signed LinkedIn identity token
-// so Vercel preview aliases can complete OAuth without losing the connection.
+// Uses a signed state for OAuth validation and a signed LinkedIn identity token.
+// The identity is kept in an HttpOnly cookie; no OAuth/session token is exposed
+// to browser JavaScript, URL fragments, or sessionStorage.
 
 import crypto from "node:crypto";
 
@@ -70,7 +71,9 @@ export default async function handler(req, res) {
         const session = signPayload(linkedInIdentity, config.sessionSecret);
         res.setHeader("Set-Cookie", `goResumeLinkedIn=${encodeURIComponent(session)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=2592000`);
         res.setHeader("Cache-Control", "no-store");
-        return res.redirect(302, `${returnHome}?linkedin=connected#linkedin_token=${encodeURIComponent(session)}`);
+        // The session is intentionally not placed in a URL fragment. The browser
+        // authenticates future /api/linkedin/me requests with the HttpOnly cookie.
+        return res.redirect(302, `${returnHome}?linkedin=connected`);
     } catch (err) {
         console.error("LinkedIn callback error", err);
         return redirectWithError(res, "LinkedIn connection failed on the server. Please try again.", returnHome);
