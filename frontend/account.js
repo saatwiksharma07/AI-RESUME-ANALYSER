@@ -60,6 +60,20 @@
         return { connected: false };
     }
 
+    async function disconnectLinkedIn() {
+        try {
+            const response = await fetch("/api/linkedin/logout", {
+                method: "POST",
+                credentials: "same-origin",
+                cache: "no-store",
+                headers: { Accept: "application/json" }
+            });
+            return response.ok;
+        } catch (_) {
+            return false;
+        }
+    }
+
     function showToast(type, title, message) {
         const existing = document.querySelector(".go-resume-toast");
         if (existing) existing.remove();
@@ -103,12 +117,13 @@
         const label = session.demo ? "Demo account" : "Signed in";
         const linkedIn = callbackNotice?.state === "connected" ? await waitForLinkedInStatus() : await getLinkedInStatus();
 
-        area.innerHTML = `<div class="account-menu" id="accountMenu"><button class="account-trigger" id="accountTrigger" type="button" aria-expanded="false" aria-controls="accountDropdown"><span class="account-avatar">${escapeHTML(initials(name,email))}</span><span class="account-copy"><strong>${escapeHTML(name)}</strong><small>${escapeHTML(label)}</small></span><span class="account-chevron">⌄</span></button><div class="account-dropdown" id="accountDropdown" hidden><div class="account-dropdown-head"><span class="account-avatar large">${escapeHTML(initials(name,email))}</span><div><strong>${escapeHTML(name)}</strong><small>${escapeHTML(email)}</small></div></div><div class="account-divider"></div><div class="linkedin-account-status ${linkedIn.connected ? "connected" : ""}"><div><strong>LinkedIn</strong><small>${linkedIn.connected ? "Profile connected and verified" : "Not connected"}</small></div>${linkedIn.connected ? '<span class="linkedin-check">✓</span>' : '<button class="linkedin-connect-btn" id="connectLinkedIn" type="button">Connect</button>'}</div><div class="account-divider"></div><button class="logout-btn" id="logoutBtn" type="button">Log out</button></div></div>`;
+        area.innerHTML = `<div class="account-menu" id="accountMenu"><button class="account-trigger" id="accountTrigger" type="button" aria-expanded="false" aria-controls="accountDropdown"><span class="account-avatar">${escapeHTML(initials(name,email))}</span><span class="account-copy"><strong>${escapeHTML(name)}</strong><small>${escapeHTML(label)}</small></span><span class="account-chevron">⌄</span></button><div class="account-dropdown" id="accountDropdown" hidden><div class="account-dropdown-head"><span class="account-avatar large">${escapeHTML(initials(name,email))}</span><div><strong>${escapeHTML(name)}</strong><small>${escapeHTML(email)}</small></div></div><div class="account-divider"></div><div class="linkedin-account-status ${linkedIn.connected ? "connected" : ""}"><div><strong>LinkedIn</strong><small>${linkedIn.connected ? "Profile connected and verified" : "Not connected"}</small></div>${linkedIn.connected ? '<button class="linkedin-disconnect-btn" id="disconnectLinkedIn" type="button">Disconnect</button>' : '<button class="linkedin-connect-btn" id="connectLinkedIn" type="button">Connect</button>'}</div><div class="account-divider"></div><button class="logout-btn" id="logoutBtn" type="button">Log out</button></div></div>`;
 
         const trigger = document.getElementById("accountTrigger");
         const dropdown = document.getElementById("accountDropdown");
         const logout = document.getElementById("logoutBtn");
         const connect = document.getElementById("connectLinkedIn");
+        const disconnect = document.getElementById("disconnectLinkedIn");
         trigger.addEventListener("click", () => {
             const open = dropdown.hidden;
             dropdown.hidden = !open;
@@ -125,7 +140,21 @@
             connect.textContent = "Connecting...";
             window.location.assign("/api/linkedin/login");
         });
-        logout.addEventListener("click", () => {
+        if (disconnect) disconnect.addEventListener("click", async () => {
+            disconnect.disabled = true;
+            disconnect.textContent = "Disconnecting...";
+            const cleared = await disconnectLinkedIn();
+            if (!cleared) {
+                disconnect.disabled = false;
+                disconnect.textContent = "Disconnect";
+                showToast("error", "Disconnect failed", "The LinkedIn session could not be cleared. Please try again.");
+                return;
+            }
+            showToast("success", "LinkedIn disconnected", "The authenticated LinkedIn session has been cleared.");
+            await render();
+        });
+        logout.addEventListener("click", async () => {
+            await disconnectLinkedIn();
             sessionStorage.removeItem(SESSION_KEY);
             localStorage.removeItem(SESSION_KEY);
             sessionStorage.removeItem("goResume.demo");
