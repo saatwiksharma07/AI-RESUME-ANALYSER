@@ -1,0 +1,138 @@
+const crypto = require("crypto");
+const { promisify } = require("util");
+
+const scrypt = promisify(crypto.scrypt);
+const SESSION_COOKIE = "go_resume_session";
+const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 30;
+
+function json(res, status, body) {
+  res.status(status).setHeader("Content-Type", "application/json; charset=utf-8");
+  res.end(JSON.stringify(body));
+}
+
+function env(name) {
+  const value = process.env[name];
+  if (!value) throw new Error(`Missing environment variable: ${name}`);
+  return value.replace(/\/$/, "");
+}
+
+function supabaseHeaders() {
+  const key = env("SUPABASE_SERVICE_ROLE_KEY");
+  return {
+    apikey: key,
+    Authorization: `Bearer ${key}`,
+    "Content-Type": "application/json",
+    Accept: "application/json"
+  };
+}
+
+async function supabase(path, options = {}) {
+  const response = await fetch(`${env("SUPABASE_URL")}/rest/v1/${path}`, {
+    ...options,
+    headers: { ...supabaseHeaders(), ...(options.headers || {}) }
+  });
+  const text = await response.text();
+  let data = null;
+  try { data = text ? JSON.parse(text) : null; } catch (_) { data = text; }
+  if (!response.ok) {
+    const error = new Error(data?.message || data?.hint || `Supabase request failed (${response.status})`);
+    error.status = response.status;
+    error.data = data;
+    throw error;
+  }
+  return data;
+}
+
+function parseCookies(req) {
+  const header = req.headers?.cookie || "";
+  return header.split(";").reduce((out, part) => {
+    const index = part.indexOf("=");
+    if (index < 0) return out;
+    const key = part.slice(0, index).trim();
+    const value = decodeURIComponent(part.slice(index + 1).trim());
+    if (key) out[key] = value;
+    return out;
+  }, {});
+}
+
+function setSessionCookie(res, token, maxAge = SESSION_TTL_MS / 1000) {
+  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
+  res.setHeader("Set-Cookie", `${SESSION_COOKIE}=${encodeURIComponent(token)}; Max-Age=${Math.max(0, Math.floor(maxAge))}; Path=/; HttpOnly; SameSite=Lax${secure}`);
+}
+
+function clearSessionCookie(res) {
+  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
+  res.setHeader("Set-Cookie", `${SESSION_COOKIE}=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax${secure}`);
+}
+
+function normalizeEmail(email) {
+  return String(email || "").trim().toLowerCase();
+}
+
+function validCredentials(email, password) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && String(password || "").length >= 8;
+}
+
+async function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString("hex");
+  const derived = await scrypt(String(password), salt, 64);
+  return `scrypt$${salt}$${Buffer.from(derived).toString("hex")}`;
+}
+
+async function verifyPassword(password, stored) {
+  const parts = String(stored || "").split("$");
+  if (parts.length !== 3 || parts[0] !== "scrypt") return false;
+  const [, salt, expectedHex] = parts;
+  const expected = Buffer.from(expectedHex, "hex");
+  const derived = Buffer.from(await scrypt(String(password), salt, expected.length));
+  return expected.length === derived.length && crypto.timingSafeEqual(expected, derived);
+}
+
+function newToken() {
+  return crypto.randomBytes(32).toString("base64url");
+}
+
+function tokenHash(token) {
+  return crypto.createHash("sha256").update(String(token)).digest("hex");
+}
+
+async function createSession(userId) {
+  const token = newToken();
+  const tokenHashValue = tokenHash(token);
+  const expiresAt = new Date(Date.now() + SESSION_TTL_MS).toISOString();
+  await supabase("auth_sessions", {
+    method: "POST",
+    headers: { Prefer: "return=minimal" },
+    body: JSON.stringify({ user_id: userId, token_hash: tokenHashValue, expires_at: expiresAt })
+  });
+  return { token, expiresAt };
+}
+
+async function getCurrentUser(req) {
+  const token = parseCookies(req)[SESSION_COOKIE];
+  if (!token) return null;
+  const rows = await supabase(`auth_sessions?select=user_id,expires_at,users(id,name,email)&token_hash=eq.${encodeURIComponent(tokenHash(token))}&expires_at=gt.${encodeURIComponent(new Date().toISOString())}&limit=1`);
+  const row = Array.isArray(rows) ? rows[0] : null;
+  if (!row?.users) return null;
+  return { id: row.users.id, name: row.users.name, email: row.users.email, expiresAt: row.expires_at, token };
+}
+
+async function deleteCurrentSession(req) {
+  const token = parseCookies(req)[SESSION_COOKIE];
+  if (!token) return;
+  await supabase(`auth_sessions?token_hash=eq.${encodeURIComponent(tokenHash(token))}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
+}
+
+module.exports = {
+  json,
+  supabase,
+  normalizeEmail,
+  validCredentials,
+  hashPassword,
+  verifyPassword,
+  createSession,
+  getCurrentUser,
+  deleteCurrentSession,
+  setSessionCookie,
+  clearSessionCookie
+};
