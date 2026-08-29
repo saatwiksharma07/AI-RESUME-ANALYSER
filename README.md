@@ -1,6 +1,6 @@
 # GO RESUME — AI Resume Analyzer 🚀
 
-GO RESUME is a resume-intelligence and career-readiness platform that turns a PDF resume into structured data, ATS-oriented scoring, career evidence signals, GitHub verification, LinkedIn evidence and job-description matching.
+GO RESUME is a  resume-intelligence and career-readiness platform that turns a PDF resume into structured data, ATS-oriented scoring, career evidence signals, GitHub verification, LinkedIn evidence and job-description matching.
 
 > **Current implementation:** parsing and scoring are primarily rule-based JavaScript. The Gemini/LLM layer is planned for deeper rewriting, recommendations and career-roadmap generation.
 
