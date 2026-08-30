@@ -121,6 +121,13 @@
       const latest = window.latestATSResult;
       if (latest) save(latest);
     });
+    // Job Match V4 is also supported without modifying the core matching engine:
+    // save again shortly after its existing button handler updates the result.
+    document.getElementById("jobMatchBtn")?.addEventListener("click", () => {
+      window.setTimeout(() => {
+        if (window.latestATSResult && window.latestJobMatchResult) save(window.latestATSResult);
+      }, 120);
+    });
   }
 
   function boot() {
