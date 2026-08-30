@@ -205,6 +205,10 @@ async function runCompleteAnalysis() {
         const finalResult = await window.calculateFullATSScoreAsync(resumeData);
         window.latestATSResult = finalResult;
 
+        // Let optional persistence/UI modules save the finalized result without
+        // coupling the core analysis engine to the history feature.
+        window.dispatchEvent(new CustomEvent("goResume:analysis-complete", { detail: finalResult }));
+
         console.log("========================================");
         console.log("GO RESUME — FINAL ANALYSIS COMPLETE");
         console.log("Time:", `${((performance.now() - startedAt) / 1000).toFixed(1)}s`);
