@@ -3,8 +3,6 @@
 
 const { json, getCurrentUser } = require("../_auth");
 
-// Gemini 2.5 Flash is no longer available to new users for this workflow.
-// Use the current stable Gemini 3.6 Flash model unless Vercel explicitly overrides it.
 const MODEL = process.env.GEMINI_MODEL || "gemini-3.6-flash";
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 
@@ -12,9 +10,60 @@ function clampText(value, max) {
   return String(value || "").slice(0, max);
 }
 
+// Resume extractors intentionally return structured objects. Never coerce those
+// objects directly with String(), because that produces the useless "[object Object]".
+function evidenceText(value, depth = 0) {
+  if (value === null || value === undefined) return "";
+  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+    return String(value);
+  }
+
+  if (depth > 3) return "";
+
+  if (Array.isArray(value)) {
+    return value
+      .map(item => evidenceText(item, depth + 1))
+      .filter(Boolean)
+      .join("; ");
+  }
+
+  if (typeof value === "object") {
+    const preferredOrder = [
+      "title", "name", "degree", "role", "position", "company", "organization",
+      "college", "university", "institution", "year", "startYear", "endYear",
+      "date", "cgpa", "gpa", "description", "summary", "details", "technologies",
+      "skills", "bullets", "achievements", "url", "repository"
+    ];
+
+    const entries = [];
+    const used = new Set();
+
+    for (const key of preferredOrder) {
+      if (Object.prototype.hasOwnProperty.call(value, key)) {
+        const text = evidenceText(value[key], depth + 1);
+        if (text) entries.push(`${key}: ${text}`);
+        used.add(key);
+      }
+    }
+
+    for (const [key, item] of Object.entries(value)) {
+      if (used.has(key)) continue;
+      const text = evidenceText(item, depth + 1);
+      if (text) entries.push(`${key}: ${text}`);
+    }
+
+    return entries.join(" | ");
+  }
+
+  return "";
+}
+
 function cleanArray(value, maxItems, maxLength = 500) {
   return Array.isArray(value)
-    ? value.slice(0, maxItems).map(item => clampText(item, maxLength)).filter(Boolean)
+    ? value
+        .slice(0, maxItems)
+        .map(item => clampText(evidenceText(item), maxLength))
+        .filter(Boolean)
     : [];
 }
 
@@ -84,7 +133,6 @@ function extractJSON(text) {
   const raw = String(text || "").trim();
   if (!raw) return null;
 
-  // Gemini sometimes wraps JSON in a markdown code fence even when asked not to.
   const unfenced = raw
     .replace(/^```(?:json)?\s*/i, "")
     .replace(/\s*```$/i, "")
@@ -93,7 +141,6 @@ function extractJSON(text) {
   try {
     return JSON.parse(unfenced);
   } catch (_) {
-    // Recover the first complete JSON object if Gemini added a short preamble.
     const start = unfenced.indexOf("{");
     const end = unfenced.lastIndexOf("}");
     if (start < 0 || end <= start) return null;
@@ -179,9 +226,7 @@ The rewritten summary must only use facts present in the supplied resume data. B
 
     if (!response.ok) {
       console.error(`Gemini API error (${MODEL}):`, response.status, payload);
-      return json(res, 502, {
-        error: geminiErrorMessage(payload, response.status)
-      });
+      return json(res, 502, { error: geminiErrorMessage(payload, response.status) });
     }
 
     const text = payload?.candidates?.[0]?.content?.parts
@@ -192,9 +237,7 @@ The rewritten summary must only use facts present in the supplied resume data. B
     const parsed = extractJSON(text);
     if (!parsed) {
       console.error(`Gemini returned invalid JSON (${MODEL}):`, text?.slice(0, 1000));
-      return json(res, 502, {
-        error: "Gemini returned an invalid coaching response. Please try again."
-      });
+      return json(res, 502, { error: "Gemini returned an invalid coaching response. Please try again." });
     }
 
     return json(res, 200, { model: MODEL, coaching: validateResult(parsed) });
