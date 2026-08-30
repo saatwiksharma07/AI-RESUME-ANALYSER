@@ -18,16 +18,21 @@
     document.head.appendChild(style);
   }
 
+  function placePanel(panel) {
+    const report = document.getElementById("goResumeAnalysisReport");
+    if (report?.parentNode && panel.previousElementSibling !== report) report.parentNode.insertBefore(panel, report.nextSibling);
+    else if (!report?.parentNode && !panel.parentNode) document.body.appendChild(panel);
+  }
+
   function ensurePanel() {
     let panel = document.getElementById(PANEL_ID);
-    if (panel) return panel;
+    if (panel) { placePanel(panel); return panel; }
     ensureStyles();
     panel = document.createElement("section");
     panel.id = PANEL_ID;
     panel.setAttribute("aria-label", "AI Career Coach");
-    const report = document.getElementById("goResumeAnalysisReport");
-    if (report?.parentNode) report.parentNode.insertBefore(panel, report.nextSibling);
-    else document.body.appendChild(panel);
+    document.body.appendChild(panel);
+    placePanel(panel);
     return panel;
   }
 
@@ -92,12 +97,17 @@
     }
   }
 
-  function onReportRendered(event) {
+  function onAnalysisComplete(event) {
     currentResult = event.detail || window.latestATSResult || null;
     generatedForFingerprint = "";
-    renderShell();
+    setTimeout(renderShell, 0);
   }
 
   ensureStyles();
-  window.addEventListener("goResume:report-rendered", onReportRendered);
+  window.addEventListener("goResume:analysis-complete", onAnalysisComplete);
+  const observer = new MutationObserver(() => {
+    const panel = document.getElementById(PANEL_ID);
+    if (panel) placePanel(panel);
+  });
+  observer.observe(document.body, { childList: true });
 })();
