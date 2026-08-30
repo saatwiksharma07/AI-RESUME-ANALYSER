@@ -13,7 +13,16 @@ function json(res, status, body) {
 function env(name) {
   const value = process.env[name];
   if (!value) throw new Error(`Missing environment variable: ${name}`);
-  return value.replace(/\/$/, "");
+  return value.trim().replace(/\/$/, "");
+}
+
+function supabaseBaseUrl() {
+  // Accept either the normal Supabase project URL
+  // (https://PROJECT_REF.supabase.co) or the Data API URL
+  // (https://PROJECT_REF.supabase.co/rest/v1).
+  // This prevents a common Vercel configuration mistake from producing
+  // requests such as /rest/v1/rest/v1/users.
+  return env("SUPABASE_URL").replace(/\/rest\/v1\/?$/i, "");
 }
 
 function supabaseKey() {
@@ -35,7 +44,7 @@ function supabaseHeaders() {
 }
 
 async function supabase(path, options = {}) {
-  const response = await fetch(`${env("SUPABASE_URL")}/rest/v1/${path}`, {
+  const response = await fetch(`${supabaseBaseUrl()}/rest/v1/${path}`, {
     ...options,
     headers: { ...supabaseHeaders(), ...(options.headers || {}) }
   });
