@@ -16,8 +16,16 @@ function env(name) {
   return value.replace(/\/$/, "");
 }
 
+function supabaseKey() {
+  // Supabase now recommends the server-only "Secret key" (sb_secret_...).
+  // Keep the older service-role variable as a backwards-compatible fallback.
+  return process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || (() => {
+    throw new Error("Missing SUPABASE_SECRET_KEY or SUPABASE_SERVICE_ROLE_KEY");
+  })();
+}
+
 function supabaseHeaders() {
-  const key = env("SUPABASE_SERVICE_ROLE_KEY");
+  const key = supabaseKey();
   return {
     apikey: key,
     Authorization: `Bearer ${key}`,
@@ -37,6 +45,8 @@ async function supabase(path, options = {}) {
   if (!response.ok) {
     const error = new Error(data?.message || data?.hint || `Supabase request failed (${response.status})`);
     error.status = response.status;
+    error.code = data?.code;
+    error.details = data?.details;
     error.data = data;
     throw error;
   }
