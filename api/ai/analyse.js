@@ -6,42 +6,6 @@ const { json, getCurrentUser } = require("../_auth");
 const MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 
-const RESPONSE_SCHEMA = {
-  type: "object",
-  properties: {
-    headline: { type: "string" },
-    executiveSummary: { type: "string" },
-    strengths: { type: "array", items: { type: "string" }, minItems: 3, maxItems: 5 },
-    priorityFixes: { type: "array", items: { type: "string" }, minItems: 3, maxItems: 6 },
-    rewrittenSummary: { type: "string" },
-    bulletRewrites: {
-      type: "array",
-      items: {
-        type: "object",
-        properties: {
-          original: { type: "string" },
-          improved: { type: "string" },
-          reason: { type: "string" }
-        },
-        required: ["original", "improved", "reason"]
-      },
-      maxItems: 5
-    },
-    skillGaps: { type: "array", items: { type: "string" }, maxItems: 8 },
-    thirtyDayPlan: { type: "array", items: { type: "string" }, minItems: 4, maxItems: 6 }
-  },
-  required: [
-    "headline",
-    "executiveSummary",
-    "strengths",
-    "priorityFixes",
-    "rewrittenSummary",
-    "bulletRewrites",
-    "skillGaps",
-    "thirtyDayPlan"
-  ]
-};
-
 function clampText(value, max) {
   return String(value || "").slice(0, max);
 }
@@ -114,6 +78,39 @@ function validateResult(result) {
   };
 }
 
+function extractJSON(text) {
+  const raw = String(text || "").trim();
+  if (!raw) return null;
+
+  // Gemini sometimes wraps JSON in a markdown code fence even when asked not to.
+  const unfenced = raw
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/i, "")
+    .trim();
+
+  try {
+    return JSON.parse(unfenced);
+  } catch (_) {
+    // Recover the first complete JSON object if Gemini added a short preamble.
+    const start = unfenced.indexOf("{");
+    const end = unfenced.lastIndexOf("}");
+    if (start < 0 || end <= start) return null;
+    try {
+      return JSON.parse(unfenced.slice(start, end + 1));
+    } catch (_) {
+      return null;
+    }
+  }
+}
+
+function geminiErrorMessage(payload, status) {
+  const message = payload?.error?.message;
+  if (message) return clampText(message, 500);
+  if (status === 401 || status === 403) return "Gemini rejected the API key. Check GEMINI_API_KEY in Vercel.";
+  if (status === 429) return "Gemini rate limit or quota was reached. Try again shortly.";
+  return `Gemini request failed (${status}).`;
+}
+
 module.exports = async function handler(req, res) {
   if (req.method !== "POST") {
     res.setHeader("Allow", "POST");
@@ -147,42 +144,67 @@ ${JSON.stringify(resume, null, 2)}
 Existing GO RESUME analysis:
 ${JSON.stringify(scores, null, 2)}
 
-Return a concise but useful coaching report. The rewritten summary must only use facts present in the supplied resume data. Bullet rewrites should improve impact using the same facts; never fabricate numbers. Skill gaps should be framed as skills worth learning or demonstrating, not claims that the candidate already has them. The 30-day plan should contain concrete weekly actions.`;
+Return ONLY one valid JSON object. Do not use markdown, code fences, or commentary outside the JSON.
+Use exactly these keys:
+{
+  "headline": "short assessment headline",
+  "executiveSummary": "concise assessment",
+  "strengths": ["3 to 5 strengths"],
+  "priorityFixes": ["3 to 6 high-impact fixes"],
+  "rewrittenSummary": "fact-based professional summary",
+  "bulletRewrites": [{"original":"existing bullet","improved":"stronger version using only the same facts","reason":"why it is better"}],
+  "skillGaps": ["skills worth learning or demonstrating next"],
+  "thirtyDayPlan": ["4 to 6 concrete actions for the next 30 days"]
+}
 
-    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(MODEL)}:generateContent`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": GEMINI_API_KEY
-      },
-      body: JSON.stringify({
-        contents: [{ role: "user", parts: [{ text: prompt }] }],
-        generationConfig: {
-          temperature: 0.35,
-          responseMimeType: "application/json",
-          responseSchema: RESPONSE_SCHEMA
-        }
-      })
+The rewritten summary must only use facts present in the supplied resume data. Bullet rewrites must never fabricate numbers or achievements. Skill gaps are skills worth learning or demonstrating, not claims that the candidate already has them. Keep every array concise.`;
+
+    const models = [...new Set([MODEL, "gemini-2.5-flash"].filter(Boolean))];
+    let lastFailure = null;
+
+    for (const model of models) {
+      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": GEMINI_API_KEY
+        },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          generationConfig: {
+            temperature: 0.35,
+            responseMimeType: "application/json"
+          }
+        })
+      });
+
+      const payload = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        lastFailure = { status: response.status, payload };
+        console.error(`Gemini API error (${model}):`, response.status, payload);
+        continue;
+      }
+
+      const text = payload?.candidates?.[0]?.content?.parts
+        ?.map(part => part.text || "")
+        .join("")
+        .trim();
+
+      const parsed = extractJSON(text);
+      if (!parsed) {
+        console.error(`Gemini returned invalid JSON (${model}):`, text?.slice(0, 1000));
+        lastFailure = { status: 502, payload: { error: { message: "Gemini returned an invalid JSON response." } } };
+        continue;
+      }
+
+      return json(res, 200, { model, coaching: validateResult(parsed) });
+    }
+
+    const status = lastFailure?.status || 502;
+    return json(res, 502, {
+      error: geminiErrorMessage(lastFailure?.payload, status)
     });
-
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      console.error("Gemini API error:", response.status, payload);
-      return json(res, 502, { error: "The AI coach could not complete the analysis right now." });
-    }
-
-    const text = payload?.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("").trim();
-    if (!text) return json(res, 502, { error: "The AI coach returned an empty response." });
-
-    let parsed;
-    try {
-      parsed = JSON.parse(text);
-    } catch (error) {
-      console.error("Gemini JSON parse error:", error, text.slice(0, 500));
-      return json(res, 502, { error: "The AI coach returned an invalid structured response." });
-    }
-
-    return json(res, 200, { model: MODEL, coaching: validateResult(parsed) });
   } catch (error) {
     console.error("AI coaching error:", error);
     return json(res, 500, { error: "Unable to generate AI coaching right now." });
