@@ -6,6 +6,15 @@
 (function initAccountUI() {
     const DEMO_KEY = "goResume.demo";
 
+    async function getCanonicalOrigin() {
+        try {
+            const response = await fetch("/api/app-url", { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } });
+            if (!response.ok) return "";
+            const data = await response.json();
+            return String(data?.origin || "").replace(/\/$/, "");
+        } catch (_) { return ""; }
+    }
+
     async function getSession() {
         try {
             if (localStorage.getItem(DEMO_KEY) === "true" || sessionStorage.getItem(DEMO_KEY) === "true") {
@@ -108,6 +117,15 @@
     async function render() {
         const area = document.getElementById("accountArea");
         if (!area) return;
+
+        // Never let a Vercel deployment/preview hostname own the authentication
+        // cookie. Move the browser to the stable production origin first.
+        const canonicalOrigin = await getCanonicalOrigin();
+        if (canonicalOrigin && canonicalOrigin !== window.location.origin) {
+            window.location.replace(`${canonicalOrigin}${window.location.pathname}${window.location.search}${window.location.hash}`);
+            return;
+        }
+
         const callbackNotice = consumeLinkedInCallback();
         const session = await getSession();
         if (!session?.email) { window.location.replace("index.html"); return; }
