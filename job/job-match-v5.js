@@ -1,4 +1,4 @@
-// GO RESUME - JOB MATCH ENGINE V5
+// GO RESUME - JOB MATCH ENGINE V5.1
 // Job-specific matching with requirement categories, evidence levels and explainable scoring.
 (function () {
     "use strict";
@@ -23,13 +23,35 @@
         "the","and","for","with","from","that","this","you","your","are","our","will","have","has","their","they","them",
         "into","using","used","work","working","role","team","job","candidate","experience","years","year","strong","good",
         "excellent","looking","ability","skills","knowledge","including","such","must","should","responsible","responsibilities",
-        "required","preferred","about","join","company","position","development","develop","build","using","based","also","across",
-        "within","through","provide","support","ensure","including","least","plus","like","would","could","able","well"
+        "required","preferred","about","join","company","position","development","develop","build","based","also","across",
+        "within","through","provide","support","ensure","least","plus","like","would","could","able","well","we","our"
     ]);
 
     const norm = value => String(value || "").toLowerCase().replace(/[+#.]/g, " ").replace(/[^a-z0-9]+/g, " ").replace(/\s+/g, " ").trim();
+    const tokens = value => norm(value).split(" ").filter(Boolean);
     const uniq = values => [...new Set(values.map(norm).filter(Boolean))];
     const arr = value => Array.isArray(value) ? value : (value ? [value] : []);
+
+    // IMPORTANT: use whole-token/whole-phrase matching. Simple String.includes()
+    // creates false positives such as Java inside JavaScript, C inside CSS, and Go
+    // inside words containing "go".
+    function containsTerm(text, term) {
+        const source = String(text || "").toLowerCase();
+        const cleanTerm = String(term || "").toLowerCase().trim();
+
+        if (!cleanTerm) return false;
+        if (cleanTerm === "c++") return /(^|[^a-z0-9])c\s*\+\s*\+([^a-z0-9]|$)/i.test(source);
+        if (cleanTerm === "c#") return /(^|[^a-z0-9])c\s*#([^a-z0-9]|$)/i.test(source);
+
+        const haystack = tokens(source);
+        const needle = tokens(cleanTerm);
+        if (!needle.length) return false;
+        if (needle.length === 1) return haystack.includes(needle[0]);
+        for (let i = 0; i <= haystack.length - needle.length; i++) {
+            if (needle.every((part, index) => haystack[i + index] === part)) return true;
+        }
+        return false;
+    }
 
     function resumeCorpus(x) {
         return norm([
@@ -65,11 +87,19 @@
 
     function extractRequirements(text) {
         const source = String(text || "");
-        const normalized = norm(source);
-        const technologies = uniq(TECH.filter(t => normalized.includes(norm(t))));
+        const technologies = [];
+
+        // Detect each technology as a complete token/phrase instead of substring matching.
+        // Also collapse aliases so REST API/REST APIs and LLM/LLMs don't inflate counts.
+        TECH.forEach(technology => {
+            if (containsTerm(source, technology)) {
+                const canonical = norm(technology === "rest apis" ? "rest api" : technology === "llms" ? "llm" : technology);
+                if (!technologies.some(item => norm(item) === canonical)) technologies.push(technology);
+            }
+        });
 
         const frequency = {};
-        normalized.split(" ").forEach(word => {
+        tokens(source).forEach(word => {
             if (!STOP.has(word) && word.length >= 4 && !/^\d+$/.test(word)) frequency[word] = (frequency[word] || 0) + 1;
         });
 
@@ -89,15 +119,14 @@
     }
 
     function technologyEvidence(technology, x) {
-        const q = norm(technology);
-        const skills = uniq(arr(x.skills));
+        const skills = arr(x.skills).map(String);
         const experience = sectionCorpus(x, "experience");
         const projects = sectionCorpus(x, "projects");
         const all = resumeCorpus(x);
-        const skillMatch = skills.some(s => s === q || s.includes(q) || q.includes(s));
-        const experienceMatch = experience.includes(q);
-        const projectMatch = projects.includes(q);
-        const corpusMatch = all.includes(q);
+        const skillMatch = skills.some(skill => containsTerm(skill, technology));
+        const experienceMatch = containsTerm(experience, technology);
+        const projectMatch = containsTerm(projects, technology);
+        const corpusMatch = containsTerm(all, technology);
         return {
             technology,
             level: experienceMatch || projectMatch ? "demonstrated" : skillMatch || corpusMatch ? "mentioned" : "missing",
@@ -109,7 +138,7 @@
         const corpus = sectionCorpus(x, type);
         if (!corpus) return 0;
         if (!req.technologies.length) return 50;
-        const matched = req.technologies.filter(t => corpus.includes(norm(t))).length;
+        const matched = req.technologies.filter(t => containsTerm(corpus, t)).length;
         return Math.round(matched / req.technologies.length * 100);
     }
 
@@ -120,8 +149,8 @@
         if (req.categories.responsibilities) scores.responsibilities = arr(x.experience).length || arr(x.projects).length ? 100 : 0;
         if (req.categories.softSkills) {
             const c = resumeCorpus(x);
-            scores.softSkills = ["communication","leadership","teamwork","collaboration","problem solving","analytical","adaptability","time management","presentation","interpersonal"]
-                .filter(s => c.includes(s)).length >= 2 ? 100 : c ? 50 : 0;
+            const softSkills = ["communication","leadership","teamwork","collaboration","problem solving","analytical","adaptability","time management","presentation","interpersonal"];
+            scores.softSkills = softSkills.filter(s => containsTerm(c, s)).length >= 2 ? 100 : c ? 50 : 0;
         }
         return scores;
     }
@@ -147,7 +176,7 @@
         const missing = technologies.length - demonstrated - mentioned;
         const technicalEvidence = technologies.length ? Math.round((demonstrated + mentioned * 0.6) / technologies.length * 100) : 50;
         const corpus = resumeCorpus(x);
-        const matchedKeywords = req.keywords.filter(k => corpus.includes(k));
+        const matchedKeywords = req.keywords.filter(k => containsTerm(corpus, k));
         const keywordCoverage = req.keywords.length ? Math.round(matchedKeywords.length / req.keywords.length * 100) : 50;
         const experienceRelevance = sectionRelevance(req, x, "experience");
         const projectRelevance = sectionRelevance(req, x, "projects");
@@ -156,7 +185,6 @@
         const categoryCoverage = categoryValues.length ? Math.round(categoryValues.reduce((a,b) => a+b, 0) / categoryValues.length) : 50;
         const external = externalEvidence(x);
 
-        // Primary job fit is intentionally driven by resume/JD evidence. External profiles are supporting evidence only.
         const score = Math.round(
             technicalEvidence * 0.32 +
             experienceRelevance * 0.22 +
