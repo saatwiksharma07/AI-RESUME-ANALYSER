@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="GO RESUME — detailed analysis history.">
+  <title>GO RESUME | Analysis History</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%236b8cff'/%3E%3Cpath d='M18 16h28v8H26v8h16v8H26v8h20v8H18z' fill='white'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="home.css">
+  <link rel="stylesheet" href="account.css">
+  <link rel="stylesheet" href="history-page.css">
+</head>
+<body class="history-page">
+  <header>
+    <nav class="navbar">
+      <div class="logo"><a href="home.html" aria-label="GO RESUME home"><span>GO RESUME</span></a></div>
+      <ul class="nav-links"><li><a href="home.html#features">Features</a></li><li><a href="home.html#pricing">Pricing</a></li><li><a href="home.html#contact">Contact</a></li></ul>
+      <div class="nav-buttons" id="accountArea"></div>
+    </nav>
+  </header>
+
+  <main class="history-main">
+    <section class="history-hero">
+      <div>
+        <span class="history-eyebrow">Your workspace</span>
+        <h1>Analysis History</h1>
+        <p>Review every saved resume analysis with its ATS, career profile and job-match details.</p>
+      </div>
+      <button class="clear-history-btn" id="clearHistoryBtn" type="button"><span>⌫</span> Clear all history</button>
+    </section>
+
+    <section class="history-toolbar" aria-label="History controls">
+      <div class="history-count" id="historyCount">Loading your analyses...</div>
+      <button class="history-refresh-btn" id="refreshHistoryBtn" type="button">↻ Refresh</button>
+    </section>
+
+    <section id="historyList" class="history-list" aria-live="polite"></section>
+  </main>
+
+  <div class="history-modal" id="historyModal" hidden>
+    <div class="history-modal-backdrop" data-close-history-modal></div>
+    <div class="history-modal-card" role="dialog" aria-modal="true" aria-labelledby="historyModalTitle">
+      <div class="history-modal-icon">!</div>
+      <h2 id="historyModalTitle">Clear all history?</h2>
+      <p>This will permanently remove all of your saved analyses. Your resume files are not affected.</p>
+      <div class="history-modal-actions"><button class="history-cancel-btn" id="historyCancelBtn" type="button">Cancel</button><button class="history-confirm-btn" id="historyConfirmBtn" type="button">Yes, clear everything</button></div>
+    </div>
+  </div>
+
+  <div class="history-toast" id="historyToast" role="status" aria-live="polite"></div>
+  <script src="account.js?v=8"></script>
+  <script src="history-page.js?v=1"></script>
+</body>
+</html>
