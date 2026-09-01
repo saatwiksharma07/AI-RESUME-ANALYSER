@@ -5,6 +5,7 @@
   "use strict";
 
   let lastSavedFingerprint = "";
+  let currentHistoryId = "";
 
   function score(value) {
     const n = Number(value);
@@ -46,23 +47,33 @@
       careerProfileScore: score(result.careerProfileScore),
       jobMatchScore: jobMatch ? jobMatch.score : null,
       jobMatch,
+      historyId: currentHistoryId || null,
       report: result
     };
     const fingerprint = [payload.fileName, payload.resumeScore, payload.careerProfileScore, payload.jobMatchScore].join("|");
-    if (fingerprint === lastSavedFingerprint) return;
+    if (!currentHistoryId && fingerprint === lastSavedFingerprint) return;
     try {
-      await api({ method: "POST", body: JSON.stringify(payload) });
+      const data = await api({ method: "POST", body: JSON.stringify(payload) });
+      const saved = data?.analysis;
+      if (saved?.id) currentHistoryId = String(saved.id);
       lastSavedFingerprint = fingerprint;
     } catch (error) {
       console.info("GO RESUME could not save analysis history:", error.message);
     }
   }
 
-  window.addEventListener("goResume:analysis-complete", event => save(event.detail));
+  window.addEventListener("goResume:analysis-complete", event => {
+    // A new resume analysis starts a new history record.
+    currentHistoryId = "";
+    lastSavedFingerprint = "";
+    save(event.detail);
+  });
+
   window.addEventListener("goResume:job-match", event => {
     const latest = window.latestATSResult;
     if (latest) save(latest);
   });
+
   document.getElementById("jobMatchBtn")?.addEventListener("click", () => {
     window.setTimeout(() => {
       if (window.latestATSResult && window.latestJobMatchResult) save(window.latestATSResult);
