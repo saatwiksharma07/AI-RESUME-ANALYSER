@@ -21,6 +21,21 @@ function safeFileName(value) {
   return name.slice(0, 255) || "Resume.pdf";
 }
 
+function compactJobMatch(value) {
+  const source = value && typeof value === "object" ? value : null;
+  if (!source) return null;
+  return {
+    score: clampScore(source.score),
+    jobTitle: String(source.jobTitle || source.title || "Target Job").slice(0, 160),
+    requiredSkills: Array.isArray(source.requiredSkills) ? source.requiredSkills.slice(0, 30) : [],
+    preferredSkills: Array.isArray(source.preferredSkills) ? source.preferredSkills.slice(0, 30) : [],
+    matchedSkills: Array.isArray(source.matchedSkills) ? source.matchedSkills.slice(0, 30) : [],
+    missingSkills: Array.isArray(source.missingSkills) ? source.missingSkills.slice(0, 30) : [],
+    recommendations: Array.isArray(source.recommendations) ? source.recommendations.slice(0, 10) : [],
+    breakdown: source.breakdown && typeof source.breakdown === "object" ? source.breakdown : null
+  };
+}
+
 function compactReport(body) {
   const source = body && typeof body.report === "object" ? body.report : {};
   const resume = source.resumeScoreResult || {};
@@ -30,10 +45,15 @@ function compactReport(body) {
 
   return {
     resumeSections: resume.sections || {},
+    resumeSectionMax: resume.sectionMax || {},
     resumeFeedback: Array.isArray(resume.feedback) ? resume.feedback.slice(0, 12) : [],
     careerSections: source.careerSections || career.sections || {},
+    careerSectionMax: source.careerSectionMax || career.sectionMax || {},
     careerGrade: String(source.careerProfileGrade || career.grade || source.grade || "").slice(0, 20),
+    careerStatus: String(source.careerStatus || career.status || "").slice(0, 60),
     feedback: Array.isArray(source.feedback) ? source.feedback.slice(0, 12) : [],
+    strengths: Array.isArray(source.strengths) ? source.strengths.slice(0, 8) : [],
+    priorities: Array.isArray(source.priorities) ? source.priorities.slice(0, 8) : [],
     github: github ? {
       available: Boolean(github.available),
       verified: github.verified !== false,
@@ -45,7 +65,8 @@ function compactReport(body) {
         matchedResumeProjects: Number(metrics.matchedResumeProjects) || 0,
         matchingResumeSkills: Number(metrics.matchingResumeSkills) || 0
       }
-    } : null
+    } : null,
+    jobMatch: compactJobMatch(body.jobMatch)
   };
 }
 
@@ -73,19 +94,24 @@ module.exports = async function handler(req, res) {
   try {
     if (req.method === "GET") {
       const rows = await supabase(
-        `analysis_history?select=id,file_name,resume_score,career_profile_score,job_match_score,report_json,created_at&user_id=eq.${encodeURIComponent(user.id)}&order=created_at.desc&limit=20`
+        `analysis_history?select=id,file_name,resume_score,career_profile_score,job_match_score,report_json,created_at&user_id=eq.${encodeURIComponent(user.id)}&order=created_at.desc&limit=50`
       );
       return json(res, 200, { analyses: Array.isArray(rows) ? rows : [] });
     }
 
     if (req.method === "DELETE") {
       const id = String(req.query?.id || "").trim();
-      if (!id || !/^[0-9a-f-]{20,}$/i.test(id)) return json(res, 400, { error: "Invalid analysis id." });
-      await supabase(`analysis_history?id=eq.${encodeURIComponent(id)}&user_id=eq.${encodeURIComponent(user.id)}`, {
+      if (id && !/^[0-9a-f-]{20,}$/i.test(id)) return json(res, 400, { error: "Invalid analysis id." });
+
+      const filter = id
+        ? `id=eq.${encodeURIComponent(id)}&user_id=eq.${encodeURIComponent(user.id)}`
+        : `user_id=eq.${encodeURIComponent(user.id)}`;
+
+      await supabase(`analysis_history?${filter}`, {
         method: "DELETE",
         headers: { Prefer: "return=minimal" }
       });
-      return json(res, 200, { deleted: true });
+      return json(res, 200, { deleted: true, all: !id });
     }
 
     let body = req.body;
