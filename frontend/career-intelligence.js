@@ -31,6 +31,10 @@
             #${CARD_ID} .ci-fit{margin-top:18px}.ci-fit-head{display:flex;justify-content:space-between;font-size:11px;opacity:.68;margin-bottom:6px}
             #${CARD_ID} .ci-fit-bar{height:8px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
             #${CARD_ID} .ci-fit-fill{height:100%;border-radius:inherit;background:linear-gradient(90deg,#5f8cff,#7c5cff)}
+            #${CARD_ID} .ci-target{margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,.08)}
+            #${CARD_ID} .ci-target-head{display:flex;justify-content:space-between;gap:10px;font-size:11px;margin-bottom:6px}
+            #${CARD_ID} .ci-target-head span{opacity:.62}.ci-target-head strong{font-size:12px}
+            #${CARD_ID} .ci-target-note{font-size:10px;opacity:.45;line-height:1.4}
             #${CARD_ID} .ci-list{display:grid;gap:11px}.ci-row{display:grid;grid-template-columns:1fr 58px;gap:10px;align-items:center}
             #${CARD_ID} .ci-row-name{font-size:12px;opacity:.78;margin-bottom:5px}.ci-bar{height:6px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
             #${CARD_ID} .ci-fill{height:100%;border-radius:inherit;background:linear-gradient(90deg,#5f8cff,#7c5cff)}.ci-pct{text-align:right;font-size:11px;font-weight:800}
@@ -41,6 +45,22 @@
             @media(max-width:700px){#${CARD_ID} .ci-main{grid-template-columns:1fr}#${CARD_ID} .ci-head{flex-direction:column}}
         `;
         document.head.appendChild(style);
+    }
+
+    function updateTargetJobFit() {
+        const card = document.getElementById(CARD_ID);
+        const result = window.latestJobMatchResult;
+        if (!card || !result || typeof result.score !== "number") return;
+        let target = card.querySelector(".ci-target");
+        if (!target) {
+            const primary = card.querySelector(".ci-primary");
+            if (!primary) return;
+            target = document.createElement("div");
+            target.className = "ci-target";
+            primary.appendChild(target);
+        }
+        const score = Math.max(0, Math.min(100, Number(result.score) || 0));
+        target.innerHTML = `<div class="ci-target-head"><span>Target job fit</span><strong>${score}/100</strong></div><div class="ci-target-note">Exact job-description match. This is different from the model's general role fit above.</div>`;
     }
 
     function render(payload) {
@@ -74,6 +94,7 @@
             <div class="ci-fit-bar"><div class="ci-fit-fill" style="width:${fit}%"></div></div></div></div><div class="ci-list">${rows}</div></div>
             <div class="ci-gaps"><div class="ci-gaps-title">Priority skill gaps for ${escapeHTML(primary.role)}</div><div class="ci-tags">${gapMarkup}</div></div>
             <p class="ci-disclaimer">Baseline model trained on ${escapeHTML(payload.trainingDocuments || 0)} curated examples. Career fit is a transparent skill-coverage estimate, not a hiring decision.</p>`;
+        updateTargetJobFit();
         return true;
     }
 
@@ -92,4 +113,6 @@
         if (payload?.available === false) return;
         waitAndRender(payload);
     });
+
+    setInterval(updateTargetJobFit, 1000);
 })();
