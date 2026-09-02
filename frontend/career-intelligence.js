@@ -36,7 +36,6 @@
             #${CARD_ID} .ci-bar{height:6px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
             #${CARD_ID} .ci-fill{height:100%;border-radius:inherit;background:linear-gradient(90deg,#5f8cff,#7c5cff)}
             #${CARD_ID} .ci-pct{text-align:right;font-size:11px;font-weight:800}
-            #${CARD_ID} .ci-disclaimer{margin:14px 0 0;font-size:11px;opacity:.45;line-height:1.45}
             @media(max-width:700px){#${CARD_ID} .ci-main{grid-template-columns:1fr}#${CARD_ID} .ci-head{flex-direction:column}}
         `;
         document.head.appendChild(style);
@@ -82,7 +81,6 @@
                 </div>
                 <div class="ci-list">${rows}</div>
             </div>
-            <p class="ci-disclaimer">Baseline model trained on ${escapeHTML(payload.trainingDocuments || 0)} curated examples. Scores are relative model confidence, not calibrated hiring probabilities.</p>
         `;
         return true;
     }
