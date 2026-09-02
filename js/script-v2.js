@@ -2,7 +2,7 @@
 // GO RESUME — ANALYSIS CONTROLLER V2
 // ============================================
 // One analysis run = one final result.
-// GitHub verification is awaited before the result is published.
+// GitHub verification and Career Intelligence are awaited before the result is published.
 // ============================================
 
 pdfjsLib.GlobalWorkerOptions.workerSrc =
@@ -57,7 +57,15 @@ window.goResumeAnalysisProgress = function(stage, detail) {
     if (analysisStage) analysisStage.textContent = stage || "Analyzing";
     if (analysisDetail) analysisDetail.textContent = detail || "Please wait while GO RESUME completes the analysis.";
 
-    const stages = ["Reading resume", "Parsing resume", "Preparing analysis", "Checking GitHub", "Verifying projects", "Finalizing report"];
+    const stages = [
+        "Reading resume",
+        "Parsing resume",
+        "Preparing analysis",
+        "Checking GitHub",
+        "Verifying projects",
+        "Career Intelligence",
+        "Finalizing report"
+    ];
     const index = Math.max(0, stages.findIndex(item => String(stage).toLowerCase().includes(item.toLowerCase())));
     const percent = Math.min(96, Math.max(8, ((index + 1) / stages.length) * 100));
     if (analysisProgress) analysisProgress.style.width = `${percent}%`;
@@ -170,6 +178,35 @@ function extractResumeData() {
     console.log("GO RESUME — Parsed resume data", resumeData);
 }
 
+async function runCareerIntelligence() {
+    window.goResumeAnalysisProgress("Career Intelligence", "Running the trained career-role model against your resume signals...");
+
+    const response = await fetch("/api/ml/predict", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            resume: {
+                summary: resumeData.summary,
+                skills: resumeData.skills,
+                experience: resumeData.experience,
+                projects: resumeData.projects,
+                education: resumeData.education,
+                certifications: resumeData.certifications,
+                achievements: resumeData.achievements,
+                languages: resumeData.languages
+            }
+        })
+    });
+
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+        throw new Error(payload.error || "Career Intelligence is temporarily unavailable.");
+    }
+
+    return payload;
+}
+
 async function runCompleteAnalysis() {
     const file = resumeInput && resumeInput.files[0];
     if (!file) {
@@ -205,6 +242,20 @@ async function runCompleteAnalysis() {
         const finalResult = await window.calculateFullATSScoreAsync(resumeData);
         window.latestATSResult = finalResult;
 
+        // Career Intelligence is additive. If the ML service is unavailable,
+        // preserve the completed ATS/GitHub result rather than failing the whole run.
+        try {
+            finalResult.careerIntelligence = await runCareerIntelligence();
+        } catch (mlError) {
+            console.warn("GO RESUME Career Intelligence unavailable:", mlError);
+            finalResult.careerIntelligence = {
+                available: false,
+                error: mlError.message || "Career Intelligence unavailable."
+            };
+        }
+
+        window.latestATSResult = finalResult;
+
         // Let optional persistence/UI modules save the finalized result without
         // coupling the core analysis engine to the history feature.
         window.dispatchEvent(new CustomEvent("goResume:analysis-complete", { detail: finalResult }));
@@ -214,6 +265,7 @@ async function runCompleteAnalysis() {
         console.log("Time:", `${((performance.now() - startedAt) / 1000).toFixed(1)}s`);
         console.log("ATS Resume Score:", finalResult.resumeScore);
         console.log("Career Profile Score:", finalResult.careerProfileScore);
+        console.log("Predicted Career Roles:", finalResult.careerIntelligence?.predictions || []);
         console.log("GitHub Analysis:", finalResult.githubAnalysis);
         console.log("========================================");
 
