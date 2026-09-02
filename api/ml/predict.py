@@ -2,19 +2,9 @@
 GO RESUME — Career Intelligence prediction endpoint
 
 POST /api/ml/predict
-Body:
-{
-  "resume": {
-    "summary": "...",
-    "skills": [...],
-    "experience": [...],
-    "projects": [...]
-  }
-}
 
-The endpoint uses the same opaque session cookie as the Node APIs.
-The model is a small, explainable Naive Bayes classifier exported by
-ml/career_intelligence/train.py.
+The classifier is a transparent bootstrap ML model. Its displayed
+confidence is a relative model score, not a calibrated probability.
 """
 
 from __future__ import annotations
@@ -33,6 +23,7 @@ from pathlib import Path
 MODEL_PATH = Path(__file__).resolve().parents[2] / "ml" / "career_intelligence" / "model.json"
 MODEL = json.loads(MODEL_PATH.read_text(encoding="utf-8"))
 SESSION_COOKIE = "go_resume_session"
+TEMPERATURE = 8.0
 
 
 def tokenize(text: str) -> list[str]:
@@ -103,7 +94,9 @@ def flatten(value, depth=0) -> str:
 
 
 def predict(text: str, top_k=3) -> list[dict]:
-    tokens = tokenize(text)
+    # Count each resume term once. This prevents a long resume or repeated
+    # skill names from artificially driving the score toward 100%.
+    tokens = set(tokenize(text))
     scores = {}
 
     for role in MODEL["classes"]:
@@ -112,18 +105,30 @@ def predict(text: str, top_k=3) -> list[dict]:
         score += sum(float(weights.get(token, 0.0)) for token in tokens)
         scores[role] = score
 
+    # Temperature scaling makes this a useful relative ranking instead of
+    # presenting an overconfident 99–100% value from a tiny bootstrap dataset.
     max_score = max(scores.values())
-    exp_scores = {role: math.exp(score - max_score) for role, score in scores.items()}
+    exp_scores = {
+        role: math.exp((score - max_score) / TEMPERATURE)
+        for role, score in scores.items()
+    }
     normalizer = sum(exp_scores.values()) or 1.0
 
     ranked = sorted(
         (
-            {"role": role, "confidence": round(exp_scores[role] / normalizer * 100, 2)}
+            {
+                "role": role,
+                "confidence": round(exp_scores[role] / normalizer * 100, 2),
+            }
             for role in scores
         ),
         key=lambda item: item["confidence"],
         reverse=True,
     )
+
+    # Round-trip percentages can leave a tiny amount of probability outside
+    # the displayed top 3; that is intentional because these are relative
+    # scores across all supported roles.
     return ranked[:top_k]
 
 
