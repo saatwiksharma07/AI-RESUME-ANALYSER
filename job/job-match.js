@@ -5,9 +5,15 @@
     const existing = document.querySelector('script[data-go-resume-job-match-v7="true"]');
     if (existing) return;
     const script = document.createElement("script");
-    script.src = "../job/job-match-v7.js?v=1";
+    script.src = "../job/job-match-v7.js?v=2";
     script.async = false;
     script.dataset.goResumeJobMatchV7 = "true";
+    script.onload = () => {
+        const fixes = document.createElement("script");
+        fixes.src = "../job/job-match-fixes.js?v=1";
+        fixes.async = false;
+        document.head.appendChild(fixes);
+    };
     script.onerror = () => console.error("GO RESUME Job Match V7 could not be loaded.");
     document.head.appendChild(script);
 })();
