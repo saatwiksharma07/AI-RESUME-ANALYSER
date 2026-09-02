@@ -34,13 +34,21 @@ function supabaseKey() {
 }
 
 function supabaseHeaders() {
-  const key = supabaseKey();
-  return {
+  const key = String(supabaseKey()).trim();
+  const headers = {
     apikey: key,
-    Authorization: `Bearer ${key}`,
     "Content-Type": "application/json",
     Accept: "application/json"
   };
+
+  // New sb_secret_ keys are not JWTs and must not be sent as
+  // Authorization: Bearer <key>. Legacy service_role keys are JWTs and
+  // still use the Bearer header for backwards compatibility.
+  if (!key.startsWith("sb_secret_")) {
+    headers.Authorization = `Bearer ${key}`;
+  }
+
+  return headers;
 }
 
 async function supabase(path, options = {}) {
