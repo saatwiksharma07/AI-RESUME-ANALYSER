@@ -64,12 +64,13 @@
             return `<div class="ci-row"><div><div class="ci-row-name">${escapeHTML(item.role)}</div><div class="ci-bar"><div class="ci-fill" style="width:${confidence}%"></div></div></div><div class="ci-pct">${confidence}%</div></div>`;
         }).join("");
 
+        const primaryConfidence = Math.max(0, Math.min(100, Number(primary.confidence) || 0));
         card.innerHTML = `
             <div class="ci-head">
                 <div>
                     <div class="ci-eyebrow">Career Intelligence</div>
                     <h3>ML-based career role prediction</h3>
-                    <div class="ci-note">The model identifies career-role patterns from the structured resume signals. It is separate from ATS scoring.</div>
+                    <div class="ci-note">The model identifies career-role patterns from structured resume signals. It is separate from ATS scoring.</div>
                 </div>
                 <span class="ci-model">${escapeHTML(modelName)} · v${escapeHTML(payload.modelVersion || "1.0.0")}</span>
             </div>
@@ -77,11 +78,11 @@
                 <div class="ci-primary">
                     <div class="ci-label">Top predicted role</div>
                     <div class="ci-role">${escapeHTML(primary.role)}</div>
-                    <div class="ci-confidence">Model confidence: <strong>${Math.max(0, Math.min(100, Number(primary.confidence) || 0))}%</strong></div>
+                    <div class="ci-confidence">Relative model score: <strong>${primaryConfidence}%</strong></div>
                 </div>
                 <div class="ci-list">${rows}</div>
             </div>
-            <p class="ci-disclaimer">Baseline model trained on ${escapeHTML(payload.trainingDocuments || 0)} curated examples. Predictions are advisory and should not be treated as a hiring decision.</p>
+            <p class="ci-disclaimer">Baseline model trained on ${escapeHTML(payload.trainingDocuments || 0)} curated examples. Scores are relative model confidence, not calibrated hiring probabilities.</p>
         `;
         return true;
     }
