@@ -15,6 +15,7 @@ production accuracy claims.
 from __future__ import annotations
 
 import json
+import math
 import re
 from collections import Counter
 from pathlib import Path
@@ -22,6 +23,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 DATA_PATH = ROOT / "training_data.json"
 MODEL_PATH = ROOT / "model.json"
+SMOOTHING = 1.0
+TOP_FEATURES = 40
 
 
 def tokenize(text: str) -> list[str]:
@@ -31,7 +34,6 @@ def tokenize(text: str) -> list[str]:
 def train() -> dict:
     payload = json.loads(DATA_PATH.read_text(encoding="utf-8"))
     examples = payload["examples"]
-
     classes = sorted({item["role"] for item in examples})
     class_docs = Counter(item["role"] for item in examples)
     token_counts = {role: Counter() for role in classes}
@@ -42,25 +44,39 @@ def train() -> dict:
         token_counts[item["role"]].update(tokens)
         vocabulary.update(tokens)
 
-    total_docs = len(examples)
+    vocab_size = len(vocabulary)
     model = {
         "version": "1.0.0",
         "algorithm": "multinomial_naive_bayes",
         "description": payload["description"],
         "classes": classes,
-        "vocabulary": sorted(vocabulary),
         "class_priors": {
-            role: class_docs[role] / total_docs for role in classes
+            role: class_docs[role] / len(examples) for role in classes
         },
-        "token_counts": {
-            role: dict(token_counts[role]) for role in classes
-        },
-        "total_tokens": {
-            role: sum(token_counts[role].values()) for role in classes
-        },
-        "smoothing": 1.0,
-        "training_documents": total_docs,
+        "weights": {},
+        "training_documents": len(examples),
+        "smoothing": SMOOTHING,
     }
+
+    for role in classes:
+        total_role = sum(token_counts[role].values())
+        other_roles = [item for item in classes if item != role]
+        total_other = sum(sum(token_counts[item].values()) for item in other_roles)
+        scored = []
+
+        for token in vocabulary:
+            role_probability = (
+                token_counts[role][token] + SMOOTHING
+            ) / (total_role + SMOOTHING * vocab_size)
+            other_probability = (
+                sum(token_counts[item][token] for item in other_roles) + SMOOTHING
+            ) / (total_other + SMOOTHING * vocab_size)
+            scored.append((math.log(role_probability / other_probability), token))
+
+        scored.sort(reverse=True)
+        model["weights"][role] = {
+            token: round(weight, 6) for weight, token in scored[:TOP_FEATURES]
+        }
 
     MODEL_PATH.write_text(
         json.dumps(model, indent=2, sort_keys=True),
@@ -75,5 +91,5 @@ if __name__ == "__main__":
         f"Trained {model['algorithm']} with "
         f"{model['training_documents']} documents, "
         f"{len(model['classes'])} roles and "
-        f"{len(model['vocabulary'])} vocabulary terms."
+        f"{sum(len(v) for v in model['weights'].values())} learned features."
     )
