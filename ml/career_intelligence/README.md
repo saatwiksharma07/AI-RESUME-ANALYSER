@@ -1,35 +1,12 @@
-# Career Intelligence Model
+# Career Intelligence ML
 
-GO RESUME now includes a small, transparent machine-learning layer in addition to its rule-based ATS engine and Gemini career coach.
-
-## What it does
-
-The model predicts the top career roles suggested by the structured resume signals. Current classes:
-
-- Software Engineer
-- Data Analyst
-- Data Scientist
-- ML Engineer
-- Frontend Developer
-- Backend Developer
-- DevOps Engineer
-- UI/UX Designer
-- Product Manager
-- Cybersecurity Analyst
-
-## Model
-
-Algorithm: **Multinomial Naive Bayes**.
-
-The trainer learns token weights from `training_data.json` and exports a compact JSON artifact to `model.json`. The Vercel Python function reads that artifact directly, so runtime inference has no third-party Python dependency.
+GO RESUME uses a transparent Multinomial Naive Bayes baseline to classify resume-style text into career roles. It is intentionally separate from the ATS rules and Gemini coaching layer.
 
 ## Current dataset
 
-The repository contains 60 curated bootstrap examples (6 per role). This is deliberately treated as a baseline. The application must not claim real-world accuracy from this small dataset.
+`training_data.json` contains 60 curated bootstrap examples across 10 career roles. This is suitable for demonstrating the ML pipeline, but it is not a representative labor-market dataset.
 
-For a stronger research/production model, expand the training set with real, permissioned, role-labeled resume data and add a held-out evaluation set.
-
-## Retraining
+## Train the model
 
 From the repository root:
 
@@ -37,14 +14,31 @@ From the repository root:
 python ml/career_intelligence/train.py
 ```
 
-The command regenerates `model.json` from `training_data.json`.
+This regenerates `model.json` and records the model version and dataset version.
 
-## API
+## Evaluate the model
 
-Authenticated endpoint:
+```bash
+python ml/career_intelligence/evaluate.py
+```
 
-`POST /api/ml/predict`
+This creates `evaluation.json` using a deterministic stratified holdout: one test example per role and the remaining examples for training. The report includes:
 
-The browser sends only structured resume fields needed for role prediction. The API checks the existing `go_resume_session` cookie before inference.
+- Accuracy
+- Macro precision
+- Macro recall
+- Macro F1
+- Per-role precision/recall/F1
+- Confusion matrix
+- Dataset/split metadata
+- Explicit limitations
 
-The endpoint returns the top three role predictions, model version, and training-document count.
+## Why the split is small
+
+The current dataset has only six examples per role. Holding out one example per role leaves five examples per role for training. Metrics can therefore move significantly when one example changes.
+
+Do **not** present these development metrics as hiring accuracy or real-world model accuracy.
+
+## Recommended next dataset milestone
+
+Before making strong ML performance claims, expand the dataset with real, permissioned, role-labeled resume/profile examples. Keep labels consistent, remove personal information, document the source and license, and use separate train/validation/test data for model selection and final evaluation.
