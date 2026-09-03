@@ -8,6 +8,7 @@ Usage:
     python ml/career_intelligence/train.py
 
 The script reads training_data.json and writes model.json.
+Run evaluate.py after training to measure a deterministic stratified holdout.
 Add real, permissioned, role-labeled resume data before making
 production accuracy claims.
 """
@@ -25,6 +26,7 @@ DATA_PATH = ROOT / "training_data.json"
 MODEL_PATH = ROOT / "model.json"
 SMOOTHING = 1.0
 TOP_FEATURES = 40
+MODEL_VERSION = "1.1.0"
 
 
 def tokenize(text: str) -> list[str]:
@@ -46,7 +48,7 @@ def train() -> dict:
 
     vocab_size = len(vocabulary)
     model = {
-        "version": "1.0.0",
+        "version": MODEL_VERSION,
         "algorithm": "multinomial_naive_bayes",
         "description": payload["description"],
         "classes": classes,
@@ -56,6 +58,11 @@ def train() -> dict:
         "weights": {},
         "training_documents": len(examples),
         "smoothing": SMOOTHING,
+        "top_features_per_class": TOP_FEATURES,
+        "evaluation": {
+            "status": "run evaluate.py to generate stratified holdout metrics",
+            "dataset_version": payload.get("version", "unknown"),
+        },
     }
 
     for role in classes:
@@ -88,7 +95,7 @@ def train() -> dict:
 if __name__ == "__main__":
     model = train()
     print(
-        f"Trained {model['algorithm']} with "
+        f"Trained {model['algorithm']} v{model['version']} with "
         f"{model['training_documents']} documents, "
         f"{len(model['classes'])} roles and "
         f"{sum(len(v) for v in model['weights'].values())} learned features."
