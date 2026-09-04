@@ -42,6 +42,8 @@
             #${CARD_ID} .ci-gaps-title{font-size:12px;font-weight:750;margin-bottom:9px}.ci-tags{display:flex;flex-wrap:wrap;gap:7px}
             #${CARD_ID} .ci-tag{font-size:11px;padding:6px 9px;border-radius:999px;background:rgba(255,120,120,.08);border:1px solid rgba(255,120,120,.15);opacity:.82}
             #${CARD_ID} .ci-no-gaps{font-size:12px;opacity:.62}.ci-disclaimer{margin:14px 0 0;font-size:11px;opacity:.45;line-height:1.45}
+            #${CARD_ID} .ci-explainer{margin-top:14px;padding:12px 14px;border-radius:12px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.06);font-size:11px;line-height:1.5;opacity:.7}
+            #${CARD_ID} .ci-explainer strong{opacity:1}
             @media(max-width:700px){#${CARD_ID} .ci-main{grid-template-columns:1fr}#${CARD_ID} .ci-head{flex-direction:column}}
         `;
         document.head.appendChild(style);
@@ -90,10 +92,11 @@
             <div class="ci-note">Role prediction is combined with role-specific skill coverage to show where your profile fits and what to learn next.</div></div>
             <span class="ci-model">${escapeHTML(modelName)} · v${escapeHTML(payload.modelVersion || "1.0.0")}</span></div>
             <div class="ci-main"><div class="ci-primary"><div class="ci-label">Top predicted role</div><div class="ci-role">${escapeHTML(primary.role)}</div>
-            <div class="ci-confidence">Relative model score: <strong>${confidence}%</strong></div><div class="ci-fit"><div class="ci-fit-head"><span>Career fit</span><strong>${fit}%</strong></div>
+            <div class="ci-confidence">Model match: <strong>${confidence}%</strong></div><div class="ci-fit"><div class="ci-fit-head"><span>Career fit</span><strong>${fit}%</strong></div>
             <div class="ci-fit-bar"><div class="ci-fit-fill" style="width:${fit}%"></div></div></div></div><div class="ci-list">${rows}</div></div>
+            <div class="ci-explainer"><strong>How to read these numbers:</strong> Model match shows how strongly your resume resembles the language patterns learned for this role. Career fit measures your coverage of this role's required and preferred skills. Model match is not a hiring probability.</div>
             <div class="ci-gaps"><div class="ci-gaps-title">Priority skill gaps for ${escapeHTML(primary.role)}</div><div class="ci-tags">${gapMarkup}</div></div>
-            <p class="ci-disclaimer">Baseline model trained on ${escapeHTML(payload.trainingDocuments || 0)} curated examples. Career fit is a transparent skill-coverage estimate, not a hiring decision.</p>`;
+            <p class="ci-disclaimer>Baseline model trained on ${escapeHTML(payload.trainingDocuments || 0)} curated examples. Career fit is a transparent skill-coverage estimate, not a hiring decision.</p>`;
         updateTargetJobFit();
         return true;
     }
