@@ -1,4 +1,12 @@
 {
+  "functions": {
+    "api/ml/predict.py": {
+      "includeFiles": [
+        "ml/career_intelligence/model.json",
+        "ml/career_intelligence/role_profiles.json"
+      ]
+    }
+  },
   "headers": [
     {
       "source": "/(.*)",
