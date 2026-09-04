@@ -1,5 +1,5 @@
 // ============================================
-// GO RESUME — GITHUB + LINKEDIN ANALYSIS BRIDGE V21
+// GO RESUME — GITHUB + LINKEDIN ANALYSIS BRIDGE V22
 // ============================================
 (function installExternalAnalysisBridge() {
     let analyzerPromise = null;
@@ -19,6 +19,47 @@
         result.careerProfileScore = total; result.careerScore = total; result.careerGrade = scoreGrade(total); result.careerStatus = scoreStatus(total);
         if (result.careerProfileResult && typeof result.careerProfileResult === "object") { result.careerProfileResult.total = total; result.careerProfileResult.percentage = total; result.careerProfileResult.grade = scoreGrade(total); result.careerProfileResult.status = scoreStatus(total); result.careerProfileResult.sections = sections; result.careerProfileResult.sectionMax = max; }
         return result;
+    }
+    function applyGitHubProjectEvidence(result, analysis, policy, candidate) {
+        const projectMax = Number(result.careerSectionMax?.projects) || 0;
+        const applicable = (policy?.type === "technology" || policy?.type === "design") && projectMax > 0;
+        const matches = Array.isArray(analysis?.projectMatches) ? analysis.projectMatches : [];
+        const matched = matches.filter(x => Number(x?.confidence) >= 55);
+        const only = Array.isArray(analysis?.githubOnlyProjects) ? analysis.githubOnlyProjects : [];
+        const sections = result.careerSections || result.careerProfileResult?.sections;
+        if (!sections || !applicable) {
+            result.externalProjectEvidence = { applicable:false, contributedScore:0, matchedResumeProjects:matched, githubOnlyProjects:only };
+            return result;
+        }
+        // Only GitHub repositories that were NOT already matched to a resume
+        // project can add external project evidence. This prevents double-counting.
+        const quality = only.map(repo => {
+            let points = 1;
+            if (repo.description) points++;
+            if (repo.language) points++;
+            if (Number(repo.stars) > 0) points++;
+            return Math.min(4, points);
+        });
+        const externalPoints = Math.min(projectMax, quality.reduce((a,b) => a + b, 0));
+        const before = Math.max(0, Number(sections.projects) || 0);
+        const after = Math.min(projectMax, before + externalPoints);
+        sections.projects = after;
+        result.careerSections = sections;
+        result.externalProjectEvidence = {
+            applicable:true,
+            contributedScore:Math.max(0, after - before),
+            matchedResumeProjects:matched,
+            githubOnlyProjects:only,
+            message: only.length
+                ? `${only.length} GitHub project(s) were found outside the resume project list and contributed external project evidence.`
+                : (matched.length ? `${matched.length} resume project(s) were verified on GitHub; no duplicate project points were added.` : "No additional GitHub project evidence was strong enough to add project points.")
+        };
+        if (only.length) {
+            const feedback = result.careerProfileResult?.feedback || [];
+            feedback.push(result.externalProjectEvidence.message);
+            if (result.careerProfileResult) result.careerProfileResult.feedback = [...new Set(feedback)];
+        }
+        return recalculateCareerScore(result);
     }
     function synchronizeGitHubScore(finalResult, githubAnalysis) {
         const result = finalResult || {}; const max = Number(result.careerSectionMax?.github) || 0; const liveScore = max ? Math.max(0, Math.min(max, Math.round(Number(githubAnalysis?.score) || 0))) : 0; const sections = result.careerSections || result.careerProfileResult?.sections;
@@ -44,7 +85,7 @@
         analyzerPromise = new Promise((resolve, reject) => {
             const existing = document.querySelector('script[data-github-analyzer-v7="true"]');
             if (existing) { if (typeof window.analyzeGitHubProfileV7 === "function") return resolve(); existing.addEventListener("load", resolve, { once: true }); existing.addEventListener("error", () => reject(new Error("GitHub V7 analyzer could not be loaded.")), { once: true }); return; }
-            const script = document.createElement("script"); script.src = "../github/analyzer-v7.js?v=1"; script.async = true; script.dataset.githubAnalyzerV7 = "true"; script.onload = resolve; script.onerror = () => reject(new Error("GitHub V7 analyzer could not be loaded.")); document.head.appendChild(script);
+            const script = document.createElement("script"); script.src = "../github/analyzer-v7.js?v=3"; script.async = true; script.dataset.githubAnalyzerV7 = "true"; script.onload = resolve; script.onerror = () => reject(new Error("GitHub V7 analyzer could not be loaded.")); document.head.appendChild(script);
         }); return analyzerPromise;
     }
     function getLinkedInFallback(message, applicable = true) { return { available: false, verified: false, applicable, score: 0, maxScore: applicable ? 10 : 0, mode: "own", status: applicable ? "Not verified" : "Not required", feedback: applicable ? [message || "Connect LinkedIn to verify professional identity and calculate this score."] : [], strengths: [], checks: [] }; }
@@ -70,9 +111,11 @@
             finalResult.githubOnlyProjects = githubResult.analysis.githubOnlyProjects || [];
             finalResult.projectMatches = githubResult.analysis.projectMatches || [];
             finalResult = synchronizeGitHubScore(finalResult, githubResult.analysis);
+            finalResult = applyGitHubProjectEvidence(finalResult, githubResult.analysis, policy, candidate);
         } else {
             finalResult.githubAnalysis = { available: false, verified: false, applicable: githubApplicable, score: 0, maxScore: Number(finalResult.careerSectionMax?.github) || 0, feedback: githubApplicable ? [githubResult.error?.message || "Live GitHub verification was unavailable."] : [], strengths: [], metrics: { username: candidate.github || "" }, projectMatches: [], githubOnlyProjects: [] };
             finalResult = synchronizeGitHubScore(finalResult, finalResult.githubAnalysis);
+            finalResult = applyGitHubProjectEvidence(finalResult, finalResult.githubAnalysis, policy, candidate);
         }
         window.linkedinEvidence = linkedinEvidence;
         finalResult = applyLinkedInAdaptiveScore(finalResult, linkedinEvidence);
