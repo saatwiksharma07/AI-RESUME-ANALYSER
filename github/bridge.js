@@ -1,5 +1,5 @@
 // ============================================
-// GO RESUME — GITHUB + LINKEDIN ANALYSIS BRIDGE V20
+// GO RESUME — GITHUB + LINKEDIN ANALYSIS BRIDGE V21
 // ============================================
 (function installExternalAnalysisBridge() {
     let analyzerPromise = null;
@@ -39,12 +39,12 @@
         if (!verified) { badge.style.background = "rgba(251,191,36,.10)"; badge.style.borderColor = "rgba(251,191,36,.20)"; }
     }
     function loadAnalyzer() {
-        if (typeof window.analyzeGitHubProfile === "function" && typeof window.applyGitHubAnalysisToATSResult === "function") return Promise.resolve();
+        if (typeof window.analyzeGitHubProfileV7 === "function") return Promise.resolve();
         if (analyzerPromise) return analyzerPromise;
         analyzerPromise = new Promise((resolve, reject) => {
-            const existing = document.querySelector('script[data-github-analyzer="true"]');
-            if (existing) { if (typeof window.analyzeGitHubProfile === "function") return resolve(); existing.addEventListener("load", resolve, { once: true }); existing.addEventListener("error", () => reject(new Error("GitHub analyzer could not be loaded.")), { once: true }); return; }
-            const script = document.createElement("script"); script.src = "../github/analyzer-v6.js?v=13"; script.async = true; script.dataset.githubAnalyzer = "true"; script.onload = resolve; script.onerror = () => reject(new Error("GitHub analyzer could not be loaded.")); document.head.appendChild(script);
+            const existing = document.querySelector('script[data-github-analyzer-v7="true"]');
+            if (existing) { if (typeof window.analyzeGitHubProfileV7 === "function") return resolve(); existing.addEventListener("load", resolve, { once: true }); existing.addEventListener("error", () => reject(new Error("GitHub V7 analyzer could not be loaded.")), { once: true }); return; }
+            const script = document.createElement("script"); script.src = "../github/analyzer-v7.js?v=1"; script.async = true; script.dataset.githubAnalyzerV7 = "true"; script.onload = resolve; script.onerror = () => reject(new Error("GitHub V7 analyzer could not be loaded.")); document.head.appendChild(script);
         }); return analyzerPromise;
     }
     function getLinkedInFallback(message, applicable = true) { return { available: false, verified: false, applicable, score: 0, maxScore: applicable ? 10 : 0, mode: "own", status: applicable ? "Not verified" : "Not required", feedback: applicable ? [message || "Connect LinkedIn to verify professional identity and calculate this score."] : [], strengths: [], checks: [] }; }
@@ -54,8 +54,8 @@
         try { return await withTimeout(window.fetchLinkedInEvidence(candidate), 3500, "LinkedIn verification"); } catch (error) { return getLinkedInFallback(error.message || "LinkedIn verification was unavailable."); }
     }
     async function getGitHubAnalysis(candidate, policy) {
-        if (!isGitHubApplicable(policy)) return { analysis: { available: false, verified: false, applicable: false, score: 0, maxScore: 0, feedback: [], strengths: [], metrics: {}, projectMatches: [] }, error: null };
-        try { await withTimeout(loadAnalyzer(), 3000, "GitHub analyzer loading"); if (typeof window.analyzeGitHubProfile !== "function" || typeof window.applyGitHubAnalysisToATSResult !== "function") throw new Error("GitHub analyzer API is unavailable."); const analysis = await withTimeout(window.analyzeGitHubProfile(candidate.github || "", candidate), 8500, "GitHub verification"); analysis.applicable = true; return { analysis, error: null }; } catch (error) { return { analysis: null, error }; }
+        if (!isGitHubApplicable(policy)) return { analysis: { available: false, verified: false, applicable: false, score: 0, maxScore: 0, feedback: [], strengths: [], metrics: {}, projectMatches: [], githubOnlyProjects: [] }, error: null };
+        try { await withTimeout(loadAnalyzer(), 3000, "GitHub V7 analyzer loading"); if (typeof window.analyzeGitHubProfileV7 !== "function") throw new Error("GitHub V7 analyzer API is unavailable."); const analysis = await withTimeout(window.analyzeGitHubProfileV7(candidate.github || "", candidate), 10000, "GitHub verification"); analysis.applicable = true; return { analysis, error: null }; } catch (error) { return { analysis: null, error }; }
     }
     window.calculateFullATSScoreAsync = async function (resume) {
         const candidate = resume || {}; if (typeof window.calculateFullATSScore !== "function") throw new Error("ATS scoring engine is not loaded.");
@@ -65,10 +65,13 @@
         setStage("Checking profile relevance", `Detected career profile: ${policy.label || policy.type || "General Professional"}.`); await nextFrame();
         const [githubResult, linkedinEvidence] = await Promise.all([getGitHubAnalysis(candidate, policy), getLinkedInEvidence(candidate, policy)]);
         if (githubResult.analysis) {
-            if (githubApplicable && githubResult.analysis.applicable !== false) { setStage("Verifying projects", "Matching resume projects with public GitHub evidence..."); await nextFrame(); finalResult = window.applyGitHubAnalysisToATSResult(finalResult, githubResult.analysis); finalResult = synchronizeGitHubScore(finalResult, githubResult.analysis); }
-            else { finalResult.githubAnalysis = githubResult.analysis; finalResult = synchronizeGitHubScore(finalResult, finalResult.githubAnalysis); }
+            setStage("Verifying GitHub evidence", "Matching resume projects and skills with public GitHub evidence..."); await nextFrame();
+            finalResult.githubAnalysis = githubResult.analysis;
+            finalResult.githubOnlyProjects = githubResult.analysis.githubOnlyProjects || [];
+            finalResult.projectMatches = githubResult.analysis.projectMatches || [];
+            finalResult = synchronizeGitHubScore(finalResult, githubResult.analysis);
         } else {
-            finalResult.githubAnalysis = { available: false, verified: false, applicable: githubApplicable, score: 0, maxScore: Number(finalResult.careerSectionMax?.github) || 0, feedback: githubApplicable ? [githubResult.error?.message || "Live GitHub verification was unavailable."] : [], strengths: [], metrics: { username: candidate.github || "" }, projectMatches: [] };
+            finalResult.githubAnalysis = { available: false, verified: false, applicable: githubApplicable, score: 0, maxScore: Number(finalResult.careerSectionMax?.github) || 0, feedback: githubApplicable ? [githubResult.error?.message || "Live GitHub verification was unavailable."] : [], strengths: [], metrics: { username: candidate.github || "" }, projectMatches: [], githubOnlyProjects: [] };
             finalResult = synchronizeGitHubScore(finalResult, finalResult.githubAnalysis);
         }
         window.linkedinEvidence = linkedinEvidence;
