@@ -70,7 +70,7 @@ function extractResumeData() {
 
 async function runCareerIntelligence() {
     window.goResumeAnalysisProgress("Career Intelligence", "Running the trained career-role model against your resume signals...");
-    const response = await fetch("/api/ml/predict.js", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ resume: { summary: resumeData.summary, skills: resumeData.skills, experience: resumeData.experience, projects: resumeData.projects, education: resumeData.education, certifications: resumeData.certifications, achievements: resumeData.achievements, positions: resumeData.positions, languages: resumeData.languages } }) });
+    const response = await fetch("/api/ml/career-intelligence", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ resume: { summary: resumeData.summary, skills: resumeData.skills, experience: resumeData.experience, projects: resumeData.projects, education: resumeData.education, certifications: resumeData.certifications, achievements: resumeData.achievements, positions: resumeData.positions, languages: resumeData.languages } }) });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(payload.detail || payload.error || "Career Intelligence is temporarily unavailable.");
     return payload;
