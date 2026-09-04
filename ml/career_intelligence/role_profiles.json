@@ -1,21 +1,21 @@
 {
-  "version": "1.1.0",
+  "version": "2.0.0",
   "roles": {
-    "Software Engineer": {"required":["python","java","javascript","sql","git","rest api","data structures","algorithms"],"preferred":["docker","testing","ci cd","spring boot","node.js","postgresql"]},
-    "Data Analyst": {"required":["sql","excel","python","pandas","statistics","data visualization"],"preferred":["tableau","power bi","numpy","mysql","kpi","business intelligence"]},
-    "Data Scientist": {"required":["python","pandas","numpy","statistics","machine learning","scikit-learn","model evaluation"],"preferred":["sql","tensorflow","pytorch","nlp","feature engineering","jupyter"]},
-    "ML Engineer": {"required":["python","machine learning","pytorch","tensorflow","model deployment","docker","apis"],"preferred":["kubernetes","mlops","scikit-learn","fastapi","aws","model serving"]},
-    "Frontend Developer": {"required":["html","css","javascript","react","typescript","responsive design","git"],"preferred":["next.js","tailwind","accessibility","testing","vue","angular"]},
-    "Backend Developer": {"required":["node.js","rest api","sql","databases","authentication","git","docker"],"preferred":["express","postgresql","mongodb","redis","python","microservices"]},
-    "DevOps Engineer": {"required":["linux","docker","kubernetes","terraform","ci cd","cloud","monitoring"],"preferred":["aws","azure","jenkins","ansible","prometheus","grafana"]},
-    "UI/UX Designer": {"required":["figma","wireframes","prototyping","user research","usability testing","design systems","typography"],"preferred":["accessibility","user flows","information architecture","personas","visual design","interaction design"]},
-    "Product Manager": {"required":["product strategy","roadmap","user stories","agile","stakeholder management","product requirements","analytics"],"preferred":["jira","scrum","customer discovery","market research","experiments","kpi"]},
+    "Software Engineer": {"required":["python","java","javascript","sql","git","rest api","data structures","algorithms"],"preferred":["docker","testing","ci cd","spring boot","node.js","postgresql","cloud","system design"]},
+    "Data Analyst": {"required":["sql","excel","python","pandas","statistics","data visualization"],"preferred":["tableau","power bi","numpy","mysql","kpi","business intelligence","forecasting"]},
+    "Data Scientist": {"required":["python","pandas","numpy","statistics","machine learning","scikit-learn","model evaluation"],"preferred":["sql","tensorflow","pytorch","nlp","feature engineering","jupyter","data visualization"]},
+    "ML Engineer": {"required":["python","machine learning","pytorch","tensorflow","model deployment","docker","apis"],"preferred":["kubernetes","mlops","scikit-learn","fastapi","aws","model serving","rag"]},
+    "Frontend Developer": {"required":["html","css","javascript","react","typescript","responsive design","git"],"preferred":["next.js","tailwind","accessibility","testing","vue","angular","ui"]},
+    "Backend Developer": {"required":["node.js","rest api","sql","databases","authentication","git","docker"],"preferred":["express","postgresql","mongodb","redis","python","microservices","cloud"]},
+    "DevOps Engineer": {"required":["linux","docker","kubernetes","terraform","ci cd","cloud","monitoring"],"preferred":["aws","azure","jenkins","ansible","prometheus","grafana","sre"]},
+    "UI/UX Designer": {"required":["figma","wireframes","prototyping","user research","usability testing","design systems","typography"],"preferred":["accessibility","user flows","information architecture","personas","visual design","interaction design","adobe"]},
+    "Product Manager": {"required":["product strategy","roadmap","user stories","agile","stakeholder management","product requirements","analytics"],"preferred":["jira","scrum","customer discovery","market research","experiments","kpi","go-to-market","user research"]},
     "Cybersecurity Analyst": {"required":["networking","linux","siem","incident response","threat detection","vulnerability assessment","security monitoring"],"preferred":["splunk","wireshark","nmap","penetration testing","threat intelligence","kali linux"]},
-    "Business Analyst": {"required":["business analysis","requirements","stakeholder management","process improvement","data analysis","excel","communication"],"preferred":["sql","power bi","tableau","kpi","business intelligence","process mapping"]},
-    "Management Consultant": {"required":["strategy","market research","business analysis","problem solving","stakeholder management","financial analysis","communication"],"preferred":["consulting","growth strategy","benchmarking","due diligence","presentation","excel"]},
-    "Marketing Specialist": {"required":["marketing","market research","content strategy","digital marketing","communication","analytics","campaigns"],"preferred":["seo","social media","google analytics","branding","email marketing","copywriting"]},
-    "HR Specialist": {"required":["human resources","recruitment","talent acquisition","employee relations","communication","performance management","hr operations"],"preferred":["onboarding","training","payroll","hr analytics","workday","labor law"]},
-    "Culinary Professional": {"required":["culinary","cooking","food safety","kitchen operations","food preparation","menu planning","sanitation"],"preferred":["baking","pastry","catering","restaurant operations","inventory","food cost"]},
-    "Hospitality Manager": {"required":["hospitality","hotel operations","guest service","team management","customer service","operations","communication"],"preferred":["front office","food and beverage","event management","revenue management","reservations","hotel management"]}
+    "Business Analyst": {"required":["business analysis","requirements","stakeholder management","process improvement","data analysis","excel","communication"],"preferred":["sql","power bi","tableau","kpi","business intelligence","process mapping","financial analysis","presentation"]},
+    "Management Consultant": {"required":["strategy","market research","business analysis","problem solving","stakeholder management","financial analysis","communication"],"preferred":["consulting","growth strategy","benchmarking","due diligence","presentation","excel","go-to-market","business development"]},
+    "Marketing Specialist": {"required":["marketing","market research","content strategy","digital marketing","communication","analytics","campaigns"],"preferred":["seo","social media","google analytics","branding","email marketing","copywriting","customer insights"]},
+    "HR Specialist": {"required":["human resources","recruitment","talent acquisition","employee relations","communication","performance management","hr operations"],"preferred":["onboarding","training","payroll","hr analytics","workday","labor law","stakeholder management"]},
+    "Culinary Professional": {"required":["culinary","cooking","food safety","kitchen operations","food preparation","menu planning","sanitation"],"preferred":["baking","pastry","catering","restaurant operations","inventory","food cost","customer service"]},
+    "Hospitality Manager": {"required":["hospitality","hotel operations","guest service","team management","customer service","operations","communication"],"preferred":["front office","food and beverage","event management","revenue management","reservations","hotel management","guest experience"]}
   }
 }
