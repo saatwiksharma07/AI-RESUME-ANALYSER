@@ -1,5 +1,5 @@
 // ============================================
-// GO RESUME — GITHUB + LINKEDIN ANALYSIS BRIDGE V19
+// GO RESUME — GITHUB + LINKEDIN ANALYSIS BRIDGE V20
 // ============================================
 (function installExternalAnalysisBridge() {
     let analyzerPromise = null;
@@ -8,6 +8,8 @@
     function withTimeout(promise, ms, label) { let timer; const timeout = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`${label} took too long and was skipped for this run.`)), ms); }); return Promise.race([Promise.resolve(promise), timeout]).finally(() => clearTimeout(timer)); }
     function scoreGrade(score) { if (score >= 90) return "A+"; if (score >= 85) return "A"; if (score >= 75) return "B"; if (score >= 65) return "C"; if (score >= 50) return "D"; return "F"; }
     function scoreStatus(score) { if (score >= 90) return "Excellent"; if (score >= 80) return "Very Good"; if (score >= 70) return "Good"; if (score >= 60) return "Needs Improvement"; return "Needs Major Improvement"; }
+    function isGitHubApplicable(policy) { return Number(policy?.sections?.github) > 0 || policy?.applicability?.github === "high" || policy?.applicability?.github === "medium"; }
+    function isLinkedInApplicable(policy) { return Number(policy?.sections?.linkedin) > 0 || ["high", "medium", "optional"].includes(policy?.applicability?.linkedin); }
     function recalculateCareerScore(result) {
         const sections = result.careerSections || {};
         const max = result.careerSectionMax || result.careerProfileResult?.sectionMax || {};
@@ -24,8 +26,7 @@
         result.githubAnalysis = githubAnalysis; return result;
     }
     function applyLinkedInAdaptiveScore(result, evidence) {
-        const max = Number(result.careerSectionMax?.linkedin) || 0;
-        const sections = result.careerSections || result.careerProfileResult?.sections;
+        const max = Number(result.careerSectionMax?.linkedin) || 0; const sections = result.careerSections || result.careerProfileResult?.sections;
         result.linkedinAnalysis = evidence;
         if (!sections || max <= 0) return result;
         sections.linkedin = Math.max(0, Math.min(max, Math.round(Number(evidence?.score) || 0)));
@@ -47,30 +48,36 @@
         }); return analyzerPromise;
     }
     function getLinkedInFallback(message, applicable = true) { return { available: false, verified: false, applicable, score: 0, maxScore: applicable ? 10 : 0, mode: "own", status: applicable ? "Not verified" : "Not required", feedback: applicable ? [message || "Connect LinkedIn to verify professional identity and calculate this score."] : [], strengths: [], checks: [] }; }
-    async function getLinkedInEvidence(candidate, policy) { if (!policy.linkedin) return getLinkedInFallback("", false); if (typeof window.fetchLinkedInEvidence !== "function") return getLinkedInFallback("LinkedIn evidence engine is unavailable."); try { return await withTimeout(window.fetchLinkedInEvidence(candidate), 3500, "LinkedIn verification"); } catch (error) { return getLinkedInFallback(error.message || "LinkedIn verification was unavailable."); } }
+    async function getLinkedInEvidence(candidate, policy) {
+        if (!isLinkedInApplicable(policy)) return getLinkedInFallback("", false);
+        if (typeof window.fetchLinkedInEvidence !== "function") return getLinkedInFallback("LinkedIn evidence engine is unavailable.");
+        try { return await withTimeout(window.fetchLinkedInEvidence(candidate), 3500, "LinkedIn verification"); } catch (error) { return getLinkedInFallback(error.message || "LinkedIn verification was unavailable."); }
+    }
     async function getGitHubAnalysis(candidate, policy) {
-        if (!policy.github) return { analysis: { available: false, verified: false, applicable: false, score: 0, maxScore: 0, feedback: [], strengths: [], metrics: {}, projectMatches: [] }, error: null };
+        if (!isGitHubApplicable(policy)) return { analysis: { available: false, verified: false, applicable: false, score: 0, maxScore: 0, feedback: [], strengths: [], metrics: {}, projectMatches: [] }, error: null };
         try { await withTimeout(loadAnalyzer(), 3000, "GitHub analyzer loading"); if (typeof window.analyzeGitHubProfile !== "function" || typeof window.applyGitHubAnalysisToATSResult !== "function") throw new Error("GitHub analyzer API is unavailable."); const analysis = await withTimeout(window.analyzeGitHubProfile(candidate.github || "", candidate), 8500, "GitHub verification"); analysis.applicable = true; return { analysis, error: null }; } catch (error) { return { analysis: null, error }; }
     }
     window.calculateFullATSScoreAsync = async function (resume) {
         const candidate = resume || {}; if (typeof window.calculateFullATSScore !== "function") throw new Error("ATS scoring engine is not loaded.");
         setStage("Preparing analysis", "Calculating the resume scores..."); await nextFrame();
-        let finalResult = window.calculateFullATSScore(candidate); const policy = finalResult.profile || window.detectResumeProfile?.(candidate) || { github: true, linkedin: true };
+        let finalResult = window.calculateFullATSScore(candidate); const policy = finalResult.profile || window.detectResumeProfile?.(candidate) || { sections: { github: 3, linkedin: 2 }, applicability: { github: "high", linkedin: "medium" } };
+        const githubApplicable = isGitHubApplicable(policy); const linkedinApplicable = isLinkedInApplicable(policy);
         setStage("Checking profile relevance", `Detected career profile: ${policy.label || policy.type || "General Professional"}.`); await nextFrame();
         const [githubResult, linkedinEvidence] = await Promise.all([getGitHubAnalysis(candidate, policy), getLinkedInEvidence(candidate, policy)]);
         if (githubResult.analysis) {
-            if (policy.github && githubResult.analysis.applicable !== false) { setStage("Verifying projects", "Matching resume projects with public GitHub evidence..."); await nextFrame(); finalResult = window.applyGitHubAnalysisToATSResult(finalResult, githubResult.analysis); finalResult = synchronizeGitHubScore(finalResult, githubResult.analysis); }
+            if (githubApplicable && githubResult.analysis.applicable !== false) { setStage("Verifying projects", "Matching resume projects with public GitHub evidence..."); await nextFrame(); finalResult = window.applyGitHubAnalysisToATSResult(finalResult, githubResult.analysis); finalResult = synchronizeGitHubScore(finalResult, githubResult.analysis); }
             else { finalResult.githubAnalysis = githubResult.analysis; finalResult = synchronizeGitHubScore(finalResult, finalResult.githubAnalysis); }
         } else {
-            finalResult.githubAnalysis = { available: false, verified: false, applicable: Boolean(policy.github), score: 0, maxScore: Number(finalResult.careerSectionMax?.github) || 0, feedback: policy.github ? [githubResult.error?.message || "Live GitHub verification was unavailable."] : [], strengths: [], metrics: { username: candidate.github || "" }, projectMatches: [] };
+            finalResult.githubAnalysis = { available: false, verified: false, applicable: githubApplicable, score: 0, maxScore: Number(finalResult.careerSectionMax?.github) || 0, feedback: githubApplicable ? [githubResult.error?.message || "Live GitHub verification was unavailable."] : [], strengths: [], metrics: { username: candidate.github || "" }, projectMatches: [] };
             finalResult = synchronizeGitHubScore(finalResult, finalResult.githubAnalysis);
         }
         window.linkedinEvidence = linkedinEvidence;
         finalResult = applyLinkedInAdaptiveScore(finalResult, linkedinEvidence);
         finalResult.externalEvidenceComplete = true;
+        finalResult.externalEvidenceChecks = { github: { applicable: githubApplicable, checked: githubApplicable }, linkedin: { applicable: linkedinApplicable, checked: linkedinApplicable } };
         setStage("Finalizing report", "Preparing your final results..."); window.latestATSResult = finalResult; await nextFrame();
         if (typeof window.renderGoResumeReport === "function") { window.renderGoResumeReport(finalResult); updateGitHubBadge(); }
-        if (policy.linkedin && typeof window.renderLinkedInEvidenceReport === "function") window.renderLinkedInEvidenceReport();
+        if (linkedinApplicable && typeof window.renderLinkedInEvidenceReport === "function") window.renderLinkedInEvidenceReport();
         window.dispatchEvent(new Event("goResumeExternalAnalysisReady")); return finalResult;
     };
     window.waitForGitHubAnalyzer = loadAnalyzer;
