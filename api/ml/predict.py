@@ -13,36 +13,9 @@ ROLE_PROFILES=json.loads((BASE/"ml"/"career_intelligence"/"role_profiles.json").
 SESSION_COOKIE="go_resume_session"
 TEMPERATURE=10.0
 ALIASES={
- "business analysis":["business analysis","business analyst","business case","case study"],
- "requirements":["requirements","requirement gathering","requirements gathering","client requirements"],
- "process improvement":["process improvement","streamlined","streamlined process","automated the process","operating procedures"],
- "data analysis":["data analysis","data analytics","analyzed","analysis","analyst"],
- "financial analysis":["financial analysis","financial","finance","cashflow","cash flow","balance sheet","profitability","revenue"],
- "strategy":["strategy","strategized","strategic","go-to-market","go to market","growth strategy"],
- "market research":["market research","market potential","primary and secondary research","secondary research"],
- "problem solving":["problem solving","problem-solving","case","restructured","solving"],
- "communication":["communication","client facing","client-facing","public relations","publications","presentation","presentations"],
- "stakeholder management":["stakeholder","stakeholders","client","vendors","top management"],
- "excel":["excel","ms office","microsoft excel"],"power bi":["power bi","powerbi"],
- "business intelligence":["business intelligence","power bi","business insights"],
- "analytics":["analytics","analysis","analyzed","forecasted","forecasting"],
- "product requirements":["product requirements","product features","product development"],
- "product strategy":["product strategy","go-to-market","go to market","product development"],
- "customer discovery":["customer sentiments","customer research","customer discovery"],
- "kpi":["kpi","performance","growth","output"],"consulting":["consulting","consultant","live case","case for","client-facing"],
- "benchmarking":["benchmark","benchmarks","benchmarking"],"growth strategy":["growth","growth potential","growth strategy"],
- "due diligence":["due diligence","research","analysis"],"project management":["project management","projects","team administration","managed","coordinated"],
- "leadership":["led a team","vice-president","vice president","president","headed","co-founder","co founded"],
- "business development":["business development","entrepreneurial opportunities","partnerships","fundraising"],
- "operations":["operations","operating procedures","team administration"],"marketing":["marketing","marketing campaigns","campaigns"],
- "campaigns":["campaign","campaigns"],"human resources":["human resources","human resource","hr"],"recruitment":["recruitment","hiring","talent acquisition"],
- "python":["python"],"java":["java"],"javascript":["javascript"],"typescript":["typescript"],"sql":["sql"],"react":["react"],"node.js":["node.js","nodejs"],"fastapi":["fastapi"],
- "machine learning":["machine learning","ml"],"pytorch":["pytorch"],"tensorflow":["tensorflow"],"llm":["llm","llms","large language model"],"rag":["rag","retrieval augmented generation","retrieval-augmented generation"],"docker":["docker"],"git":["git","github"],"aws":["aws"],"azure":["azure"],
- "figma":["figma"],"user research":["user research"],"prototyping":["prototyping","prototype"],"adobe":["adobe","photoshop","illustrator"],
- "culinary":["culinary","cooking","cook","chef"],"food safety":["food safety","sanitation","haccp"],"kitchen operations":["kitchen operations","kitchen","restaurant operations"],"food preparation":["food preparation"],"hospitality":["hospitality","hotel","guest service","restaurant"],"customer service":["customer service","guest service"]
-}
-def tokenize(text:str)->list[str]: return re.findall(r"[a-z][a-z0-9+#.-]*",str(text).lower())
-def normalize(text:str)->str:
+ "business analysis":["business analysis","business analyst","business case","case study"],"requirements":["requirements","requirement gathering","requirements gathering","client requirements"],"process improvement":["process improvement","streamlined","streamlined process","automated the process","operating procedures"],"data analysis":["data analysis","data analytics","analyzed","analysis","analyst"],"financial analysis":["financial analysis","financial","finance","cashflow","cash flow","balance sheet","profitability","revenue"],"strategy":["strategy","strategized","strategic","go-to-market","go to market","growth strategy"],"market research":["market research","market potential","primary and secondary research","secondary research"],"problem solving":["problem solving","problem-solving","case","restructured","solving"],"communication":["communication","client facing","client-facing","public relations","publications","presentation","presentations"],"stakeholder management":["stakeholder","stakeholders","client","vendors","top management"],"excel":["excel","ms office","microsoft excel"],"power bi":["power bi","powerbi"],"business intelligence":["business intelligence","power bi","business insights"],"analytics":["analytics","analysis","analyzed","forecasted","forecasting"],"product requirements":["product requirements","product features","product development"],"product strategy":["product strategy","go-to-market","go to market","product development"],"customer discovery":["customer sentiments","customer research","customer discovery"],"kpi":["kpi","performance","growth","output"],"consulting":["consulting","consultant","live case","case for","client-facing"],"benchmarking":["benchmark","benchmarks","benchmarking"],"growth strategy":["growth","growth potential","growth strategy"],"due diligence":["due diligence","research","analysis"],"project management":["project management","projects","team administration","managed","coordinated"],"leadership":["led a team","vice-president","vice president","president","headed","co-founder","co founded"],"business development":["business development","entrepreneurial opportunities","partnerships","fundraising"],"operations":["operations","operating procedures","team administration"],"marketing":["marketing","marketing campaigns","campaigns"],"campaigns":["campaign","campaigns"],"human resources":["human resources","human resource","hr"],"recruitment":["recruitment","hiring","talent acquisition"],"python":["python"],"java":["java"],"javascript":["javascript"],"typescript":["typescript"],"sql":["sql"],"react":["react"],"node.js":["node.js","nodejs"],"fastapi":["fastapi"],"machine learning":["machine learning","ml"],"pytorch":["pytorch"],"tensorflow":["tensorflow"],"llm":["llm","llms","large language model"],"rag":["rag","retrieval augmented generation","retrieval-augmented generation"],"docker":["docker"],"git":["git","github"],"aws":["aws"],"azure":["azure"],"figma":["figma"],"user research":["user research"],"prototyping":["prototyping","prototype"],"adobe":["adobe","photoshop","illustrator"],"culinary":["culinary","cooking","cook","chef"],"food safety":["food safety","sanitation","haccp"],"kitchen operations":["kitchen operations","kitchen","restaurant operations"],"food preparation":["food preparation"],"hospitality":["hospitality","hotel","guest service","restaurant"],"customer service":["customer service","guest service"]}
+def tokenize(text):return re.findall(r"[a-z][a-z0-9+#.-]*",str(text).lower())
+def normalize(text):
  v=str(text or "").lower().replace("nodejs","node.js").replace("nextjs","next.js").replace("scikit learn","scikit-learn")
  return re.sub(r"\s+"," ",re.sub(r"[^a-z0-9+#./%\-]+"," ",v)).strip()
 def flatten(value,depth=0):
@@ -72,38 +45,29 @@ def authenticated(request):
  req=urllib.request.Request(f"{base}/rest/v1/auth_sessions?{query}",headers={"apikey":key,"Accept":"application/json"})
  if not key.startswith("sb_secret_"):req.add_header("Authorization",f"Bearer {key}")
  try:
-  with urllib.request.urlopen(req,timeout=5) as response:return bool(json.loads(response.read().decode()) and json.loads(response.read().decode())[0].get("user_id"))
- except Exception:
-  try:
-   with urllib.request.urlopen(req,timeout=5) as response:
-    rows=json.loads(response.read().decode());return bool(rows and rows[0].get("user_id"))
-  except Exception:return False
+  with urllib.request.urlopen(req,timeout=5) as response:
+   rows=json.loads(response.read().decode());return bool(rows and rows[0].get("user_id"))
+ except Exception:return False
 
 def evidence_coverage(role,text):
- p=ROLE_PROFILES.get(role,{}) ; tokens=set(tokenize(text));norm=normalize(text)
- req=p.get("required",[]);pref=p.get("preferred",[])
+ p=ROLE_PROFILES.get(role,{}) ;tokens=set(tokenize(text));norm=normalize(text);req=p.get("required",[]);pref=p.get("preferred",[])
  mr=[s for s in req if skill_present(s,norm,tokens)];mp=[s for s in pref if skill_present(s,norm,tokens)]
  return {"matchedRequired":mr,"missingRequired":[s for s in req if s not in mr],"matchedPreferred":mp,"missingPreferred":[s for s in pref if s not in mp],"requiredCoverage":round(len(mr)/len(req)*100,1) if req else 100,"preferredCoverage":round(len(mp)/len(pref)*100,1) if pref else 100}
 def predict_roles(text,top_k=3):
  tokens=set(tokenize(text));norm=normalize(text);scores={}
  for role in MODEL["classes"]:
   s=math.log(max(float(MODEL["class_priors"].get(role,.0001)),1e-12));s+=sum(float(MODEL["weights"].get(role,{}).get(t,0)) for t in tokens);scores[role]=s
- max_score=max(scores.values());raw={r:math.exp((s-max_score)/TEMPERATURE) for r,s in scores.items()};total=sum(raw.values()) or 1
- ml={r:raw[r]/total for r in scores}
- evidence={r:evidence_coverage(r,norm) for r in scores}
- blended={r:ml[r]*.65+(evidence[r]["requiredCoverage"]/100)*.25+(evidence[r]["preferredCoverage"]/100)*.10 for r in scores}
- btotal=sum(blended.values()) or 1
- return sorted(({"role":r,"confidence":round(blended[r]/btotal*100,2)} for r in scores),key=lambda x:x["confidence"],reverse=True)[:top_k],evidence
-
+ mx=max(scores.values());raw={r:math.exp((s-mx)/TEMPERATURE) for r,s in scores.items()};total=sum(raw) or 1;ml={r:raw[r]/total for r in scores};evidence={r:evidence_coverage(r,norm) for r in scores}
+ blended={r:ml[r]*.65+(evidence[r]["requiredCoverage"]/100)*.25+(evidence[r]["preferredCoverage"]/100)*.10 for r in scores};bt=sum(blended) or 1
+ return sorted(({"role":r,"confidence":round(blended[r]/bt*100,2)} for r in scores),key=lambda x:x["confidence"],reverse=True)[:top_k]
 def role_fit(role,text):
- c=evidence_coverage(role,text);req=len(ROLE_PROFILES.get(role,{}).get("required",[]));pref=len(ROLE_PROFILES.get(role,{}).get("preferred",[]))
+ c=evidence_coverage(role,text);p=ROLE_PROFILES.get(role,{})
  fit=round(c["requiredCoverage"]*.75+c["preferredCoverage"]*.25,1)
- return {"careerFit":fit,"matchedSkills":c["matchedRequired"]+c["matchedPreferred"],"missingSkills":c["missingRequired"],"recommendedSkills":(c["missingRequired"][:4]+c["missingPreferred"][:2]),"requiredCoverage":c["requiredCoverage"],"preferredCoverage":c["preferredCoverage"],"fitBreakdown":{"requiredWeight":75,"preferredWeight":25,"requiredCount":req,"preferredCount":pref}}
+ return {"careerFit":fit,"matchedSkills":c["matchedRequired"]+c["matchedPreferred"],"missingSkills":c["missingRequired"],"recommendedSkills":c["missingRequired"][:4]+c["missingPreferred"][:2],"requiredCoverage":c["requiredCoverage"],"preferredCoverage":c["preferredCoverage"],"fitBreakdown":{"requiredWeight":75,"preferredWeight":25,"requiredCount":len(p.get("required",[])),"preferredCount":len(p.get("preferred",[]))}}
 def build_predictions(text):
- predictions,evidence=predict_roles(text)
- for p in predictions:p.update(role_fit(p["role"],text));p["evidenceStrength"]=round((p["requiredCoverage"]*.75+p["preferredCoverage"]*.25),1)
+ predictions=predict_roles(text)
+ for p in predictions:p.update(role_fit(p["role"],text));p["evidenceStrength"]=p["careerFit"]
  return predictions
-
 def response(handler,status,body):
  payload=json.dumps(body).encode();handler.send_response(status);handler.send_header("Content-Type","application/json; charset=utf-8");handler.send_header("Cache-Control","no-store");handler.end_headers();handler.wfile.write(payload)
 class handler(BaseHTTPRequestHandler):
