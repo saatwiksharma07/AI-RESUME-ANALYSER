@@ -5,6 +5,18 @@
         "ml/career_intelligence/model.json",
         "ml/career_intelligence/role_profiles.json"
       ]
+    },
+    "api/ml/predict.js": {
+      "includeFiles": [
+        "ml/career_intelligence/model.json",
+        "ml/career_intelligence/role_profiles.json"
+      ]
+    },
+    "api/ml/career-intelligence.js": {
+      "includeFiles": [
+        "ml/career_intelligence/model.json",
+        "ml/career_intelligence/role_profiles.json"
+      ]
     }
   },
   "headers": [
