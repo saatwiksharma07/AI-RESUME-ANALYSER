@@ -4,8 +4,8 @@
 
 const PARSER = { SECTION_TOLERANCE: 2, MAX_NAME_LINES: 8, MIN_PHONE_DIGITS: 10, MAX_PHONE_DIGITS: 15 };
 
-// Broad, career-neutral section vocabulary. A resume does not need to use
-// the exact word "Projects" or "Skills" for GO RESUME to recognize it.
+// Career-neutral section vocabulary. Aliases intentionally include common
+// compound headings found in real student and professional resumes.
 const SECTION_HEADINGS = {
     summary: ["summary","professional summary","profile","professional profile","career objective","career summary","objective","about me","about"],
     education: ["education","educational qualifications","academic qualifications","academic background","educational background","qualifications","qualification","academic details"],
@@ -13,10 +13,10 @@ const SECTION_HEADINGS = {
     skills: ["skills","technical skills","key skills","core skills","core competencies","competencies","skills & expertise","skills and expertise","areas of expertise","area of expertise","technical proficiency","technical proficiencies","professional skills","key competencies","expertise","tools & technologies","tools and technologies","technical competencies"],
     projects: ["projects","selected projects","academic projects","academic project","personal projects","professional projects","key projects","major projects","project experience","project work"],
     certifications: ["certifications","certificates","certification","licenses","licences","professional certifications","courses & certifications","courses and certifications","achievements & certifications","achievements and certifications","awards & certifications","awards and certifications"],
-    achievements: ["achievements","awards","honors","honours","awards and achievements","personal awards & achievements","team awards & achievements","achievements & certifications","achievements and certifications","accomplishments","recognition"],
+    achievements: ["achievements","awards","honors","honours","awards and achievements","personal awards & achievements","personal awards and achievements","team awards & achievements","team awards and achievements","achievements & certifications","achievements and certifications","accomplishments","recognition"],
     positions: ["positions of responsibility","position of responsibility","positions of responsibility & leadership","positions of responsibility and leadership","leadership","leadership experience","leadership roles","positions","responsibilities"],
     languages: ["languages","language","languages known","language proficiency"],
-    interests: ["interests","hobbies","other interests and activities","activities","extra curricular activities","extracurricular activities","co-curricular activities"]
+    interests: ["interests","hobbies","other interests and activities","other interests & activities","activities","extra curricular activities","extracurricular activities","co-curricular activities"]
 };
 
 const ALL_SECTION_HEADINGS = Object.values(SECTION_HEADINGS).flat();
@@ -28,34 +28,90 @@ function reconstructPdfLines(items){
 }
 function cleanResumeText(text){return String(text||"").replace(/\r/g,"").replace(/[ \t]+/g," ").replace(/\n{3,}/g,"\n\n").trim();}
 function normalizeResumeLines(text){return cleanResumeText(text).split("\n").map(line=>line.replace(/\s+/g," ").trim()).filter(Boolean);}
-function normalizeHeading(line){return String(line||"").toLowerCase().replace(/^[\s:|•●▪◦\-_=]+/g,"").replace(/[:|•\-_=]+/g," ").replace(/\s+/g," ").trim();}
+
+function normalizeHeading(line){
+    return String(line||"")
+        .toLowerCase()
+        .replace(/^[\s:|•●▪◦\-_=]+/g,"")
+        .replace(/[&]/g," and ")
+        .replace(/[:|•\-_=]+/g," ")
+        .replace(/\s+/g," ")
+        .trim();
+}
+
+// Prefer the most specific/longest heading. This prevents a heading such as
+// "AWARDS AND ACHIEVEMENTS" from being incorrectly matched as just "AWARDS".
+function getHeadingMatch(line, headings = ALL_SECTION_HEADINGS){
+    const normalized = normalizeHeading(line);
+    const ordered = [...headings].sort((a,b)=>normalizeHeading(b).length-normalizeHeading(a).length);
+    for(const heading of ordered){
+        const h = normalizeHeading(heading);
+        if(normalized===h || normalized.startsWith(h+" ")) return heading;
+    }
+    return null;
+}
 
 function isHeading(line,headings){
-    const original=String(line||"").toLowerCase().trim();
-    const normalized=normalizeHeading(line);
-    return headings.some(heading=>{
-        const h=normalizeHeading(heading);
-        return normalized===h || normalized.startsWith(h+" ") || original.startsWith(h+":") || original.startsWith(h+"-") || original.startsWith(h+"|") || original.startsWith(h+"—") || original.startsWith(h+"–");
-    });
+    return Boolean(getHeadingMatch(line, headings));
+}
+
+// Some resumes use nested headings inside a parent section. For example,
+// "Personal Awards & Achievements" and "Team Awards & Achievements" belong
+// to the parent Achievements section; they must not terminate it.
+function isNestedHeadingForParent(line, sectionName){
+    const normalized = normalizeHeading(line);
+    if(sectionName === "achievements"){
+        return /^(personal|team) awards and achievements(?: |$)/i.test(normalized);
+    }
+    if(sectionName === "certifications"){
+        return /^(personal|professional|technical) (certifications|certificates)(?: |$)/i.test(normalized);
+    }
+    return false;
 }
 
 function getSectionLines(text,sectionName){
     const lines=normalizeResumeLines(text),headings=SECTION_HEADINGS[sectionName];
     if(!headings)return[];
     let startIndex=-1;
-    for(let i=0;i<lines.length;i++){if(isHeading(lines[i],headings)){startIndex=i;break;}}
+    let matchedHeading=null;
+
+    for(let i=0;i<lines.length;i++){
+        const match=getHeadingMatch(lines[i],headings);
+        if(match){startIndex=i;matchedHeading=match;break;}
+    }
     if(startIndex===-1)return[];
-    const sectionLines=[],headingLine=lines[startIndex],normalizedLine=normalizeHeading(headingLine);
-    const matchedHeading=headings.find(h=>{const normalizedHeading=normalizeHeading(h);return normalizedLine===normalizedHeading||normalizedLine.startsWith(normalizedHeading+" ");});
-    if(matchedHeading){const remaining=headingLine.substring(matchedHeading.length).replace(/^[:\-\s|•●▪◦]+/,"").trim();if(remaining.length)sectionLines.push(remaining);}
+
+    const sectionLines=[];
+    const headingLine=lines[startIndex];
+    const normalizedLine=normalizeHeading(headingLine);
+    const normalizedMatched=normalizeHeading(matchedHeading);
+
+    // Preserve text appearing on the same line as a heading, but only after
+    // the complete/most-specific heading has been removed.
+    if(normalizedLine.startsWith(normalizedMatched+" ")){
+        const remaining=normalizedLine.substring(normalizedMatched.length).trim();
+        if(remaining.length)sectionLines.push(remaining);
+    }
+
     for(let i=startIndex+1;i<lines.length;i++){
         const currentLine=lines[i].trim();
-        // Sub-headings commonly used inside a Skills section remain part of
-        // Skills instead of prematurely ending the section.
-        if(sectionName==="skills"&&/^(languages|frameworks\s*&\s*backend|frameworks\s+and\s+backend|ai\s*&\s*machine\s+learning|ai\s+and\s+machine\s+learning|libraries|databases\s*&\s*deployment|databases\s+and\s+deployment|relevant\s+coursework|coursework|tools|technologies|software)\s*:/i.test(currentLine)){sectionLines.push(currentLine);continue;}
+
+        if(isNestedHeadingForParent(currentLine,sectionName)){
+            sectionLines.push(currentLine);
+            continue;
+        }
+
+        // Skills often contain category labels that look like headings but
+        // are part of the same Skills section.
+        if(sectionName==="skills"&&/^(languages|frameworks\s*&\s*backend|frameworks\s+and\s+backend|ai\s*&\s*machine\s+learning|ai\s+and\s+machine\s+learning|libraries|databases\s*&\s*deployment|databases\s+and\s+deployment|relevant\s+coursework|coursework|tools|technologies|software)\s*:/i.test(currentLine)){
+            sectionLines.push(currentLine);
+            continue;
+        }
+
         if(isHeading(currentLine,ALL_SECTION_HEADINGS))break;
         sectionLines.push(currentLine);
     }
+
     return sectionLines.filter(line=>line.trim().length);
 }
 
