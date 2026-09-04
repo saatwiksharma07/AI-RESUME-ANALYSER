@@ -1,54 +1,29 @@
-const fs = require('fs');
-const path = require('path');
 const crypto = require('crypto');
 
-const ROOT = path.join(process.cwd());
-const MODEL_PATH = path.join(ROOT, 'ml', 'career_intelligence', 'model.json');
-const ROLE_PATH = path.join(ROOT, 'ml', 'career_intelligence', 'role_profiles.json');
-const MODEL = JSON.parse(fs.readFileSync(MODEL_PATH, 'utf8'));
-const ROLE_DATA = JSON.parse(fs.readFileSync(ROLE_PATH, 'utf8'));
+// Keep the model as static imports so Vercel's Node bundler traces and packages
+// the JSON assets automatically. This removes the need for includeFiles config.
+const MODEL = require('../../ml/career_intelligence/model.json');
+const ROLE_DATA = require('../../ml/career_intelligence/role_profiles.json');
 const ROLES = ROLE_DATA.roles || {};
 const SESSION_COOKIE = 'go_resume_session';
 const TEMPERATURE = 10;
 
 const ALIASES = {
-  'business analysis':['business analysis','business analyst','business case','case study'],
-  requirements:['requirements','requirement gathering','requirements gathering','client requirements'],
-  'process improvement':['process improvement','streamlined','streamlined process','automated the process','operating procedures'],
-  'data analysis':['data analysis','data analytics','analyzed','analysis','analyst'],
-  'financial analysis':['financial analysis','financial','finance','cashflow','cash flow','balance sheet','profitability','revenue'],
-  strategy:['strategy','strategized','strategic','go-to-market','go to market','growth strategy'],
-  'market research':['market research','market potential','primary and secondary research','secondary research'],
-  'problem solving':['problem solving','problem-solving','case','restructured','solving'],
-  communication:['communication','client facing','client-facing','public relations','publications','presentation','presentations'],
-  'stakeholder management':['stakeholder','stakeholders','client','vendors','top management'],
-  excel:['excel','ms office','microsoft excel'],
-  'power bi':['power bi','powerbi'],
-  'business intelligence':['business intelligence','power bi','powerbi','business insights'],
-  analytics:['analytics','analysis','analyzed','forecasted','forecasting'],
-  'product requirements':['product requirements','product features','product development'],
-  'product strategy':['product strategy','go-to-market','go to market','product development'],
-  'customer discovery':['customer sentiments','customer research','customer discovery'],
-  kpi:['kpi','performance','growth','output'],
-  consulting:['consulting','consultant','live case','case for','client-facing'],
-  benchmarking:['benchmark','benchmarks','benchmarking'],
-  'growth strategy':['growth','growth potential','growth strategy'],
-  'due diligence':['due diligence','research','analysis'],
-  'project management':['project management','projects','team administration','managed','coordinated'],
-  leadership:['led a team','vice-president','vice president','president','headed','co-founder','co founded'],
-  'business development':['business development','entrepreneurial opportunities','partnerships','fundraising'],
-  operations:['operations','operating procedures','team administration'],
-  marketing:['marketing','marketing campaigns','campaigns'],
-  campaigns:['campaign','campaigns'],
-  'human resources':['human resources','human resource','hr'],
-  recruitment:['recruitment','hiring','talent acquisition'],
-  python:['python'], java:['java'], javascript:['javascript'], typescript:['typescript'], sql:['sql'], react:['react'],
-  'node.js':['node.js','nodejs'], fastapi:['fastapi'], 'machine learning':['machine learning','ml'], pytorch:['pytorch'],
-  tensorflow:['tensorflow'], llm:['llm','llms','large language model'], rag:['rag','retrieval augmented generation','retrieval-augmented generation'],
-  docker:['docker'], git:['git','github'], aws:['aws'], azure:['azure'], figma:['figma'],
-  'user research':['user research'], prototyping:['prototyping','prototype'], adobe:['adobe','photoshop','illustrator'],
-  culinary:['culinary','cooking','cook','chef'], 'food safety':['food safety','sanitation','haccp'], 'kitchen operations':['kitchen operations','kitchen','restaurant operations'],
-  'food preparation':['food preparation'], hospitality:['hospitality','hotel','guest service','restaurant'], 'customer service':['customer service','guest service']
+  'business analysis':['business analysis','business analyst','business case','case study'], requirements:['requirements','requirement gathering','requirements gathering','client requirements'],
+  'process improvement':['process improvement','streamlined','streamlined process','automated the process','operating procedures'], 'data analysis':['data analysis','data analytics','analyzed','analysis','analyst'],
+  'financial analysis':['financial analysis','financial','finance','cashflow','cash flow','balance sheet','profitability','revenue'], strategy:['strategy','strategized','strategic','go-to-market','go to market','growth strategy'],
+  'market research':['market research','market potential','primary and secondary research','secondary research'], 'problem solving':['problem solving','problem-solving','case','restructured','solving'],
+  communication:['communication','client facing','client-facing','public relations','publications','presentation','presentations'], 'stakeholder management':['stakeholder','stakeholders','client','vendors','top management'],
+  excel:['excel','ms office','microsoft excel'], 'power bi':['power bi','powerbi'], 'business intelligence':['business intelligence','power bi','powerbi','business insights'],
+  analytics:['analytics','analysis','analyzed','forecasted','forecasting'], 'product requirements':['product requirements','product features','product development'], 'product strategy':['product strategy','go-to-market','go to market','product development'],
+  'customer discovery':['customer sentiments','customer research','customer discovery'], kpi:['kpi','performance','growth','output'], consulting:['consulting','consultant','live case','case for','client-facing'],
+  benchmarking:['benchmark','benchmarks','benchmarking'], 'growth strategy':['growth','growth potential','growth strategy'], 'due diligence':['due diligence','research','analysis'],
+  'project management':['project management','projects','team administration','managed','coordinated'], leadership:['led a team','vice-president','vice president','president','headed','co-founder','co founded'],
+  'business development':['business development','entrepreneurial opportunities','partnerships','fundraising'], operations:['operations','operating procedures','team administration'], marketing:['marketing','marketing campaigns','campaigns'],
+  campaigns:['campaign','campaigns'], 'human resources':['human resources','human resource','hr'], recruitment:['recruitment','hiring','talent acquisition'], python:['python'], java:['java'], javascript:['javascript'], typescript:['typescript'], sql:['sql'], react:['react'],
+  'node.js':['node.js','nodejs'], fastapi:['fastapi'], 'machine learning':['machine learning','ml'], pytorch:['pytorch'], tensorflow:['tensorflow'], llm:['llm','llms','large language model'], rag:['rag','retrieval augmented generation','retrieval-augmented generation'],
+  docker:['docker'], git:['git','github'], aws:['aws'], azure:['azure'], figma:['figma'], 'user research':['user research'], prototyping:['prototyping','prototype'], adobe:['adobe','photoshop','illustrator'],
+  culinary:['culinary','cooking','cook','chef'], 'food safety':['food safety','sanitation','haccp'], 'kitchen operations':['kitchen operations','kitchen','restaurant operations'], 'food preparation':['food preparation'], hospitality:['hospitality','hotel','guest service','restaurant'], 'customer service':['customer service','guest service']
 };
 
 function normalize(v) { return String(v ?? '').toLowerCase().replace(/nodejs/g,'node.js').replace(/nextjs/g,'next.js').replace(/scikit learn/g,'scikit-learn').replace(/[^a-z0-9+#./%\-]+/g,' ').replace(/\s+/g,' ').trim(); }
@@ -70,8 +45,10 @@ function predictions(text) {
   const ts=tokens(text); const scores={}; for(const role of classes){ let s=Math.log(Math.max(Number(priors[role]||0.0001),1e-12)); for(const t of ts) s+=Number(weights[role]?.[t]||0); scores[role]=s; }
   const max=Math.max(...Object.values(scores)); const raw={}; let sum=0; for(const role of classes){ raw[role]=Math.exp((scores[role]-max)/TEMPERATURE); sum+=raw[role]; }
   const ml={}; for(const role of classes) ml[role]=raw[role]/(sum||1);
-  const out=classes.map(role=>{ const e=coverage(role,text); const blend=ml[role]*.65+(e.requiredCoverage/100)*.25+(e.preferredCoverage/100)*.10; return {role,confidence:Math.round(blend/(classes.reduce((a,r)=>a+(ml[r]*.65+(coverage(r,text).requiredCoverage/100)*.25+(coverage(r,text).preferredCoverage/100)*.10),0)||1)*10000)/100,careerFit:Math.round((e.requiredCoverage*.75+e.preferredCoverage*.25)*10)/10,matchedSkills:[...e.matchedRequired,...e.matchedPreferred],missingSkills:e.missingRequired,recommendedSkills:[...e.missingRequired.slice(0,4),...e.missingPreferred.slice(0,2)],requiredCoverage:e.requiredCoverage,preferredCoverage:e.preferredCoverage,evidenceStrength:Math.round((e.requiredCoverage*.75+e.preferredCoverage*.25)*10)/10}; });
-  return out.sort((a,b)=>b.confidence-a.confidence).slice(0,3);
+  const evidence={}; for(const role of classes) evidence[role]=coverage(role,text);
+  const blended={}; for(const role of classes) blended[role]=ml[role]*.65+(evidence[role].requiredCoverage/100)*.25+(evidence[role].preferredCoverage/100)*.10;
+  const total=Object.values(blended).reduce((a,b)=>a+b,0)||1;
+  return classes.map(role=>{ const e=evidence[role]; const fit=Math.round((e.requiredCoverage*.75+e.preferredCoverage*.25)*10)/10; return {role,confidence:Math.round(blended[role]/total*10000)/100,careerFit:fit,matchedSkills:[...e.matchedRequired,...e.matchedPreferred],missingSkills:e.missingRequired,recommendedSkills:[...e.missingRequired.slice(0,4),...e.missingPreferred.slice(0,2)],requiredCoverage:e.requiredCoverage,preferredCoverage:e.preferredCoverage,evidenceStrength:fit,fitBreakdown:{requiredWeight:75,preferredWeight:25,requiredCount:(ROLES[role]?.required||[]).length,preferredCount:(ROLES[role]?.preferred||[]).length}}; }).sort((a,b)=>b.confidence-a.confidence).slice(0,3);
 }
 
 module.exports = async (req,res) => {
