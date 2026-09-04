@@ -96,7 +96,7 @@
             <div class="ci-fit-bar"><div class="ci-fit-fill" style="width:${fit}%"></div></div></div></div><div class="ci-list">${rows}</div></div>
             <div class="ci-explainer"><strong>How to read these numbers:</strong> Model match shows how strongly your resume resembles the language patterns learned for this role. Career fit measures your coverage of this role's required and preferred skills. Model match is not a hiring probability.</div>
             <div class="ci-gaps"><div class="ci-gaps-title">Priority skill gaps for ${escapeHTML(primary.role)}</div><div class="ci-tags">${gapMarkup}</div></div>
-            <p class="ci-disclaimer>Baseline model trained on ${escapeHTML(payload.trainingDocuments || 0)} curated examples. Career fit is a transparent skill-coverage estimate, not a hiring decision.</p>`;
+            <p class="ci-disclaimer">Baseline model trained on ${escapeHTML(payload.trainingDocuments || 0)} curated examples. Career fit is a transparent skill-coverage estimate, not a hiring decision.</p>`;
         updateTargetJobFit();
         return true;
     }
