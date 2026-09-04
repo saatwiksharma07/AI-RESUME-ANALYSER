@@ -1,22 +1,11 @@
 {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
   "functions": {
+    "api/ml/**/*.js": {
+      "includeFiles": "ml/career_intelligence/**"
+    },
     "api/ml/predict.py": {
-      "includeFiles": [
-        "ml/career_intelligence/model.json",
-        "ml/career_intelligence/role_profiles.json"
-      ]
-    },
-    "api/ml/predict.js": {
-      "includeFiles": [
-        "ml/career_intelligence/model.json",
-        "ml/career_intelligence/role_profiles.json"
-      ]
-    },
-    "api/ml/career-intelligence.js": {
-      "includeFiles": [
-        "ml/career_intelligence/model.json",
-        "ml/career_intelligence/role_profiles.json"
-      ]
+      "includeFiles": "ml/career_intelligence/**"
     }
   },
   "headers": [
