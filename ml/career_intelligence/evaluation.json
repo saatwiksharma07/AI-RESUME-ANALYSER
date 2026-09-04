@@ -12,80 +12,80 @@
     "Software Engineer",
     "UI/UX Designer"
   ],
-  "dataset_version": "1.0.0",
+  "dataset_version": "1.1.0",
   "evaluation": {
     "cross_validation": {
       "aggregate": {
-        "accuracy": 0.9333,
-        "macro_f1": 0.9351,
-        "macro_precision": 0.9425,
-        "macro_recall": 0.9333,
+        "accuracy": 0.9583,
+        "macro_f1": 0.9578,
+        "macro_precision": 0.9592,
+        "macro_recall": 0.9583,
         "per_class": {
           "Backend Developer": {
-            "f1": 0.7273,
-            "precision": 0.8,
-            "recall": 0.6667,
-            "support": 6
+            "f1": 0.8182,
+            "precision": 0.9,
+            "recall": 0.75,
+            "support": 12
           },
           "Cybersecurity Analyst": {
-            "f1": 0.9091,
+            "f1": 1.0,
             "precision": 1.0,
-            "recall": 0.8333,
-            "support": 6
+            "recall": 1.0,
+            "support": 12
           },
           "Data Analyst": {
             "f1": 1.0,
             "precision": 1.0,
             "recall": 1.0,
-            "support": 6
+            "support": 12
           },
           "Data Scientist": {
             "f1": 1.0,
             "precision": 1.0,
             "recall": 1.0,
-            "support": 6
+            "support": 12
           },
           "DevOps Engineer": {
             "f1": 1.0,
             "precision": 1.0,
             "recall": 1.0,
-            "support": 6
+            "support": 12
           },
           "Frontend Developer": {
-            "f1": 1.0,
-            "precision": 1.0,
+            "f1": 0.96,
+            "precision": 0.9231,
             "recall": 1.0,
-            "support": 6
+            "support": 12
           },
           "ML Engineer": {
             "f1": 1.0,
             "precision": 1.0,
             "recall": 1.0,
-            "support": 6
+            "support": 12
           },
           "Product Manager": {
             "f1": 1.0,
             "precision": 1.0,
             "recall": 1.0,
-            "support": 6
+            "support": 12
           },
           "Software Engineer": {
-            "f1": 0.7143,
-            "precision": 0.625,
+            "f1": 0.8,
+            "precision": 0.7692,
             "recall": 0.8333,
-            "support": 6
+            "support": 12
           },
           "UI/UX Designer": {
             "f1": 1.0,
             "precision": 1.0,
             "recall": 1.0,
-            "support": 6
+            "support": 12
           }
         }
       },
       "confusion_matrix": {
         "Backend Developer": {
-          "Backend Developer": 4,
+          "Backend Developer": 9,
           "Cybersecurity Analyst": 0,
           "Data Analyst": 0,
           "Data Scientist": 0,
@@ -93,25 +93,25 @@
           "Frontend Developer": 0,
           "ML Engineer": 0,
           "Product Manager": 0,
-          "Software Engineer": 2,
+          "Software Engineer": 3,
           "UI/UX Designer": 0
         },
         "Cybersecurity Analyst": {
           "Backend Developer": 0,
-          "Cybersecurity Analyst": 5,
+          "Cybersecurity Analyst": 12,
           "Data Analyst": 0,
           "Data Scientist": 0,
           "DevOps Engineer": 0,
           "Frontend Developer": 0,
           "ML Engineer": 0,
           "Product Manager": 0,
-          "Software Engineer": 1,
+          "Software Engineer": 0,
           "UI/UX Designer": 0
         },
         "Data Analyst": {
           "Backend Developer": 0,
           "Cybersecurity Analyst": 0,
-          "Data Analyst": 6,
+          "Data Analyst": 12,
           "Data Scientist": 0,
           "DevOps Engineer": 0,
           "Frontend Developer": 0,
@@ -124,7 +124,7 @@
           "Backend Developer": 0,
           "Cybersecurity Analyst": 0,
           "Data Analyst": 0,
-          "Data Scientist": 6,
+          "Data Scientist": 12,
           "DevOps Engineer": 0,
           "Frontend Developer": 0,
           "ML Engineer": 0,
@@ -137,7 +137,7 @@
           "Cybersecurity Analyst": 0,
           "Data Analyst": 0,
           "Data Scientist": 0,
-          "DevOps Engineer": 6,
+          "DevOps Engineer": 12,
           "Frontend Developer": 0,
           "ML Engineer": 0,
           "Product Manager": 0,
@@ -150,7 +150,7 @@
           "Data Analyst": 0,
           "Data Scientist": 0,
           "DevOps Engineer": 0,
-          "Frontend Developer": 6,
+          "Frontend Developer": 12,
           "ML Engineer": 0,
           "Product Manager": 0,
           "Software Engineer": 0,
@@ -163,7 +163,7 @@
           "Data Scientist": 0,
           "DevOps Engineer": 0,
           "Frontend Developer": 0,
-          "ML Engineer": 6,
+          "ML Engineer": 12,
           "Product Manager": 0,
           "Software Engineer": 0,
           "UI/UX Designer": 0
@@ -176,7 +176,7 @@
           "DevOps Engineer": 0,
           "Frontend Developer": 0,
           "ML Engineer": 0,
-          "Product Manager": 6,
+          "Product Manager": 12,
           "Software Engineer": 0,
           "UI/UX Designer": 0
         },
@@ -186,10 +186,10 @@
           "Data Analyst": 0,
           "Data Scientist": 0,
           "DevOps Engineer": 0,
-          "Frontend Developer": 0,
+          "Frontend Developer": 1,
           "ML Engineer": 0,
           "Product Manager": 0,
-          "Software Engineer": 5,
+          "Software Engineer": 10,
           "UI/UX Designer": 0
         },
         "UI/UX Designer": {
@@ -202,7 +202,7 @@
           "ML Engineer": 0,
           "Product Manager": 0,
           "Software Engineer": 0,
-          "UI/UX Designer": 6
+          "UI/UX Designer": 12
         }
       },
       "fold_results": [
@@ -210,36 +210,36 @@
           "accuracy": 1.0,
           "fold": 1,
           "macro_f1": 1.0,
-          "test_documents": 20,
-          "training_documents": 40
+          "test_documents": 30,
+          "training_documents": 90
+        },
+        {
+          "accuracy": 1.0,
+          "fold": 2,
+          "macro_f1": 1.0,
+          "test_documents": 30,
+          "training_documents": 90
         },
         {
           "accuracy": 0.9,
-          "fold": 2,
-          "macro_f1": 0.8667,
-          "test_documents": 10,
-          "training_documents": 50
-        },
-        {
-          "accuracy": 0.8,
           "fold": 3,
-          "macro_f1": 0.75,
-          "test_documents": 10,
-          "training_documents": 50
+          "macro_f1": 0.8967,
+          "test_documents": 20,
+          "training_documents": 100
         },
         {
           "accuracy": 0.9,
           "fold": 4,
           "macro_f1": 0.8667,
-          "test_documents": 10,
-          "training_documents": 50
+          "test_documents": 20,
+          "training_documents": 100
         },
         {
-          "accuracy": 1.0,
+          "accuracy": 0.95,
           "fold": 5,
-          "macro_f1": 1.0,
-          "test_documents": 10,
-          "training_documents": 50
+          "macro_f1": 0.9467,
+          "test_documents": 20,
+          "training_documents": 100
         }
       ],
       "folds": 5,
@@ -438,7 +438,7 @@
       "seed": 42,
       "test_documents": 10,
       "test_documents_per_class": 1,
-      "training_documents": 50
+      "training_documents": 110
     }
   },
   "limitations": [
@@ -448,6 +448,6 @@
     "Synthetic or curated examples should not be presented as real-world resume accuracy.",
     "These metrics are development diagnostics and must not be presented as hiring accuracy."
   ],
-  "total_documents": 60,
+  "total_documents": 120,
   "version": "1.2.0"
 }
