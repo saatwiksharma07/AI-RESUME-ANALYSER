@@ -14,9 +14,9 @@ function projectConfidence(project,repo){
  const pName=typeof project==='string'?project:(project?.name||project?.title||'');
  const pText=typeof project==='string'?project:[project?.name,project?.title,project?.description,project?.technologies,project?.techStack,project?.highlights].flat().join(' ');
  const rText=[repo.name,repo.description,repo.language,...(repo.topics||[])].join(' ');
- const pn=norm(pName),rn=norm(repo.name), pFirst=firstMeaningful(pName), rFirst=firstMeaningful(repo.name);
- const exact=Boolean(pn&&rn&&pn===rn);
- const containment=Boolean(pn&&rn&&(pn.includes(rn)||rn.includes(pn)));
+ const pn=norm(pName),rn=norm(repo.name),pFirst=firstMeaningful(pName),rFirst=firstMeaningful(repo.name);
+ const exact=pn&&rn&&pn===rn;
+ const containment=pn&&rn&&(pn.includes(rn)||rn.includes(pn));
  const nameOverlap=overlap(pName,repo.name);
  const textOverlap=overlap(pText,rText);
  const techOverlap=overlap([project?.technologies,project?.techStack].flat().join(' '),[repo.language,...(repo.topics||[])].join(' '));
@@ -25,7 +25,7 @@ function projectConfidence(project,repo){
  else if(containment) confidence=88;
  else if(pFirst&&rFirst&&pFirst===rFirst) confidence=80;
  else confidence=Math.round(nameOverlap*60+textOverlap*25+techOverlap*15);
- if(confidence<80 && nameOverlap>=0.5) confidence=Math.max(confidence,65);
+ if(confidence<80&&nameOverlap>=0.5)confidence=Math.max(confidence,65);
  return Math.min(100,confidence);
 }
 function repoRelevance(repo,resumeSkills){
@@ -37,8 +37,8 @@ function repoRelevance(repo,resumeSkills){
  const meaningfulName=!genericRepo(repo.name);
  const active=Boolean(repo.updated_at);
  let score=skillRatio*0.65+(desc?0.15:0)+(hasTech?0.12:0)+(Number(repo.stargazers_count)>0?0.05:0)+(active?0.03:0);
- if(!meaningfulName) score*=0.25;
- return {score,skillHits};
+ if(!meaningfulName)score*=0.25;
+ return{score,skillHits};
 }
 window.analyzeGitHubProfileV7=async function(githubUrl,resume){
  const u=username(githubUrl||resume?.github);
@@ -47,17 +47,9 @@ window.analyzeGitHubProfileV7=async function(githubUrl,resume){
  const publicRepos=(Array.isArray(repos)?repos:[]).filter(r=>!r.fork&&!r.archived);
  const projects=Array.isArray(resume?.projects)?resume.projects:[];
  const skills=Array.isArray(resume?.skills)?resume.skills:[];
- const matches=projects.map(p=>{
-   let best=null;
-   publicRepos.forEach(r=>{const confidence=projectConfidence(p,r);if(!best||confidence>best.confidence)best={resumeProject:typeof p==='string'?p:(p?.name||p?.title||''),repository:r.name,url:r.html_url,confidence,reason:confidence>=80?'Strong project identity/name evidence':confidence>=55?'Partial project similarity':'Weak similarity'};});
-   return best;
- }).filter(Boolean);
+ const matches=projects.map(p=>{let best=null;publicRepos.forEach(r=>{const confidence=projectConfidence(p,r);if(!best||confidence>best.confidence)best={resumeProject:typeof p==='string'?p:(p?.name||p?.title||''),repository:r.name,url:r.html_url,confidence,reason:confidence>=80?'Strong project identity/name evidence':confidence>=55?'Partial project similarity':'Weak similarity'};});return best;}).filter(Boolean);
  const matchedRepos=new Set(matches.filter(x=>x.confidence>=55).map(x=>x.repository));
- const only=publicRepos.map(r=>({...r,_relevance:repoRelevance(r,skills)}))
-   .filter(r=>!matchedRepos.has(r.name)&&r._relevance.score>=0.18)
-   .sort((a,b)=>b._relevance.score-a._relevance.score||Number(b.stargazers_count||0)-Number(a.stargazers_count||0))
-   .slice(0,8)
-   .map(r=>({name:r.name,url:r.html_url,description:r.description||'',language:r.language||'',topics:Array.isArray(r.topics)?r.topics:[],stars:r.stargazers_count||0,updatedAt:r.updated_at,relevance:Math.round(r._relevance.score*100),skillHits:r._relevance.skillHits}));
+ const only=publicRepos.map(r=>({...r,_relevance:repoRelevance(r,skills)})).filter(r=>!matchedRepos.has(r.name)&&r._relevance.score>=0.18).sort((a,b)=>b._relevance.score-a._relevance.score||Number(b.stargazers_count||0)-Number(a.stargazers_count||0)).slice(0,8).map(r=>({name:r.name,url:r.html_url,description:r.description||'',language:r.language||'',topics:Array.isArray(r.topics)?r.topics:[],stars:r.stargazers_count||0,updatedAt:r.updated_at,relevance:Math.round(r._relevance.score*100),skillHits:r._relevance.skillHits}));
  const repoText=publicRepos.map(r=>[r.name,r.description,r.language,...(r.topics||[])].join(' ')).join(' ');
  const verifiedSkills=[...new Set(skills.filter(s=>overlap(s,repoText)>=0.5))];
  const strong=matches.filter(x=>x.confidence>=80);
