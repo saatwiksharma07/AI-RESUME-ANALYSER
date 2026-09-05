@@ -12,11 +12,11 @@ const genericRepo=n=>{const x=norm(n);return GENERIC.has(x)||[...GENERIC].some(g
 async function json(url){const r=await fetch(url,{headers:{Accept:'application/vnd.github+json'}});if(!r.ok)throw new Error(`GitHub request failed (${r.status})`);return r.json()}
 function projectConfidence(project,repo){
  const pName=typeof project==='string'?project:(project?.name||project?.title||'');
- const pText=typeof project==='string'?project:[project?.name,project?.title,project?.description,project?.technologies,project?.techStack,project?.highlights].flat().join(' '):'';
+ const pText=typeof project==='string'?project:[project?.name,project?.title,project?.description,project?.technologies,project?.techStack,project?.highlights].flat().join(' ');
  const rText=[repo.name,repo.description,repo.language,...(repo.topics||[])].join(' ');
  const pn=norm(pName),rn=norm(repo.name), pFirst=firstMeaningful(pName), rFirst=firstMeaningful(repo.name);
- const exact=pn&&rn&&pn===rn;
- const containment=pn&&rn&&(pn.includes(rn)||rn.includes(pn));
+ const exact=Boolean(pn&&rn&&pn===rn);
+ const containment=Boolean(pn&&rn&&(pn.includes(rn)||rn.includes(pn)));
  const nameOverlap=overlap(pName,repo.name);
  const textOverlap=overlap(pText,rText);
  const techOverlap=overlap([project?.technologies,project?.techStack].flat().join(' '),[repo.language,...(repo.topics||[])].join(' '));
