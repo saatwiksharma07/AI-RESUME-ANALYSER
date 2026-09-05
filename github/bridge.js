@@ -1,5 +1,5 @@
 // ============================================
-// GO RESUME — GITHUB + LINKEDIN ANALYSIS BRIDGE V23
+// GO RESUME — GITHUB + LINKEDIN ANALYSIS BRIDGE V24
 // ============================================
 (function installExternalAnalysisBridge() {
     let analyzerPromise = null;
@@ -53,7 +53,7 @@
         analyzerPromise = new Promise((resolve, reject) => {
             const existing = document.querySelector('script[data-github-analyzer-v8="true"]');
             if (existing) { if (typeof window.analyzeGitHubProfileV7 === "function") return resolve(); existing.addEventListener("load", resolve, { once: true }); existing.addEventListener("error", () => reject(new Error("GitHub V8 analyzer could not be loaded.")), { once: true }); return; }
-            const script = document.createElement("script"); script.src = "../github/analyzer-v7.js?v=4"; script.async = true; script.dataset.githubAnalyzerV8 = "true"; script.onload = resolve; script.onerror = () => reject(new Error("GitHub V8 analyzer could not be loaded.")); document.head.appendChild(script);
+            const script = document.createElement("script"); script.src = "../github/analyzer-v8.js?v=1"; script.async = true; script.dataset.githubAnalyzerV8 = "true"; script.onload = resolve; script.onerror = () => reject(new Error("GitHub V8 analyzer could not be loaded.")); document.head.appendChild(script);
         }); return analyzerPromise;
     }
     function getLinkedInFallback(message, applicable = true) { return { available:false, verified:false, applicable, score:0, maxScore:applicable?10:0, mode:"own", status:applicable?"Not verified":"Not required", feedback:applicable?[message||"Connect LinkedIn to verify professional identity and calculate this score."]:[], strengths:[], checks:[] }; }
