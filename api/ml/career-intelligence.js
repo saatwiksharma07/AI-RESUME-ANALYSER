@@ -2,30 +2,76 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
-// Single Vercel Career Intelligence function. Model assets are read from fixed
-// repository paths so Vercel's Node File Trace can include them automatically.
+// GO RESUME Career Intelligence API
+// Role prediction + role-specific skill evidence.
 const MODEL = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'ml/career_intelligence/model.json'), 'utf8'));
 const ROLE_DATA = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'ml/career_intelligence/role_profiles.json'), 'utf8'));
 const ROLES = ROLE_DATA.roles || {};
 const SESSION_COOKIE = 'go_resume_session';
 const TEMPERATURE = 10;
 
+// Evidence equivalence prevents the model from penalizing a resume merely because
+// it uses a practical equivalent instead of the exact wording in a role profile.
 const ALIASES = {
-  'business analysis':['business analysis','business analyst','business case','case study'], requirements:['requirements','requirement gathering','requirements gathering','client requirements'],
-  'process improvement':['process improvement','streamlined','streamlined process','automated the process','operating procedures'], 'data analysis':['data analysis','data analytics','analyzed','analysis','analyst'],
-  'financial analysis':['financial analysis','financial','finance','cashflow','cash flow','balance sheet','profitability','revenue'], strategy:['strategy','strategized','strategic','go-to-market','go to market','growth strategy'],
-  'market research':['market research','market potential','primary and secondary research','secondary research'], 'problem solving':['problem solving','problem-solving','case','restructured','solving'],
-  communication:['communication','client facing','client-facing','public relations','publications','presentation','presentations'], 'stakeholder management':['stakeholder','stakeholders','client','vendors','top management'],
-  excel:['excel','ms office','microsoft excel'], 'power bi':['power bi','powerbi'], 'business intelligence':['business intelligence','power bi','powerbi','business insights'],
-  analytics:['analytics','analysis','analyzed','forecasted','forecasting'], 'product requirements':['product requirements','product features','product development'], 'product strategy':['product strategy','go-to-market','go to market','product development'],
-  'customer discovery':['customer sentiments','customer research','customer discovery'], kpi:['kpi','performance','growth','output'], consulting:['consulting','consultant','live case','case for','client-facing'],
-  benchmarking:['benchmark','benchmarks','benchmarking'], 'growth strategy':['growth','growth potential','growth strategy'], 'due diligence':['due diligence','research','analysis'],
-  'project management':['project management','projects','team administration','managed','coordinated'], leadership:['led a team','vice-president','vice president','president','headed','co-founder','co founded'],
-  'business development':['business development','entrepreneurial opportunities','partnerships','fundraising'], operations:['operations','operating procedures','team administration'], marketing:['marketing','marketing campaigns','campaigns'],
-  campaigns:['campaign','campaigns'], 'human resources':['human resources','human resource','hr'], recruitment:['recruitment','hiring','talent acquisition'], python:['python'], java:['java'], javascript:['javascript'], typescript:['typescript'], sql:['sql'], react:['react'],
-  'node.js':['node.js','nodejs'], fastapi:['fastapi'], 'machine learning':['machine learning','ml'], pytorch:['pytorch'], tensorflow:['tensorflow'], llm:['llm','llms','large language model'], rag:['rag','retrieval augmented generation','retrieval-augmented generation'],
-  docker:['docker'], git:['git','github'], aws:['aws'], azure:['azure'], figma:['figma'], 'user research':['user research'], prototyping:['prototyping','prototype'], adobe:['adobe','photoshop','illustrator'],
-  culinary:['culinary','cooking','cook','chef'], 'food safety':['food safety','sanitation','haccp'], 'kitchen operations':['kitchen operations','kitchen','restaurant operations'], 'food preparation':['food preparation'], hospitality:['hospitality','hotel','guest service','restaurant'], 'customer service':['customer service','guest service']
+  'rest api':['rest api','restful api','restful apis','api development','api development experience','fastapi','express','node.js'],
+  'data structures':['data structures','data structure','dsa','data structures and algorithms'],
+  algorithms:['algorithms','algorithm','dsa','data structures and algorithms','competitive programming'],
+  testing:['testing','unit testing','integration testing','test automation','pytest','jest','mocha'],
+  'ci cd':['ci/cd','ci cd','continuous integration','continuous deployment','github actions','gitlab ci','jenkins'],
+  cloud:['cloud','cloud computing','aws','azure','gcp','google cloud','vercel','render','deployment'],
+  'system design':['system design','software architecture','architecture design','scalable architecture'],
+  apis:['apis','api','rest api','restful api','fastapi','express'],
+  'model deployment':['model deployment','model serving','deployment','inference deployment','production deployment'],
+  'model serving':['model serving','model deployment','inference serving','deployment'],
+  'responsive design':['responsive design','responsive web design','mobile responsive','responsive ui'],
+  'data visualization':['data visualization','data visualisation','charts','dashboards','visualization'],
+  statistics:['statistics','statistical analysis','statistical methods'],
+  'machine learning':['machine learning','ml','machine-learning'],
+  'scikit-learn':['scikit-learn','sklearn'],
+  'power bi':['power bi','powerbi'],
+  'node.js':['node.js','nodejs','node'],
+  'next.js':['next.js','nextjs','next'],
+  postgresql:['postgresql','postgres','postgres db'],
+  mongodb:['mongodb','mongo db','mongo'],
+  javascript:['javascript','js'],
+  typescript:['typescript','ts'],
+  python:['python'], java:['java'], sql:['sql'], react:['react','react.js'],
+  docker:['docker'], git:['git','github'], aws:['aws'], azure:['azure'],
+  rag:['rag','retrieval augmented generation','retrieval-augmented generation'],
+  llm:['llm','llms','large language model','large language models'],
+  pytorch:['pytorch'], tensorflow:['tensorflow'], fastapi:['fastapi'],
+  figma:['figma'], 'user research':['user research','user interviews','user testing'],
+  prototyping:['prototyping','prototype','wireframe prototype'],
+  'design systems':['design systems','design system'], typography:['typography'],
+  accessibility:['accessibility','a11y'],
+  'business analysis':['business analysis','business analyst','business case','case study'],
+  requirements:['requirements','requirement gathering','requirements gathering','client requirements'],
+  'process improvement':['process improvement','streamlined','streamlined process','automated the process','operating procedures'],
+  'data analysis':['data analysis','data analytics','analyzed','analysis','analyst'],
+  'financial analysis':['financial analysis','financial','finance','cashflow','cash flow','balance sheet','profitability','revenue'],
+  strategy:['strategy','strategized','strategic','go-to-market','go to market','growth strategy'],
+  'market research':['market research','market potential','primary and secondary research','secondary research'],
+  'problem solving':['problem solving','problem-solving','case','restructured','solving'],
+  communication:['communication','client facing','client-facing','public relations','publications','presentation','presentations'],
+  'stakeholder management':['stakeholder','stakeholders','client','vendors','top management'],
+  excel:['excel','ms office','microsoft excel'],
+  'business intelligence':['business intelligence','power bi','powerbi','business insights'],
+  analytics:['analytics','analysis','analyzed','forecasted','forecasting'],
+  'product requirements':['product requirements','product features','product development'],
+  'product strategy':['product strategy','go-to-market','go to market','product development'],
+  'customer discovery':['customer sentiments','customer research','customer discovery'],
+  kpi:['kpi','performance','growth','output'], consulting:['consulting','consultant','live case','case for','client-facing'],
+  benchmarking:['benchmark','benchmarks','benchmarking'], 'growth strategy':['growth','growth potential','growth strategy'],
+  'due diligence':['due diligence','research','analysis'],
+  'project management':['project management','projects','team administration','managed','coordinated'],
+  leadership:['led a team','vice-president','vice president','president','headed','co-founder','co founded'],
+  'business development':['business development','entrepreneurial opportunities','partnerships','fundraising'],
+  operations:['operations','operating procedures','team administration'], marketing:['marketing','marketing campaigns','campaigns'],
+  campaigns:['campaign','campaigns'], 'human resources':['human resources','human resource','hr'],
+  recruitment:['recruitment','hiring','talent acquisition'],
+  culinary:['culinary','cooking','cook','chef'], 'food safety':['food safety','sanitation','haccp'],
+  'kitchen operations':['kitchen operations','kitchen','restaurant operations'], 'food preparation':['food preparation'],
+  hospitality:['hospitality','hotel','guest service','restaurant'], 'customer service':['customer service','guest service']
 };
 
 function normalize(v) { return String(v ?? '').toLowerCase().replace(/nodejs/g,'node.js').replace(/nextjs/g,'next.js').replace(/scikit learn/g,'scikit-learn').replace(/[^a-z0-9+#./%\-]+/g,' ').replace(/\s+/g,' ').trim(); }
@@ -60,6 +106,6 @@ export default async function handler(req,res) {
   try {
     if(!(await authenticated(req))) return res.status(401).json({error:'You must be signed in.'});
     const resume=req.body?.resume||{}; const text=flatten(resume); if(text.trim().length<20) return res.status(400).json({error:'Not enough resume information to predict a career role.'});
-    const result=predictions(text); const top=result[0]; return res.status(200).json({model:MODEL.algorithm,modelVersion:MODEL.version,trainingDocuments:MODEL.training_documents,predictions:result,topRole:top.role,careerFit:top.careerFit,skillGaps:top.missingSkills,method:'65% ML language match + 25% required-skill evidence + 10% preferred-skill evidence'});
+    const result=predictions(text); const top=result[0]; return res.status(200).json({model:MODEL.algorithm,modelVersion:MODEL.version,trainingDocuments:MODEL.training_documents,trainingRoles:MODEL.classes.length,predictions:result,topRole:top.role,careerFit:top.careerFit,skillGaps:top.missingSkills,method:'65% ML language match + 25% required-skill evidence + 10% preferred-skill evidence',fitMethod:'75% required-skill coverage + 25% preferred-skill coverage with practical skill equivalence'});
   } catch(err) { console.error('Career Intelligence error:',err); return res.status(500).json({error:'Career Intelligence prediction failed.',detail:process.env.NODE_ENV==='production'?'Model prediction runtime error.':String(err.message||err)}); }
 }
