@@ -114,8 +114,6 @@
   function educationScore(req, r) { if (!req.educationRequired) return 100; return arr(r.education).length ? 100 : 0; }
   function keywordCoverage(req, r) { const source = allText(r); const matched = req.keywords.filter(k => has(source, k)); return { score: req.keywords.length ? Math.round(matched.length / req.keywords.length * 100) : 50, matched }; }
 
-  // Measure how strongly experience/projects address the JD without requiring
-  // every requirement to be repeated verbatim in a resume bullet.
   const CONTEXT_SIGNALS = [
     ["backend", ["backend", "server", "api", "service"]],
     ["database", ["database", "databases", "sql", "postgresql", "mongodb", "mysql"]],
@@ -126,12 +124,31 @@
     ["deployment", ["deploy", "deployed", "deployment", "production"]]
   ];
 
+  const PROJECT_SIGNALS = [
+    ["build", ["built", "build", "developed", "created", "implemented", "engineered"]],
+    ["application", ["application", "platform", "system", "web app", "website", "service"]],
+    ["api", ["api", "apis", "backend", "server"]],
+    ["deployment", ["deployed", "deployment", "production", "live demo", "hosted"]],
+    ["impact", ["users", "performance", "latency", "accuracy", "scale", "improved", "reduced", "increased"]],
+    ["architecture", ["architecture", "pipeline", "integration", "database", "authentication"]]
+  ];
+
   function contextCoverage(jobText, resumeText) {
     const job = norm(jobText), resume = norm(resumeText);
     const active = CONTEXT_SIGNALS.filter(x => x[1].some(a => has(job, a)));
     if (!active.length) return 0;
     const matched = active.filter(x => x[1].some(a => has(resume, a))).length;
     return Math.round(matched / active.length * 100);
+  }
+
+  function projectQuality(source) {
+    const value = String(source || "");
+    if (!value.trim()) return 0;
+    const active = PROJECT_SIGNALS.filter(x => x[1].some(a => has(value, a)));
+    if (!active.length) return 25;
+    const matched = active.filter(x => x[1].some(a => has(value, a))).length;
+    const lengthBonus = value.length >= 350 ? 15 : value.length >= 180 ? 8 : 0;
+    return Math.min(100, Math.round((matched / active.length) * 85 + lengthBonus));
   }
 
   function weightedSkillCoverage(req, source) {
@@ -159,8 +176,9 @@
     const projectSkillCoverage = weightedSkillCoverage(req, projectText);
     const expContext = contextCoverage(req.neutralText, expText);
     const projectContext = contextCoverage(req.neutralText, projectText);
+    const projectQualityScore = projectQuality(projectText);
     const experienceRelevance = Math.round(expSkillCoverage * 0.70 + expContext * 0.30);
-    const projectRelevance = Math.round(projectSkillCoverage * 0.65 + projectContext * 0.35);
+    const projectRelevance = Math.round(projectSkillCoverage * 0.55 + projectContext * 0.25 + projectQualityScore * 0.20);
 
     const resumeYears = yearsInResume(r);
     const experienceRequirement = req.requiredYears == null ? (resumeYears == null ? 70 : 100) : (resumeYears == null ? 0 : Math.min(100, Math.round(resumeYears / req.requiredYears * 100)));
