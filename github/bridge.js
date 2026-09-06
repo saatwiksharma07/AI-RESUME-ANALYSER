@@ -1,5 +1,5 @@
 // ============================================
-// GO RESUME — GITHUB + LINKEDIN ANALYSIS BRIDGE V24
+// GO RESUME — GITHUB + LINKEDIN ANALYSIS BRIDGE V25
 // ============================================
 (function installExternalAnalysisBridge() {
     let analyzerPromise = null;
@@ -48,17 +48,17 @@
     }
     function updateGitHubBadge() { const root = document.getElementById("goResumeAnalysisReport"); if (!root) return; const github = window.latestATSResult?.githubAnalysis; const metrics = github?.metrics || {}; const verified = Boolean(github?.available && github?.verified !== false && metrics.username); const badge = root.querySelector(".gr-live-badge"); if (!badge) return; badge.textContent = verified ? "● Verified from public GitHub" : "● GitHub could not be verified"; badge.title = verified ? `Verified GitHub account: ${metrics.username}` : (github?.feedback?.[0] || "No valid public GitHub profile was verified for this analysis."); if (!verified) { badge.style.background = "rgba(251,191,36,.10)"; badge.style.borderColor = "rgba(251,191,36,.20)"; } }
     function loadAnalyzer() {
-        if (typeof window.analyzeGitHubProfileV7 === "function") return Promise.resolve();
+        if (typeof window.analyzeGitHubProfileV9 === "function") return Promise.resolve();
         if (analyzerPromise) return analyzerPromise;
         analyzerPromise = new Promise((resolve, reject) => {
-            const existing = document.querySelector('script[data-github-analyzer-v8="true"]');
-            if (existing) { if (typeof window.analyzeGitHubProfileV7 === "function") return resolve(); existing.addEventListener("load", resolve, { once: true }); existing.addEventListener("error", () => reject(new Error("GitHub V8 analyzer could not be loaded.")), { once: true }); return; }
-            const script = document.createElement("script"); script.src = "../github/analyzer-v8.js?v=1"; script.async = true; script.dataset.githubAnalyzerV8 = "true"; script.onload = resolve; script.onerror = () => reject(new Error("GitHub V8 analyzer could not be loaded.")); document.head.appendChild(script);
+            const existing = document.querySelector('script[data-github-analyzer-v9="true"]');
+            if (existing) { if (typeof window.analyzeGitHubProfileV9 === "function") return resolve(); existing.addEventListener("load", resolve, { once: true }); existing.addEventListener("error", () => reject(new Error("GitHub V9 analyzer could not be loaded.")), { once: true }); return; }
+            const script = document.createElement("script"); script.src = "../github/analyzer-v9.js?v=1"; script.async = true; script.dataset.githubAnalyzerV9 = "true"; script.onload = resolve; script.onerror = () => reject(new Error("GitHub V9 analyzer could not be loaded.")); document.head.appendChild(script);
         }); return analyzerPromise;
     }
     function getLinkedInFallback(message, applicable = true) { return { available:false, verified:false, applicable, score:0, maxScore:applicable?10:0, mode:"own", status:applicable?"Not verified":"Not required", feedback:applicable?[message||"Connect LinkedIn to verify professional identity and calculate this score."]:[], strengths:[], checks:[] }; }
     async function getLinkedInEvidence(candidate, policy) { if (!isLinkedInApplicable(policy)) return getLinkedInFallback("",false); if (typeof window.fetchLinkedInEvidence !== "function") return getLinkedInFallback("LinkedIn evidence engine is unavailable."); try { return await withTimeout(window.fetchLinkedInEvidence(candidate),3500,"LinkedIn verification"); } catch(error) { return getLinkedInFallback(error.message||"LinkedIn verification was unavailable."); } }
-    async function getGitHubAnalysis(candidate, policy) { if (!isGitHubApplicable(policy)) return {analysis:{available:false,verified:false,applicable:false,score:0,maxScore:0,feedback:[],strengths:[],metrics:{},projectMatches:[],githubOnlyProjects:[]},error:null}; try { await withTimeout(loadAnalyzer(),3000,"GitHub V8 analyzer loading"); if(typeof window.analyzeGitHubProfileV7!=="function") throw new Error("GitHub V8 analyzer API is unavailable."); const analysis=await withTimeout(window.analyzeGitHubProfileV7(candidate.github||"",candidate),10000,"GitHub verification"); analysis.applicable=true; return {analysis,error:null}; } catch(error) { return {analysis:null,error}; } }
+    async function getGitHubAnalysis(candidate, policy) { if (!isGitHubApplicable(policy)) return {analysis:{available:false,verified:false,applicable:false,score:0,maxScore:0,feedback:[],strengths:[],metrics:{},projectMatches:[],githubOnlyProjects:[]},error:null}; try { await withTimeout(loadAnalyzer(),3000,"GitHub V9 analyzer loading"); if(typeof window.analyzeGitHubProfileV9!=="function") throw new Error("GitHub V9 analyzer API is unavailable."); const analysis=await withTimeout(window.analyzeGitHubProfileV9(candidate.github||"",candidate),10000,"GitHub verification"); analysis.applicable=true; return {analysis,error:null}; } catch(error) { return {analysis:null,error}; } }
     window.calculateFullATSScoreAsync = async function(resume) {
         const candidate=resume||{}; if(typeof window.calculateFullATSScore!=="function") throw new Error("ATS scoring engine is not loaded.");
         setStage("Preparing analysis","Calculating the resume scores..."); await nextFrame();
