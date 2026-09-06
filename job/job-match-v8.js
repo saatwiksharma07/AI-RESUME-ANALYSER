@@ -65,11 +65,7 @@
     const lines = String(job || "").split(/\r?\n/).map(x => x.trim()).filter(Boolean);
     let section = "neutral";
     const buckets = { required: [], preferred: [], neutral: [] };
-    lines.forEach(line => {
-      const h = headerType(line);
-      if (h) { section = h; buckets[h].push(line); } else buckets[section].push(line);
-    });
-
+    lines.forEach(line => { const h = headerType(line); if (h) { section = h; buckets[h].push(line); } else buckets[section].push(line); });
     const requiredInline = lines.filter(x => /\b(required|must have|mandatory|must be proficient|minimum)\b/i.test(x)).join(" ");
     const preferredInline = lines.filter(x => /\b(preferred|nice to have|bonus|plus|optional)\b/i.test(x)).join(" ");
     const skills = detectSkills(job).map(name => {
@@ -78,17 +74,14 @@
       else if (skillHit(buckets.preferred.join(" "), name) || skillHit(preferredInline, name)) priority = "preferred";
       return { name, priority };
     });
-
     const freq = {};
-    norm(job).split(" ").forEach(w => {
-      if (w.length >= 4 && !STOP.has(w) && !/^\d+$/.test(w)) freq[w] = (freq[w] || 0) + 1;
-    });
+    norm(job).split(" ").forEach(w => { if (w.length >= 4 && !STOP.has(w) && !/^\d+$/.test(w)) freq[w] = (freq[w] || 0) + 1; });
     const keywords = Object.entries(freq).sort((a,b) => b[1] - a[1]).slice(0, 30).map(x => x[0]);
     const yearMatches = [...String(job).matchAll(/(\d+(?:\.\d+)?)\s*\+?\s*(?:years?|yrs?)(?:\s+of)?\s+(?:relevant\s+|professional\s+|industry\s+)?experience/gi)].map(x => Number(x[1]));
     const educationRequired = /\b(bachelor'?s?|master'?s?|b\.?tech|m\.?tech|b\.?e\.?|m\.?e\.?|bca|mca|degree|diploma|computer science|information technology)\b/i.test(job);
     const softSkills = SOFT.filter(s => has(job, s));
     const titleLine = lines.find(x => /^(job title|position|role)\s*:/i.test(x));
-    return { technologies: skills, keywords, requiredYears: yearMatches.length ? Math.max.apply(null, yearMatches) : null, educationRequired, softSkills, title: titleLine ? titleLine.replace(/^(job title|position|role)\s*:\s*/i, "").trim() : (lines[0] || "Target role"), requiredText: buckets.required.join(" "), preferredText: buckets.preferred.join(" ") };
+    return { technologies: skills, keywords, requiredYears: yearMatches.length ? Math.max.apply(null, yearMatches) : null, educationRequired, softSkills, title: titleLine ? titleLine.replace(/^(job title|position|role)\s*:\s*/i, "").trim() : (lines[0] || "Target role"), requiredText: buckets.required.join(" "), preferredText: buckets.preferred.join(" "), neutralText: buckets.neutral.join(" ") };
   }
 
   function resumeData() {
@@ -121,6 +114,37 @@
   function educationScore(req, r) { if (!req.educationRequired) return 100; return arr(r.education).length ? 100 : 0; }
   function keywordCoverage(req, r) { const source = allText(r); const matched = req.keywords.filter(k => has(source, k)); return { score: req.keywords.length ? Math.round(matched.length / req.keywords.length * 100) : 50, matched }; }
 
+  // Measure how strongly experience/projects address the JD without requiring
+  // every requirement to be repeated verbatim in a resume bullet.
+  const CONTEXT_SIGNALS = [
+    ["backend", ["backend", "server", "api", "service"]],
+    ["database", ["database", "databases", "sql", "postgresql", "mongodb", "mysql"]],
+    ["development", ["software development", "software engineer", "developer", "development", "application"]],
+    ["scalability", ["scalable", "scalability", "scale"]],
+    ["code quality", ["clean code", "clean", "maintainable", "maintenance"]],
+    ["collaboration", ["collaborate", "collaboration", "team", "cross functional", "cross-functional"]],
+    ["deployment", ["deploy", "deployed", "deployment", "production"]]
+  ];
+
+  function contextCoverage(jobText, resumeText) {
+    const job = norm(jobText), resume = norm(resumeText);
+    const active = CONTEXT_SIGNALS.filter(x => x[1].some(a => has(job, a)));
+    if (!active.length) return 0;
+    const matched = active.filter(x => x[1].some(a => has(resume, a))).length;
+    return Math.round(matched / active.length * 100);
+  }
+
+  function weightedSkillCoverage(req, source) {
+    if (!req.technologies.length) return 50;
+    let total = 0, matched = 0;
+    req.technologies.forEach(x => {
+      const weight = x.priority === "required" ? 1 : x.priority === "preferred" ? 0.65 : 0.5;
+      total += weight;
+      if (skillHit(source, x.name)) matched += weight;
+    });
+    return total ? Math.round(matched / total * 100) : 50;
+  }
+
   function calculate(job, r) {
     const req = extractRequirements(job);
     const tech = req.technologies.map(x => Object.assign({}, x, evidence(x.name, r)));
@@ -129,10 +153,15 @@
     const average = list => list.length ? Math.round(list.reduce((sum,x) => sum + strength(x), 0) / list.length) : 50;
     const requiredScore = average(required), preferredScore = average(preferred), neutralScore = average(neutral);
     const technical = Math.round(requiredScore * 0.70 + preferredScore * 0.20 + neutralScore * 0.10);
+
     const expText = corpus(r,["experience"]), projectText = corpus(r,["projects"]);
-    const expHits = req.technologies.filter(x => skillHit(expText, x.name)).length, projectHits = req.technologies.filter(x => skillHit(projectText, x.name)).length;
-    const experienceRelevance = req.technologies.length ? Math.round(expHits / req.technologies.length * 100) : (expText ? 70 : 0);
-    const projectRelevance = req.technologies.length ? Math.round(projectHits / req.technologies.length * 100) : (projectText ? 70 : 0);
+    const expSkillCoverage = weightedSkillCoverage(req, expText);
+    const projectSkillCoverage = weightedSkillCoverage(req, projectText);
+    const expContext = contextCoverage(req.neutralText, expText);
+    const projectContext = contextCoverage(req.neutralText, projectText);
+    const experienceRelevance = Math.round(expSkillCoverage * 0.70 + expContext * 0.30);
+    const projectRelevance = Math.round(projectSkillCoverage * 0.65 + projectContext * 0.35);
+
     const resumeYears = yearsInResume(r);
     const experienceRequirement = req.requiredYears == null ? (resumeYears == null ? 70 : 100) : (resumeYears == null ? 0 : Math.min(100, Math.round(resumeYears / req.requiredYears * 100)));
     const edu = educationScore(req, r), kw = keywordCoverage(req, r), softMatched = req.softSkills.filter(s => has(allText(r), s));
