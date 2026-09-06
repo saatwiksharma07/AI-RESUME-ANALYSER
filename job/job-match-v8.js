@@ -21,16 +21,15 @@
     ["rag", ["rag", "retrieval augmented generation", "retrieval-augmented generation"]], ["faiss", ["faiss"]],
     ["machine learning", ["machine learning", "machine-learning", "ml"]], ["deep learning", ["deep learning"]],
     ["generative ai", ["generative ai", "generative artificial intelligence"]],
-    ["rest api", ["rest api", "rest apis", "restful api", "restful apis", "restful apis"]],
+    ["rest api", ["rest api", "rest apis", "restful api", "restful apis"]],
     ["graphql", ["graphql"]], ["linux", ["linux"]], ["firebase", ["firebase"]], ["vercel", ["vercel"]],
     ["data structures", ["data structures", "data structure", "dsa"]], ["algorithms", ["algorithms", "algorithm", "dsa"]],
     ["testing", ["testing", "unit testing", "integration testing", "jest", "pytest"]],
-    ["ci/cd", ["ci/cd", "cicd", "continuous integration", "continuous delivery", "github actions", "jenkins"]],
-    ["cloud", ["cloud computing", "cloud platform", "aws", "azure", "gcp"]]
+    ["ci/cd", ["ci/cd", "cicd", "continuous integration", "continuous delivery", "github actions", "jenkins"]]
   ];
 
   const SOFT = ["communication", "leadership", "teamwork", "collaboration", "problem solving", "analytical", "adaptability", "time management", "presentation", "interpersonal"];
-  const STOP = new Set(["the","and","for","with","from","that","this","you","your","are","our","will","have","has","their","they","them","into","using","used","work","working","role","team","job","candidate","experience","years","year","strong","good","excellent","looking","ability","skills","knowledge","including","such","must","should","responsible","responsibilities","required","preferred","about","join","company","position","development","develop","build","based","also","across","within","through","provide","support","ensure","least","plus","like","would","could","able","well","may","can","who","what","where","when","how","need","needs","seeking","our","their"]);
+  const STOP = new Set(["the","and","for","with","from","that","this","you","your","are","our","will","have","has","their","they","them","into","using","used","work","working","role","team","job","candidate","experience","years","year","strong","good","excellent","looking","ability","skills","knowledge","including","such","must","should","responsible","responsibilities","required","preferred","about","join","company","position","development","develop","build","based","also","across","within","through","provide","support","ensure","least","plus","like","would","could","able","well","may","can","who","what","where","when","how","need","needs","seeking"]);
 
   const arr = v => Array.isArray(v) ? v : (v ? [v] : []);
   const text = v => typeof v === "string" ? v : (v && typeof v === "object" ? [v.title,v.name,v.role,v.company,v.degree,v.institution,v.field,v.description,v.duration,v.date,v.dates,...arr(v.technologies)].filter(Boolean).join(" ") : "");
@@ -89,25 +88,14 @@
     const educationRequired = /\b(bachelor'?s?|master'?s?|b\.?tech|m\.?tech|b\.?e\.?|m\.?e\.?|bca|mca|degree|diploma|computer science|information technology)\b/i.test(job);
     const softSkills = SOFT.filter(s => has(job, s));
     const titleLine = lines.find(x => /^(job title|position|role)\s*:/i.test(x));
-    return {
-      technologies: skills,
-      keywords,
-      requiredYears: yearMatches.length ? Math.max.apply(null, yearMatches) : null,
-      educationRequired,
-      softSkills,
-      title: titleLine ? titleLine.replace(/^(job title|position|role)\s*:\s*/i, "").trim() : (lines[0] || "Target role"),
-      requiredText: buckets.required.join(" "),
-      preferredText: buckets.preferred.join(" ")
-    };
+    return { technologies: skills, keywords, requiredYears: yearMatches.length ? Math.max.apply(null, yearMatches) : null, educationRequired, softSkills, title: titleLine ? titleLine.replace(/^(job title|position|role)\s*:\s*/i, "").trim() : (lines[0] || "Target role"), requiredText: buckets.required.join(" "), preferredText: buckets.preferred.join(" ") };
   }
 
   function resumeData() {
     const live = window.resumeData && typeof window.resumeData === "object" ? window.resumeData : {};
     const captured = window.getCapturedResumeForJobMatch ? window.getCapturedResumeForJobMatch() : {};
     const r = Object.assign({}, captured, live);
-    ["skills","experience","projects","education","certifications","achievements","languages"].forEach(k => {
-      r[k] = arr(live[k] && live[k].length ? live[k] : captured[k]);
-    });
+    ["skills","experience","projects","education","certifications","achievements","languages"].forEach(k => { r[k] = arr(live[k] && live[k].length ? live[k] : captured[k]); });
     return r;
   }
   function allText(r) { return [r.summary,r.name,r.email,r.phone,r.linkedin,r.github,corpus(r,["skills","languages","certifications","achievements","education","experience","projects"])].filter(Boolean).join(" "); }
@@ -126,118 +114,64 @@
     const direct = [...source.matchAll(/(\d+(?:\.\d+)?)\s*\+?\s*(?:years?|yrs?)/gi)].map(x => Number(x[1]));
     if (direct.length) return Math.max.apply(null, direct);
     let months = 0;
-    arr(r.experience).forEach(item => {
-      const s = text(item);
-      const y = s.match(/(\d+(?:\.\d+)?)\s*(?:years?|yrs?)/i);
-      const m = s.match(/(\d+)\s*(?:months?|mos?)/i);
-      if (y) months += Number(y[1]) * 12;
-      else if (m) months += Number(m[1]);
-    });
+    arr(r.experience).forEach(item => { const s = text(item); const y = s.match(/(\d+(?:\.\d+)?)\s*(?:years?|yrs?)/i); const m = s.match(/(\d+)\s*(?:months?|mos?)/i); if (y) months += Number(y[1]) * 12; else if (m) months += Number(m[1]); });
     return months ? Math.round(months / 12 * 10) / 10 : null;
   }
 
-  function educationScore(req, r) {
-    if (!req.educationRequired) return 100;
-    return arr(r.education).length ? 100 : 0;
-  }
-
-  function keywordCoverage(req, r) {
-    const source = allText(r);
-    const matched = req.keywords.filter(k => has(source, k));
-    return { score: req.keywords.length ? Math.round(matched.length / req.keywords.length * 100) : 50, matched };
-  }
+  function educationScore(req, r) { if (!req.educationRequired) return 100; return arr(r.education).length ? 100 : 0; }
+  function keywordCoverage(req, r) { const source = allText(r); const matched = req.keywords.filter(k => has(source, k)); return { score: req.keywords.length ? Math.round(matched.length / req.keywords.length * 100) : 50, matched }; }
 
   function calculate(job, r) {
     const req = extractRequirements(job);
     const tech = req.technologies.map(x => Object.assign({}, x, evidence(x.name, r)));
-    const required = tech.filter(x => x.priority === "required");
-    const preferred = tech.filter(x => x.priority === "preferred");
-    const neutral = tech.filter(x => x.priority === "neutral");
+    const required = tech.filter(x => x.priority === "required"), preferred = tech.filter(x => x.priority === "preferred"), neutral = tech.filter(x => x.priority === "neutral");
     const strength = x => x.level === "demonstrated" ? 100 : x.level === "mentioned" ? 65 : 0;
     const average = list => list.length ? Math.round(list.reduce((sum,x) => sum + strength(x), 0) / list.length) : 50;
-
-    const requiredScore = average(required);
-    const preferredScore = average(preferred);
-    const neutralScore = average(neutral);
+    const requiredScore = average(required), preferredScore = average(preferred), neutralScore = average(neutral);
     const technical = Math.round(requiredScore * 0.70 + preferredScore * 0.20 + neutralScore * 0.10);
-
     const expText = corpus(r,["experience"]), projectText = corpus(r,["projects"]);
-    const expHits = req.technologies.filter(x => skillHit(expText, x.name)).length;
-    const projectHits = req.technologies.filter(x => skillHit(projectText, x.name)).length;
+    const expHits = req.technologies.filter(x => skillHit(expText, x.name)).length, projectHits = req.technologies.filter(x => skillHit(projectText, x.name)).length;
     const experienceRelevance = req.technologies.length ? Math.round(expHits / req.technologies.length * 100) : (expText ? 70 : 0);
     const projectRelevance = req.technologies.length ? Math.round(projectHits / req.technologies.length * 100) : (projectText ? 70 : 0);
-
     const resumeYears = yearsInResume(r);
     const experienceRequirement = req.requiredYears == null ? (resumeYears == null ? 70 : 100) : (resumeYears == null ? 0 : Math.min(100, Math.round(resumeYears / req.requiredYears * 100)));
-    const edu = educationScore(req, r);
-    const kw = keywordCoverage(req, r);
-    const softMatched = req.softSkills.filter(s => has(allText(r), s));
+    const edu = educationScore(req, r), kw = keywordCoverage(req, r), softMatched = req.softSkills.filter(s => has(allText(r), s));
     const soft = req.softSkills.length ? Math.round(softMatched.length / req.softSkills.length * 100) : 70;
-
-    const g = window.latestATSResult && window.latestATSResult.githubAnalysis;
-    const l = window.linkedinEvidence;
+    const g = window.latestATSResult && window.latestATSResult.githubAnalysis, l = window.linkedinEvidence;
     const github = g && g.available && g.verified !== false ? Math.round(Math.min(100, Math.max(0, (Number(g.score) || 0) / Math.max(1, Number(g.maxScore) || 3) * 100))) : 0;
     const linkedin = l && l.available && l.verified !== false ? Math.round(Math.min(100, Math.max(0, (Number(l.score) || 0) / Math.max(1, Number(l.maxScore) || 10) * 100))) : 0;
-
-    const score = Math.max(0, Math.min(100, Math.round(
-      technical * 0.40 + experienceRelevance * 0.15 + projectRelevance * 0.10 +
-      experienceRequirement * 0.10 + edu * 0.05 + kw.score * 0.10 + soft * 0.05 + github * 0.03 + linkedin * 0.02
-    )));
-
-    const missing = tech.filter(x => x.level === "missing").map(x => x.name);
-    const requiredMissing = required.filter(x => x.level === "missing").map(x => x.name);
+    const score = Math.max(0, Math.min(100, Math.round(technical * 0.40 + experienceRelevance * 0.15 + projectRelevance * 0.10 + experienceRequirement * 0.10 + edu * 0.05 + kw.score * 0.10 + soft * 0.05 + github * 0.03 + linkedin * 0.02)));
+    const missing = tech.filter(x => x.level === "missing").map(x => x.name), requiredMissing = required.filter(x => x.level === "missing").map(x => x.name);
     const recommendations = [];
     requiredMissing.slice(0,8).forEach(x => recommendations.push("Missing required skill: " + x + ". Add truthful evidence if you actually have it."));
     if (preferred.some(x => x.level === "missing")) recommendations.push("Strengthen preferred-skill evidence where it is relevant to your real experience.");
-    if (req.requiredYears != null && experienceRequirement < 100) recommendations.push("The job asks for about " + req.requiredYears + "+ years of experience; your resume shows " + (resumeYears == null ? "no clear duration" : "about " + resumeYears + " years") + ".");
-    if (experienceRelevance < 60 && arr(r.experience).length) recommendations.push("Make relevant experience bullets explicitly connect your work to the job requirements and measurable outcomes.");
-    if (projectRelevance < 60 && arr(r.projects).length) recommendations.push("Highlight projects that use the required stack and explain what you built, deployed or improved.");
-    if (kw.score < 60) recommendations.push("Use important job terminology naturally where it truthfully describes your existing experience; avoid keyword stuffing.");
-
-    return {
-      score, maxScore: 100, title: req.title, requirements: req, technologies: tech,
-      matchedKeywords: kw.matched, missingTechnologies: missing, requiredMissing,
-      breakdown: { technicalEvidence: technical, requiredSkills: requiredScore, preferredSkills: preferredScore, experienceRelevance, projectRelevance, experienceRequirement, education: edu, keywordCoverage: kw.score, softSkills: soft, githubEvidence: github, linkedinEvidence: linkedin },
-      categoryScores: { technical, experience: experienceRelevance, projects: projectRelevance, education: edu, keywords: kw.score, softSkills: soft },
-      evidenceStatus: { github: github > 0, linkedin: linkedin > 0 },
-      resumeYears, requiredYears: req.requiredYears,
-      counts: { requiredTechnologies: required.length, preferredTechnologies: preferred.length, neutralTechnologies: neutral.length, demonstrated: tech.filter(x => x.level === "demonstrated").length, mentioned: tech.filter(x => x.level === "mentioned").length, missing: missing.length, matchedKeywords: kw.matched.length, totalKeywords: req.keywords.length },
-      recommendations: Array.from(new Set(recommendations))
-    };
+    if (experienceRelevance < 70) recommendations.push("Make relevant experience bullets explicitly connect your work to the job requirements and measurable outcomes.");
+    if (projectRelevance < 70) recommendations.push("Highlight projects that use the required stack and explain what you built, deployed or improved.");
+    return { score, title: req.title, requiredCount: required.length, preferredCount: preferred.length, demonstratedCount: tech.filter(x => x.level === "demonstrated").length, missingCount: missing.length, missing, requirements: tech, requiredMissing, recommendations, breakdown: { technical, experience: experienceRelevance, projects: projectRelevance, experienceRequirement, education: edu, keywords: kw.score, softSkills: soft, github }, keywordMatches: kw.matched };
   }
-
-  function esc(v) { return String(v || "").replace(/[&<>\"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#039;"}[c])); }
 
   function render(result) {
-    const panel = document.getElementById("jobMatchResult");
-    if (!panel) return;
-    const rows = result.technologies.length ? result.technologies.map(item => {
-      const priority = item.priority === "required" ? "Required" : item.priority === "preferred" ? "Preferred" : "Other detected";
-      const status = item.level === "demonstrated" ? "Demonstrated" : item.level === "mentioned" ? "Mentioned" : "Missing";
-      return `<div class="job-match-row"><span><b>${esc(item.name)}</b><small>${priority}</small></span><strong class="status-${item.level}">${status}</strong></div>`;
-    }).join("") : "<p class=\"job-match-muted\">No recognized technical requirements were detected.</p>";
-    const missing = result.missingTechnologies.length ? result.missingTechnologies.map(esc).join(", ") : "None detected";
-    const recs = result.recommendations.length ? `<ul>${result.recommendations.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : "<p class=\"job-match-muted\">No major improvements detected.</p>";
-    panel.innerHTML = `<div class="job-match-score">${result.score}<span>/100</span></div><p class="job-match-label">Job Match Score · ${esc(result.title)}</p><div class="job-match-summary"><span>${result.counts.requiredTechnologies} required</span><span>${result.counts.preferredTechnologies} preferred</span><span>${result.counts.demonstrated} demonstrated</span><span>${result.counts.missing} missing</span></div><div class="job-match-grid"><div><strong>${result.breakdown.technicalEvidence}%</strong><span>Technical Fit · 40%</span></div><div><strong>${result.breakdown.experienceRelevance}%</strong><span>Experience · 15%</span></div><div><strong>${result.breakdown.projectRelevance}%</strong><span>Projects · 10%</span></div><div><strong>${result.breakdown.experienceRequirement}%</strong><span>Experience Requirement · 10%</span></div><div><strong>${result.breakdown.education}%</strong><span>Education · 5%</span></div><div><strong>${result.breakdown.keywordCoverage}%</strong><span>Keywords · 10%</span></div><div><strong>${result.breakdown.softSkills}%</strong><span>Soft Skills · 5%</span></div><div><strong>${result.breakdown.githubEvidence}%</strong><span>GitHub Evidence · 3%</span></div></div><h4>Missing Skills</h4><p class="job-match-muted">${missing}</p><h4>Technical Requirements</h4>${rows}<h4>What to improve</h4>${recs}`;
-    panel.classList.add("visible");
+    const root = document.getElementById("jobMatchResult"); if (!root) return;
+    const esc = s => String(s || "").replace(/[&<>'"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","'":"&#39;","\"":"&quot;"}[c]));
+    const label = x => x.level.charAt(0).toUpperCase() + x.level.slice(1);
+    const cards = [["technical","Technical Fit","40%"],["experience","Experience","15%"],["projects","Projects","10%"],["experienceRequirement","Experience Requirement","10%"],["education","Education","5%"],["keywords","Keywords","10%"],["softSkills","Soft Skills","5%"],["github","GitHub Evidence","3%"]];
+    root.innerHTML = `<div class="job-match-score">${result.score}<span>/100</span></div><div class="job-match-label">Job Match Score · ${esc(result.title)}</div><div class="job-match-summary"><span>${result.requiredCount} required</span><span>${result.preferredCount} preferred</span><span>${result.demonstratedCount} demonstrated</span><span>${result.missingCount} missing</span></div><div class="job-match-grid">${cards.map(([k,n,w]) => `<div><strong>${result.breakdown[k]}%</strong><span>${n} · ${w}</span></div>`).join("")}</div><h4>Missing Skills</h4>${result.missing.length ? `<div class="job-match-muted">${result.missing.map(esc).join(", ")}</div>` : `<div class="job-match-muted">No missing technical requirements detected.</div>`}<h4>Technical Requirements</h4>${result.requirements.map(x => `<div class="job-match-row"><div><strong>${esc(x.name)}</strong> <small>${esc(x.priority)}</small></div><strong class="status-${x.level}">${label(x)}</strong></div>`).join("")}<h4>What to improve</h4>${result.recommendations.length ? `<ul>${result.recommendations.map(esc).map(x => `<li>${x}</li>`).join("")}</ul>` : `<div class="job-match-muted">Your current evidence covers the detected requirements well.</div>`}`;
+    root.classList.add("visible");
   }
 
-  function setup() {
-    const button = document.getElementById("jobMatchBtn"), input = document.getElementById("jobDescriptionInput"), status = document.getElementById("jobMatchStatus");
-    if (!button || !input || button.dataset.v8Bound === "true") return;
-    button.dataset.v8Bound = "true";
-    button.addEventListener("click", () => {
-      const job = input.value.trim(), resume = resumeData();
-      if (!job) { if (status) status.textContent = "Paste a job description first."; return; }
-      const hasResume = arr(resume.skills).length || arr(resume.projects).length || arr(resume.experience).length || arr(resume.education).length || resume.name;
-      if (!hasResume) { if (status) status.textContent = "Analyze a resume first, then run the job match."; return; }
-      const result = calculate(job, resume);
-      window.latestJobMatchResult = result;
-      render(result);
-      if (status) status.textContent = `Job match calculated: ${result.score}/100 from resume/JD evidence.`;
-    });
+  function run() {
+    const input = document.getElementById("jobDescriptionInput"), status = document.getElementById("jobMatchStatus");
+    if (!input || !status) return;
+    const job = input.value.trim();
+    if (!job) { status.textContent = "Paste a complete job description first."; return; }
+    const r = resumeData();
+    if (!Object.keys(r).length) { status.textContent = "Your resume must be analyzed first."; return; }
+    const result = calculate(job, r);
+    window.latestJobMatchResult = result;
+    render(result);
+    status.textContent = "Job match calculated: " + result.score + "/100 from resume/JD evidence.";
   }
 
+  document.addEventListener("click", e => { if (e.target && e.target.id === "jobMatchBtn") run(); });
   window.calculateJobMatchV8 = calculate;
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", setup); else setup();
 })();
