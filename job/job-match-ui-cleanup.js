@@ -1,7 +1,7 @@
-// GO RESUME — JOB MATCH UI CLEANUP V2
-// Keep ONLY Job Match Intelligence V2.2 visible.
-// The legacy V8 result is hidden after a real Job Match click.
-// Typing/pasting a new JD only clears stale V2.2 output; it never renders it.
+// GO RESUME — JOB MATCH UI CLEANUP V3
+// ONLY Job Match Intelligence V2.2 is visible.
+// Legacy V8 output is permanently hidden from the user.
+// V2.2 is created only after the user clicks Analyze Job Match.
 (function () {
   "use strict";
 
@@ -19,30 +19,28 @@
   }
 
   function bind() {
+    // Hide the legacy V8 result immediately, including before the first click.
+    // This prevents the old renderer from flashing or remaining visible.
+    hideLegacyResult();
+
     const button = document.getElementById("jobMatchBtn");
-    if (button && button.dataset.jobMatchCleanupV2 !== "true") {
-      button.dataset.jobMatchCleanupV2 = "true";
+    if (button && button.dataset.jobMatchCleanupV3 !== "true") {
+      button.dataset.jobMatchCleanupV3 = "true";
       button.addEventListener("click", function () {
-        // The stable V8 engine calculates first; hide its visible output.
-        [0, 100, 300, 700, 1200, 2000].forEach(function (delay) {
+        // V8 may render asynchronously; keep its container hidden throughout.
+        [0, 50, 100, 250, 500, 1000, 2000].forEach(function (delay) {
           setTimeout(hideLegacyResult, delay);
         });
       });
     }
 
     const input = document.getElementById("jobDescriptionInput");
-    if (input && input.dataset.jobMatchCleanupInputV2 !== "true") {
-      input.dataset.jobMatchCleanupInputV2 = "true";
+    if (input && input.dataset.jobMatchCleanupInputV3 !== "true") {
+      input.dataset.jobMatchCleanupInputV3 = "true";
       input.addEventListener("input", function () {
-        // A new JD means the previous result is stale. Wait for the user to
-        // explicitly click Analyze Job Match before creating a new V2.2 panel.
+        // A new JD invalidates the previous V2.2 result. Do NOT restore V8.
         clearV22();
-        const root = document.getElementById("jobMatchResult");
-        if (root) {
-          root.style.display = "";
-          root.removeAttribute("aria-hidden");
-          root.dataset.goResumeLegacyHidden = "";
-        }
+        hideLegacyResult();
       });
     }
   }
@@ -53,6 +51,8 @@
     bind();
   }
 
-  setTimeout(bind, 300);
-  setTimeout(bind, 1000);
+  // job-ui.js creates the Job Match controls dynamically, so retry after it loads.
+  [100, 300, 700, 1200, 2000].forEach(function (delay) {
+    setTimeout(bind, delay);
+  });
 })();
