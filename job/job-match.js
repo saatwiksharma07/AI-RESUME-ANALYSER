@@ -1,19 +1,26 @@
-// GO RESUME - JOB MATCH ENGINE ENTRYPOINT V8
-// Keeps the existing page script path stable while loading the latest matcher.
+// GO RESUME — JOB MATCH ENGINE ENTRYPOINT V9
+// Loads the stable V8 matcher, normalization fixes, then Job Match Intelligence V2.
 (function () {
     "use strict";
-    const existing = document.querySelector('script[data-go-resume-job-match-v8="true"]');
+    const existing = document.querySelector('script[data-go-resume-job-match-v9="true"]');
     if (existing) return;
-    const script = document.createElement("script");
-    script.src = "../job/job-match-v8.js?v=1";
-    script.async = false;
-    script.dataset.goResumeJobMatchV8 = "true";
-    script.onload = () => {
-        const fixes = document.createElement("script");
-        fixes.src = "../job/job-match-fixes.js?v=2";
-        fixes.async = false;
-        document.head.appendChild(fixes);
-    };
-    script.onerror = () => console.error("GO RESUME Job Match V8 could not be loaded.");
-    document.head.appendChild(script);
+    const load = (src, attr) => new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = src;
+        script.async = false;
+        script.dataset[attr] = "true";
+        script.onload = resolve;
+        script.onerror = reject;
+        document.head.appendChild(script);
+    });
+    (async () => {
+        try {
+            await load("../job/job-match-v8.js?v=2", "goResumeJobMatchV8");
+            await load("../job/job-match-fixes.js?v=3", "goResumeJobMatchFixes");
+            await load("../job/job-match-v2.js?v=1", "goResumeJobMatchV2");
+            console.info("GO RESUME Job Match V9 + Intelligence V2 loaded.");
+        } catch (error) {
+            console.error("GO RESUME Job Match could not be loaded.", error);
+        }
+    })();
 })();
