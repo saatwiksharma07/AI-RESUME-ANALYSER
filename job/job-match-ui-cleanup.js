@@ -1,23 +1,19 @@
 // GO RESUME — JOB MATCH UI CLEANUP V2
 // Keep ONLY Job Match Intelligence V2.2 visible.
-// The legacy V8 job-match result is hidden after a real Job Match run.
-// V2.2 is never rendered merely because a JD is typed/pasted.
+// The legacy V8 result is hidden after a real Job Match click.
+// Typing/pasting a new JD only clears stale V2.2 output; it never renders it.
 (function () {
   "use strict";
 
   function hideLegacyResult() {
     const root = document.getElementById("jobMatchResult");
     if (!root) return;
-
-    // V2.2 is rendered outside this element, so hiding the legacy root
-    // removes the duplicate V8 score/requirements/recommendations while
-    // leaving the Intelligence panel untouched.
     root.style.display = "none";
     root.setAttribute("aria-hidden", "true");
     root.dataset.goResumeLegacyHidden = "true";
   }
 
-  function removeV22() {
+  function clearV22() {
     const panel = document.getElementById("jobMatchV2");
     if (panel) panel.remove();
   }
@@ -27,8 +23,7 @@
     if (button && button.dataset.jobMatchCleanupV2 !== "true") {
       button.dataset.jobMatchCleanupV2 = "true";
       button.addEventListener("click", function () {
-        // V8 creates the legacy result first. Hide it shortly after the
-        // click, while V2.2 renders its own independent panel.
+        // The stable V8 engine calculates first; hide its visible output.
         [0, 100, 300, 700, 1200, 2000].forEach(function (delay) {
           setTimeout(hideLegacyResult, delay);
         });
@@ -39,9 +34,9 @@
     if (input && input.dataset.jobMatchCleanupInputV2 !== "true") {
       input.dataset.jobMatchCleanupInputV2 = "true";
       input.addEventListener("input", function () {
-        // Starting a new JD invalidates the previous intelligence result.
-        // Do NOT calculate/render V2.2 here.
-        removeV22();
+        // A new JD means the previous result is stale. Wait for the user to
+        // explicitly click Analyze Job Match before creating a new V2.2 panel.
+        clearV22();
         const root = document.getElementById("jobMatchResult");
         if (root) {
           root.style.display = "";
