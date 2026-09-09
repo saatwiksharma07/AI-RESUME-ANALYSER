@@ -6,6 +6,7 @@
 
   let lastSavedFingerprint = "";
   let currentHistoryId = "";
+  let saveQueue = Promise.resolve();
 
   function score(value) {
     const n = Number(value);
@@ -28,14 +29,22 @@
     if (!source) return null;
     return {
       score: score(source.score),
-      jobTitle: source.jobTitle || source.title || "Target Job",
-      requiredSkills: Array.isArray(source.requiredSkills) ? source.requiredSkills : [],
-      preferredSkills: Array.isArray(source.preferredSkills) ? source.preferredSkills : [],
-      matchedSkills: Array.isArray(source.matchedSkills) ? source.matchedSkills : [],
-      missingSkills: Array.isArray(source.missingSkills) ? source.missingSkills : [],
-      recommendations: Array.isArray(source.recommendations) ? source.recommendations : [],
+      jobTitle: String(source.jobTitle || source.title || "Target Job").slice(0, 160),
+      requiredSkills: Array.isArray(source.requiredSkills) ? source.requiredSkills.slice(0, 30) : [],
+      preferredSkills: Array.isArray(source.preferredSkills) ? source.preferredSkills.slice(0, 30) : [],
+      matchedSkills: Array.isArray(source.matchedSkills) ? source.matchedSkills.slice(0, 30) : [],
+      missingSkills: Array.isArray(source.missingSkills) ? source.missingSkills.slice(0, 30) : [],
+      recommendations: Array.isArray(source.recommendations) ? source.recommendations.slice(0, 10) : [],
       breakdown: source.breakdown && typeof source.breakdown === "object" ? source.breakdown : null
     };
+  }
+
+  function enqueueSave(result) {
+    // Analysis completion and Job Match can fire within the same event loop.
+    // Serialize writes so the job-match update cannot race the initial insert
+    // and accidentally create two history records.
+    saveQueue = saveQueue.catch(() => {}).then(() => save(result));
+    return saveQueue;
   }
 
   async function save(result) {
@@ -66,17 +75,17 @@
     // A new resume analysis starts a new history record.
     currentHistoryId = "";
     lastSavedFingerprint = "";
-    save(event.detail);
+    enqueueSave(event.detail);
   });
 
-  window.addEventListener("goResume:job-match", event => {
+  window.addEventListener("goResume:job-match", () => {
     const latest = window.latestATSResult;
-    if (latest) save(latest);
+    if (latest) enqueueSave(latest);
   });
 
   document.getElementById("jobMatchBtn")?.addEventListener("click", () => {
     window.setTimeout(() => {
-      if (window.latestATSResult && window.latestJobMatchResult) save(window.latestATSResult);
+      if (window.latestATSResult && window.latestJobMatchResult) enqueueSave(window.latestATSResult);
     }, 180);
   });
 })();
