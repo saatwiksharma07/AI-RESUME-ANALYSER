@@ -28,7 +28,9 @@ module.exports = async function handler(req, res) {
     setSessionCookie(res, session.token);
     return json(res, 201, { user: { id: user.id, name: user.name, email: user.email } });
   } catch (error) {
-    if (error?.status === 409) return json(res, 409, { error: "An account already exists for this email." });
+    // The unique email constraint is the final race-condition guard if two
+    // registration requests arrive at the same time.
+    if (error?.status === 409 || error?.code === "23505") return json(res, 409, { error: "An account already exists for this email." });
     console.error("GO RESUME auth register error", error);
     return json(res, 500, { error: "Unable to create the account right now." });
   }
