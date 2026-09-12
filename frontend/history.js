@@ -24,6 +24,26 @@
     return data;
   }
 
+  function visibleIntelligenceJobMatch() {
+    const panel = document.getElementById("jobMatchV2");
+    const scoreNode = panel?.querySelector(".jv-score strong");
+    const scoreText = scoreNode?.textContent || "";
+    const match = scoreText.match(/\d+(?:\.\d+)?/);
+    if (!match) return null;
+    const input = document.getElementById("jobDescriptionInput");
+    const firstLine = String(input?.value || "").split(/\r?\n/).map(x => x.trim()).find(Boolean) || "Target Job";
+    return {
+      score: score(match[0]),
+      jobTitle: firstLine.replace(/^job\s*title\s*:\s*/i, "").slice(0, 160),
+      requiredSkills: [],
+      preferredSkills: [],
+      matchedSkills: [],
+      missingSkills: [],
+      recommendations: [],
+      breakdown: { source: "Job Match Intelligence V2.5" }
+    };
+  }
+
   function compactJobMatch(result) {
     const source = result && typeof result === "object" ? result : null;
     if (!source) return null;
@@ -39,6 +59,12 @@
     };
   }
 
+  function getCurrentJobMatch() {
+    const intelligence = visibleIntelligenceJobMatch();
+    if (intelligence) return intelligence;
+    return compactJobMatch(window.latestJobMatchResult);
+  }
+
   function enqueueSave(result) {
     // Analysis completion and Job Match can fire within the same event loop.
     // Serialize writes so the job-match update cannot race the initial insert
@@ -49,7 +75,7 @@
 
   async function save(result) {
     if (!result || typeof result !== "object") return;
-    const jobMatch = compactJobMatch(window.latestJobMatchResult);
+    const jobMatch = getCurrentJobMatch();
     const payload = {
       fileName: document.getElementById("fileName")?.textContent || "Resume.pdf",
       resumeScore: score(result.resumeScore),
@@ -84,8 +110,10 @@
   });
 
   document.getElementById("jobMatchBtn")?.addEventListener("click", () => {
+    // V2.5 intentionally renders after the legacy matcher finishes. Wait for
+    // the visible intelligence panel so history stores the score the user saw.
     window.setTimeout(() => {
-      if (window.latestATSResult && window.latestJobMatchResult) enqueueSave(window.latestATSResult);
-    }, 180);
+      if (window.latestATSResult) enqueueSave(window.latestATSResult);
+    }, 2200);
   });
 })();
