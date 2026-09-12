@@ -7,6 +7,7 @@ const skillsDatabase = [
     // Programming Languages
     "C",
     "C++",
+    "C#",
     "Java",
     "Python",
     "JavaScript",
@@ -15,8 +16,9 @@ const skillsDatabase = [
     "Rust",
     "Kotlin",
     "Swift",
+    "Go",
 
-    // Web
+    // Web / Frontend / Backend
     "HTML",
     "CSS",
     "React",
@@ -25,34 +27,94 @@ const skillsDatabase = [
     "Next.js",
     "Node.js",
     "Express",
+    "FastAPI",
+    "Django",
+    "Flask",
+    "REST API",
+    "GraphQL",
+    "WebSockets",
 
     // Database
     "SQL",
     "MySQL",
     "PostgreSQL",
     "MongoDB",
+    "Redis",
     "Firebase",
+    "Supabase",
+    "Prisma",
 
-    // Cloud
+    // Cloud / DevOps
     "AWS",
     "Azure",
     "GCP",
-
-    // Tools
-    "Git",
-    "GitHub",
+    "Vercel",
     "Docker",
     "Kubernetes",
     "Linux",
+    "CI/CD",
+    "GitHub Actions",
+    "Jenkins",
+    "Terraform",
+    "Nginx",
 
-    // AI
+    // Version Control / Collaboration
+    "Git",
+    "GitHub",
+    "GitLab",
+    "Bitbucket",
+
+    // AI / Machine Learning
     "Machine Learning",
     "Deep Learning",
+    "Artificial Intelligence",
+    "Generative AI",
+    "Large Language Models",
+    "LLM",
+    "RAG",
+    "Retrieval-Augmented Generation",
+    "Prompt Engineering",
+    "Vector Databases",
+    "Embeddings",
+    "NLP",
+    "Computer Vision",
     "TensorFlow",
     "PyTorch",
+    "scikit-learn",
     "OpenCV",
+    "Hugging Face",
 
-    // Office
+    // Data
+    "Pandas",
+    "NumPy",
+    "Matplotlib",
+    "Seaborn",
+    "Tableau",
+    "Power BI",
+    "Data Analysis",
+    "Data Visualization",
+
+    // Testing / Engineering Practices
+    "Testing",
+    "Unit Testing",
+    "Integration Testing",
+    "Jest",
+    "PyTest",
+    "Agile",
+    "Scrum",
+    "System Design",
+    "Data Structures",
+    "Algorithms",
+
+    // Design / Product
+    "Figma",
+    "UI/UX",
+    "Wireframing",
+    "Prototyping",
+    "Accessibility",
+    "Design Systems",
+
+    // Office / Productivity
     "MS Office",
     "Excel",
     "PowerPoint",
@@ -78,15 +140,12 @@ const degreeDatabase = [
     "B.Com",
     "Bachelor of Arts",
     "BA",
-
-    // ADD THESE
     "Bachelor of Management Studies",
     "BMS",
     "Bachelor of Business Administration",
     "BBA",
     "Bachelor of Management",
     "Bachelor of Finance",
-
     "Master of Technology",
     "M.Tech",
     "Master of Engineering",
@@ -97,7 +156,6 @@ const degreeDatabase = [
     "MCA",
     "Master of Business Administration",
     "MBA",
-
     "Diploma",
     "PhD"
 
