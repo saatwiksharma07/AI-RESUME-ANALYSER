@@ -14,7 +14,7 @@ const SECTION_HEADINGS = {
     projects: ["projects","selected projects","academic projects","academic project","personal projects","professional projects","key projects","major projects","project experience","project work"],
     certifications: ["certifications","certificates","certification","licenses","licences","professional certifications","courses & certifications","courses and certifications","achievements & certifications","achievements and certifications","awards & certifications","awards and certifications"],
     achievements: ["achievements","awards","honors","honours","awards and achievements","personal awards & achievements","personal awards and achievements","team awards & achievements","team awards and achievements","achievements & certifications","achievements and certifications","accomplishments","recognition"],
-    positions: ["positions of responsibility","position of responsibility","positions of responsibility & leadership","positions of responsibility and leadership","leadership","leadership experience","leadership roles","positions","responsibilities"],
+    positions: ["positions of responsibility","position of responsibility","positions of responsibility & leadership","positions of responsibility and leadership","leadership","leadership experience","leadership roles","positions"],
     languages: ["languages","language","languages known","language proficiency"],
     interests: ["interests","hobbies","other interests and activities","other interests & activities","activities","extra curricular activities","extracurricular activities","co-curricular activities"]
 };
@@ -32,21 +32,27 @@ function normalizeResumeLines(text){return cleanResumeText(text).split("\n").map
 function normalizeHeading(line){
     return String(line||"")
         .toLowerCase()
-        .replace(/^[\s:|•●▪◦\-_=]+/g,"")
+        .replace(/^[\s:|•●▪◦\-_=]+/,"")
         .replace(/[&]/g," and ")
         .replace(/[:|•\-_=]+/g," ")
         .replace(/\s+/g," ")
         .trim();
 }
 
-// Prefer the most specific/longest heading. This prevents a heading such as
-// "AWARDS AND ACHIEVEMENTS" from being incorrectly matched as just "AWARDS".
+function escapeRegex(value){return String(value||"").replace(/[.*+?^${}()|[\]\\]/g,"\\$&");}
+
+// Prefer the most specific/longest heading. A section heading must either be
+// the whole line or be followed by explicit heading punctuation. This avoids
+// treating normal resume text such as "experience in..." as a new section.
 function getHeadingMatch(line, headings = ALL_SECTION_HEADINGS){
-    const normalized = normalizeHeading(line);
+    const raw = String(line||"").trim();
+    const normalized = normalizeHeading(raw);
     const ordered = [...headings].sort((a,b)=>normalizeHeading(b).length-normalizeHeading(a).length);
     for(const heading of ordered){
         const h = normalizeHeading(heading);
-        if(normalized===h || normalized.startsWith(h+" ")) return heading;
+        if(normalized===h) return heading;
+        const sameLine = new RegExp(`^${escapeRegex(h)}\\s*[:|\\-–—]\\s*`, "i");
+        if(sameLine.test(raw)) return heading;
     }
     return null;
 }
