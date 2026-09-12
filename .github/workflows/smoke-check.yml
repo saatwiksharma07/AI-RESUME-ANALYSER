@@ -1,0 +1,36 @@
+name: GO RESUME Smoke Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check browser JavaScript syntax
+        shell: bash
+        run: |
+          set -e
+          find parser/extractors ats github job js frontend -type f -name '*.js' -print0 |
+            while IFS= read -r -d '' file; do
+              echo "Checking $file"
+              node --check "$file"
+            done
+
+      - name: Check CommonJS API syntax
+        shell: bash
+        run: |
+          set -e
+          for file in api/_auth.js api/auth/*.js api/ai/*.js api/analysis/*.js api/app-url.js; do
+            echo "Checking $file"
+            node --check "$file"
+          done
+
+      - name: Check Python ML files
+        run: python -m py_compile ml/career_intelligence/train.py ml/career_intelligence/evaluate.py
