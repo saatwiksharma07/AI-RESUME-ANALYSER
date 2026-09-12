@@ -1,9 +1,17 @@
 // GO RESUME — AI career analysis endpoint
 // Gemini is called server-side so the API key never reaches the browser.
 const { json, getCurrentUser } = require("../_auth");
-const MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+
+// Gemini 2.5 is no longer a safe default for new users. Keep the env var
+// backwards-compatible, but automatically migrate the old model name.
+const configuredModel = process.env.GEMINI_MODEL || "gemini-3.6-flash";
+const MODEL = configuredModel === "gemini-2.5-flash" || configuredModel === "gemini-2.5-flash-lite"
+  ? "gemini-3.6-flash"
+  : configuredModel;
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
+
 function clampText(value, max) { return String(value || "").slice(0, max); }
+
 function evidenceText(value, depth = 0) {
   if (value === null || value === undefined) return "";
   if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") return String(value);
@@ -28,9 +36,11 @@ function evidenceText(value, depth = 0) {
   }
   return "";
 }
+
 function cleanArray(value, maxItems, maxLength = 500) {
   return Array.isArray(value) ? value.slice(0, maxItems).map(item => clampText(evidenceText(item), maxLength)).filter(Boolean) : [];
 }
+
 function compactResume(input) {
   const resume = input && typeof input === "object" ? input : {};
   return {
@@ -46,6 +56,7 @@ function compactResume(input) {
     languages: cleanArray(resume.languages, 20, 100)
   };
 }
+
 function compactScores(input) {
   const result = input && typeof input === "object" ? input : {};
   const resume = result.resumeScoreResult || {};
@@ -70,6 +81,7 @@ function compactScores(input) {
     } : null
   };
 }
+
 function validateResult(result) {
   const output = result && typeof result === "object" ? result : {};
   return {
@@ -87,6 +99,33 @@ function validateResult(result) {
     thirtyDayPlan: cleanArray(output.thirtyDayPlan, 6, 600)
   };
 }
+
+const RESPONSE_SCHEMA = {
+  type: "object",
+  properties: {
+    headline: { type: "string" },
+    executiveSummary: { type: "string" },
+    strengths: { type: "array", items: { type: "string" } },
+    priorityFixes: { type: "array", items: { type: "string" } },
+    rewrittenSummary: { type: "string" },
+    bulletRewrites: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          original: { type: "string" },
+          improved: { type: "string" },
+          why: { type: "string" }
+        },
+        required: ["original", "improved", "why"]
+      }
+    },
+    skillGaps: { type: "array", items: { type: "string" } },
+    thirtyDayPlan: { type: "array", items: { type: "string" } }
+  },
+  required: ["headline", "executiveSummary", "strengths", "priorityFixes", "rewrittenSummary", "bulletRewrites", "skillGaps", "thirtyDayPlan"]
+};
+
 module.exports = async function handler(req, res) {
   if (req.method !== "POST") return json(res, 405, { error: "Method not allowed." });
   try {
@@ -101,20 +140,50 @@ module.exports = async function handler(req, res) {
     // name while keeping the older payload shape backwards compatible.
     const resume = compactResume(body.resume || body.resumeData);
     const scores = compactScores(body.analysis);
-    const prompt = `You are GO RESUME Career Coach. Analyze only the evidence supplied below. Never invent jobs, projects, metrics, skills, education, awards or achievements. If evidence is missing, say so. Give practical, truthful career advice. Return ONLY valid JSON with keys: headline, executiveSummary, strengths, priorityFixes, rewrittenSummary, bulletRewrites, skillGaps, thirtyDayPlan. Resume: ${JSON.stringify(resume)} Scores: ${JSON.stringify(scores)}`;
-    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(MODEL)}:generateContent`, {
+    const prompt = `You are GO RESUME Career Coach. Analyze only the evidence supplied below. Never invent jobs, projects, metrics, skills, education, awards or achievements. If evidence is missing, say so. Give practical, truthful career advice.
+
+Return the requested structured JSON only.
+
+Resume evidence:
+${JSON.stringify(resume)}
+
+GO RESUME analysis and evidence scores:
+${JSON.stringify(scores)}`;
+
+    // Use Google's current Interactions API. Gemini 3.6 Flash is a stable
+    // production model and supports structured JSON output through this API.
+    const response = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY },
       body: JSON.stringify({
-        contents: [{ role: "user", parts: [{ text: prompt }] }],
-        generationConfig: { responseMimeType: "application/json", temperature: 0.2 }
+        model: MODEL,
+        input: prompt,
+        response_format: {
+          type: "text",
+          mime_type: "application/json",
+          schema: RESPONSE_SCHEMA
+        }
       })
     });
+
     const payload = await response.json().catch(() => ({}));
-    if (!response.ok) return json(res, 502, { error: payload?.error?.message || "Gemini request failed." });
-    const raw = payload?.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("") || "";
+    if (!response.ok) {
+      const providerMessage = payload?.error?.message || payload?.message || `Gemini request failed with status ${response.status}.`;
+      return json(res, 502, { error: providerMessage, model: MODEL });
+    }
+
+    const raw = Array.isArray(payload?.steps)
+      ? payload.steps
+          .filter(step => step?.type === "model_output")
+          .flatMap(step => Array.isArray(step.content) ? step.content : [])
+          .map(part => part?.text || "")
+          .join("")
+      : "";
+
     let parsed;
-    try { parsed = JSON.parse(raw); } catch (_) { return json(res, 502, { error: "AI returned an invalid response." }); }
+    try { parsed = JSON.parse(raw); }
+    catch (_) { return json(res, 502, { error: "AI returned an invalid structured response.", model: MODEL }); }
+
     return json(res, 200, { model: MODEL, coaching: validateResult(parsed) });
   } catch (error) {
     return json(res, error.statusCode || 500, { error: error.message || "AI coaching failed." });
