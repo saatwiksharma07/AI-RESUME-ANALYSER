@@ -23,14 +23,15 @@ jobs:
               node --check "$file"
             done
 
-      - name: Check CommonJS API syntax
+      - name: Check API JavaScript syntax
         shell: bash
         run: |
           set -e
-          for file in api/_auth.js api/auth/*.js api/ai/*.js api/analysis/*.js api/app-url.js; do
-            echo "Checking $file"
-            node --check "$file"
-          done
+          find api -type f -name '*.js' -print0 |
+            while IFS= read -r -d '' file; do
+              echo "Checking $file"
+              node --check "$file"
+            done
 
       - name: Check Python ML files
         run: python -m py_compile ml/career_intelligence/train.py ml/career_intelligence/evaluate.py
