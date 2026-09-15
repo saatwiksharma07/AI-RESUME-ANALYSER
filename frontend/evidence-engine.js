@@ -214,17 +214,23 @@
     function covered(skill) {
       const key = normalize(skill);
       if (resumeSkills.has(key)) return true;
-      return (aliases[key] || []).some(alias => resumeSkills.has(alias));
+      return (aliases[key] || []).some(alias => resumeSkills.has(normalize(alias)));
     }
     function coverage(list) {
       const values = unique(list);
       const matched = values.filter(covered);
       return { total: values.length, matched: matched.length, missing: values.filter(x => !covered(x)), percentage: values.length ? Math.round((matched.length / values.length) * 100) : null };
     }
-    const required = coverage(job.requiredSkills);
-    const preferred = coverage(job.preferredSkills);
+    const required = coverage(job.requiredSkills || []);
+    const preferred = coverage(job.preferredSkills || []);
     const score = required.percentage == null ? (preferred.percentage || 0) : Math.round(required.percentage * 0.75 + (preferred.percentage || 0) * 0.25);
-    return { score, required, preferred, matchedSkills: [...required.matched ? job.requiredSkills.filter(covered) : [], ...job.preferredSkills.filter(covered)], missingSkills: [...required.missing, ...preferred.missing] };
+    return {
+      score,
+      required,
+      preferred,
+      matchedSkills: [...(job.requiredSkills || []).filter(covered), ...(job.preferredSkills || []).filter(covered)],
+      missingSkills: [...required.missing, ...preferred.missing]
+    };
   }
 
   function publish(resume, analysis) {
@@ -258,8 +264,6 @@
 
   window.addEventListener("goResume:analysis-complete", onAnalysisComplete);
 
-  // Expose the builder even before the first analysis so other modules can
-  // build a model after injecting or updating resume data.
   window[ENGINE_KEY] = {
     version: VERSION,
     model: null,
