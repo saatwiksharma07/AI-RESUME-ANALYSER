@@ -1,8 +1,9 @@
-// GO RESUME - JOB MATCH ENGINE ENTRYPOINT V17
-// V2.5 is the only visible Job Match result. Legacy V8 calculates in background.
+// GO RESUME - JOB MATCH ENGINE ENTRYPOINT V18
+// V2.5 remains the visible renderer; the Evidence Bridge reconciles its
+// displayed result with the Unified Evidence Engine once analysis completes.
 (function () {
     "use strict";
-    const existing = document.querySelector('script[data-go-resume-job-match-v17="true"]');
+    const existing = document.querySelector('script[data-go-resume-job-match-v18="true"]');
     if (existing) return;
     const load = (src, attr) => new Promise((resolve, reject) => {
         const script = document.createElement("script");
@@ -19,7 +20,8 @@
             await load("../job/job-match-fixes.js?v=8", "goResumeJobMatchFixes");
             await load("../job/job-match-intelligence-v2-fixed.js?v=8", "goResumeJobMatchIntelligenceV25");
             await load("../job/job-match-ui-cleanup.js?v=5", "goResumeJobMatchUICleanup");
-            console.info("GO RESUME Job Match V17 loaded: Job Match Intelligence V2.5 is the only visible result.");
+            await load("../job/job-match-evidence-v11.js?v=1", "goResumeJobMatchEvidenceV11");
+            console.info("GO RESUME Job Match V18 loaded: V2.5 renderer + Unified Evidence Engine bridge.");
         } catch (error) {
             console.error("GO RESUME Job Match could not be loaded.", error);
         }
