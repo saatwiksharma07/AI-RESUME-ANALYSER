@@ -57,6 +57,54 @@ function compactResume(input) {
   };
 }
 
+function compactEvidence(input) {
+  const source = input && typeof input === "object" ? input : {};
+  const candidate = source.candidate && typeof source.candidate === "object" ? source.candidate : {};
+  const evidence = source.evidence && typeof source.evidence === "object" ? source.evidence : {};
+  const external = source.externalEvidence && typeof source.externalEvidence === "object" ? source.externalEvidence : {};
+  const signals = source.derivedSignals && typeof source.derivedSignals === "object" ? source.derivedSignals : {};
+  const analysisScores = source.analysisScores && typeof source.analysisScores === "object" ? source.analysisScores : {};
+  return {
+    version: clampText(source.version, 40),
+    candidate: {
+      name: clampText(candidate.name, 120),
+      email: clampText(candidate.email, 180),
+      phone: clampText(candidate.phone, 80),
+      linkedin: clampText(candidate.linkedin, 300),
+      github: clampText(candidate.github, 300),
+      summary: clampText(candidate.summary, 1800)
+    },
+    evidence: {
+      skills: cleanArray(evidence.skills, 100, 180),
+      experience: cleanArray(evidence.experience, 15, 1400),
+      projects: cleanArray(evidence.projects, 15, 1200),
+      education: cleanArray(evidence.education, 15, 700),
+      certifications: cleanArray(evidence.certifications, 25, 400),
+      achievements: cleanArray(evidence.achievements, 25, 500),
+      positions: cleanArray(evidence.positions, 25, 700),
+      languages: cleanArray(evidence.languages, 25, 120),
+      interests: cleanArray(evidence.interests, 20, 200)
+    },
+    externalEvidence: {
+      github: external.github ? {
+        available: Boolean(external.github.available),
+        verified: external.github.verified !== false,
+        profile: clampText(external.github.profile, 300),
+        metrics: external.github.metrics || {},
+        repositories: cleanArray(external.github.repositories, 10, 600)
+      } : null,
+      linkedin: external.linkedin ? {
+        available: Boolean(external.linkedin.available),
+        verified: external.linkedin.verified !== false,
+        profile: clampText(external.linkedin.profile, 300),
+        headline: clampText(external.linkedin.headline, 300)
+      } : null
+    },
+    derivedSignals: signals,
+    analysisScores
+  };
+}
+
 function compactScores(input) {
   const result = input && typeof input === "object" ? input : {};
   const resume = result.resumeScoreResult || {};
@@ -129,29 +177,28 @@ const RESPONSE_SCHEMA = {
 module.exports = async function handler(req, res) {
   if (req.method !== "POST") return json(res, 405, { error: "Method not allowed." });
   try {
-    // AI coaching is a user-data feature. Do not allow anonymous callers to
-    // spend the server-side Gemini quota or submit another user's analysis.
     const user = await getCurrentUser(req);
     if (!user) return json(res, 401, { error: "You must be signed in to use AI Coaching." });
     if (!GEMINI_API_KEY) return json(res, 503, { error: "AI coaching is not configured." });
 
     const body = req.body || {};
-    // The UI historically used `resumeData`; accept `resume` as the canonical
-    // name while keeping the older payload shape backwards compatible.
-    const resume = compactResume(body.resume || body.resumeData);
+    // Unified Evidence Engine is the canonical source. The legacy resumeData
+    // payload remains supported so older clients do not break during rollout.
+    const hasCanonicalEvidence = body.evidence && typeof body.evidence === "object";
+    const evidence = hasCanonicalEvidence
+      ? compactEvidence(body.evidence)
+      : { version: "legacy", candidate: compactResume(body.resume || body.resumeData), evidence: {}, externalEvidence: {}, derivedSignals: {}, analysisScores: {} };
     const scores = compactScores(body.analysis);
-    const prompt = `You are GO RESUME Career Coach. Analyze only the evidence supplied below. Never invent jobs, projects, metrics, skills, education, awards or achievements. If evidence is missing, say so. Give practical, truthful career advice.
+    const prompt = `You are GO RESUME Career Coach. The Canonical Evidence Model below is the source of truth. Analyze only supplied evidence. Never invent jobs, projects, metrics, skills, education, awards or achievements. Treat unverified external data as unverified. If evidence is missing, say so. Give practical, truthful career advice.
 
 Return the requested structured JSON only.
 
-Resume evidence:
-${JSON.stringify(resume)}
+Canonical GO RESUME evidence model:
+${JSON.stringify(evidence)}
 
 GO RESUME analysis and evidence scores:
 ${JSON.stringify(scores)}`;
 
-    // Use Google's current Interactions API. Gemini 3.6 Flash is a stable
-    // production model and supports structured JSON output through this API.
     const response = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY },
@@ -184,7 +231,7 @@ ${JSON.stringify(scores)}`;
     try { parsed = JSON.parse(raw); }
     catch (_) { return json(res, 502, { error: "AI returned an invalid structured response.", model: MODEL }); }
 
-    return json(res, 200, { model: MODEL, coaching: validateResult(parsed) });
+    return json(res, 200, { model: MODEL, evidenceVersion: evidence.version, coaching: validateResult(parsed) });
   } catch (error) {
     return json(res, error.statusCode || 500, { error: error.message || "AI coaching failed." });
   }
