@@ -41,13 +41,33 @@
     return `<ul class="ga-list">${rows.map(item => `<li>${escapeHTML(item)}</li>`).join("")}</ul>`;
   }
 
-  function fingerprint(result) {
-    return JSON.stringify({name:window.resumeData?.name,skills:window.resumeData?.skills,experience:window.resumeData?.experience,projects:window.resumeData?.projects,resumeScore:result?.resumeScore,careerProfileScore:result?.careerProfileScore});
+  function getEvidenceModel() {
+    const engine = window.goResumeEvidence;
+    if (!engine) return null;
+    try {
+      return engine.model || (typeof engine.build === "function" ? engine.build() : null);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function fingerprint(result, evidence) {
+    return JSON.stringify({
+      evidenceVersion: evidence?.version || "",
+      candidate: evidence?.candidate || {},
+      signals: evidence?.derivedSignals || {},
+      skills: evidence?.evidence?.skills || [],
+      experience: evidence?.evidence?.experience || [],
+      projects: evidence?.evidence?.projects || [],
+      externalEvidence: evidence?.externalEvidence || {},
+      resumeScore: result?.resumeScore,
+      careerProfileScore: result?.careerProfileScore
+    });
   }
 
   function renderShell() {
     const panel = ensurePanel();
-    panel.innerHTML = `<div class="ga-head"><div><div class="ga-kicker">✦ Gemini Career Coach</div><h2 class="ga-title">Turn your analysis into an action plan</h2><p class="ga-note">AI uses your parsed resume and GO RESUME's existing evidence. It does not invent achievements or skills.</p></div><button class="ga-btn" id="gaGenerate" type="button">Generate AI Coaching</button></div><div id="gaContent"></div>`;
+    panel.innerHTML = `<div class="ga-head"><div><div class="ga-kicker">✦ Gemini Career Coach</div><h2 class="ga-title">Turn your analysis into an action plan</h2><p class="ga-note">AI uses GO RESUME's Unified Evidence Engine as the source of truth. It does not invent achievements or skills.</p></div><button class="ga-btn" id="gaGenerate" type="button">Generate AI Coaching</button></div><div id="gaContent"></div>`;
     panel.classList.add("visible");
     panel.querySelector("#gaGenerate")?.addEventListener("click", generate);
   }
@@ -69,7 +89,7 @@
       </div>
       <div class="ga-card" style="margin-top:14px"><h3>Bullet improvements</h3>${rewrites.length ? rewrites.map(item => `<div class="ga-rewrite"><strong>Original</strong><p>${escapeHTML(item.original)}</p><strong style="margin-top:10px">Improved</strong><p>${escapeHTML(item.improved)}</p><strong style="margin-top:10px">Why</strong><p>${escapeHTML(item.why || item.reason || "")}</p></div>`).join("") : `<p class="ga-empty">No bullet rewrites were necessary.</p>`}</div>
       <div class="ga-card" style="margin-top:14px"><h3>30-day career plan</h3><div class="ga-plan">${(plan.length ? plan : ["Improve one high-priority resume area each week."]).map((item,index) => `<div class="ga-week"><strong>Step ${index + 1}</strong><br>${escapeHTML(item)}</div>`).join("")}</div></div>
-      <div class="ga-status">Generated with ${escapeHTML(data?.model || "Gemini")} · based on this analysis run</div>
+      <div class="ga-status">Generated with ${escapeHTML(data?.model || "Gemini")} · based on Unified Evidence Engine ${escapeHTML(data?.evidenceVersion || "")}</div>
       <div class="ga-disclaimer">AI guidance is an assistive layer, not a guarantee of hiring outcomes. Verify every rewritten statement before using it in a real application.</div>`;
   }
 
@@ -77,14 +97,20 @@
     if (!currentResult) return;
     const button = document.getElementById("gaGenerate");
     if (!button) return;
-    const key = fingerprint(currentResult);
+    const evidence = getEvidenceModel();
+    if (!evidence) {
+      const content = document.getElementById("gaContent");
+      if (content) content.innerHTML = `<p class="ga-empty">Unified resume evidence is still loading. Run the analysis again or try again in a moment.</p>`;
+      return;
+    }
+    const key = fingerprint(currentResult, evidence);
     if (generatedForFingerprint === key) return;
     button.disabled = true;
     button.textContent = "Generating...";
     const content = document.getElementById("gaContent");
-    if (content) content.innerHTML = `<p class="ga-empty">Gemini is reviewing your evidence and building a practical career plan...</p>`;
+    if (content) content.innerHTML = `<p class="ga-empty">Gemini is reviewing your unified evidence and building a practical career plan...</p>`;
     try {
-      const response = await fetch("/api/ai/analyse", {method:"POST",credentials:"same-origin",headers:{"Accept":"application/json","Content-Type":"application/json"},body:JSON.stringify({resumeData:window.resumeData || {},analysis:currentResult})});
+      const response = await fetch("/api/ai/analyse", {method:"POST",credentials:"same-origin",headers:{"Accept":"application/json","Content-Type":"application/json"},body:JSON.stringify({evidence,analysis:currentResult})});
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "AI coaching is unavailable.");
       generatedForFingerprint = key;
