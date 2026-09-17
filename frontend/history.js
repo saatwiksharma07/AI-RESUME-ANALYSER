@@ -90,7 +90,15 @@
       historyId: currentHistoryId || null,
       report: result
     };
-    const fingerprint = [payload.fileName, payload.resumeScore, payload.careerProfileScore, payload.jobMatchScore, jobMatch?.evidenceMatchScore || "", jobMatch?.intelligenceMatchScore || ""].join("|");
+    // Keep zero as a meaningful score instead of treating it as an empty value.
+    const fingerprint = [
+      payload.fileName,
+      payload.resumeScore,
+      payload.careerProfileScore,
+      payload.jobMatchScore,
+      jobMatch?.evidenceMatchScore ?? "",
+      jobMatch?.intelligenceMatchScore ?? ""
+    ].join("|");
     if (!currentHistoryId && fingerprint === lastSavedFingerprint) return;
     try {
       const data = await api({ method: "POST", body: JSON.stringify(payload) });
