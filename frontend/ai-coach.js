@@ -55,13 +55,15 @@
     return JSON.stringify({
       evidenceVersion: evidence?.version || "",
       candidate: evidence?.candidate || {},
-      signals: evidence?.derivedSignals || {},
+      derived: evidence?.derived || {},
+      analysis: evidence?.analysis || {},
       skills: evidence?.evidence?.skills || [],
       experience: evidence?.evidence?.experience || [],
       projects: evidence?.evidence?.projects || [],
       externalEvidence: evidence?.externalEvidence || {},
       resumeScore: result?.resumeScore,
-      careerProfileScore: result?.careerProfileScore
+      careerProfileScore: result?.careerProfileScore,
+      jobMatch: result?.jobMatch || result?.jobMatchResult || null
     });
   }
 
