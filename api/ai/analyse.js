@@ -2,8 +2,6 @@
 // Gemini is called server-side so the API key never reaches the browser.
 const { json, getCurrentUser } = require("../_auth");
 
-// Gemini 2.5 is no longer a safe default for new users. Keep the env var
-// backwards-compatible, but automatically migrate the old model name.
 const configuredModel = process.env.GEMINI_MODEL || "gemini-3.6-flash";
 const MODEL = configuredModel === "gemini-2.5-flash" || configuredModel === "gemini-2.5-flash-lite"
   ? "gemini-3.6-flash"
@@ -60,18 +58,29 @@ function compactResume(input) {
 function compactEvidence(input) {
   const source = input && typeof input === "object" ? input : {};
   const candidate = source.candidate && typeof source.candidate === "object" ? source.candidate : {};
+  const contact = candidate.contact && typeof candidate.contact === "object" ? candidate.contact : {};
   const evidence = source.evidence && typeof source.evidence === "object" ? source.evidence : {};
   const external = source.externalEvidence && typeof source.externalEvidence === "object" ? source.externalEvidence : {};
-  const signals = source.derivedSignals && typeof source.derivedSignals === "object" ? source.derivedSignals : {};
-  const analysisScores = source.analysisScores && typeof source.analysisScores === "object" ? source.analysisScores : {};
+  const signals = source.derivedSignals || source.derived || {};
+  const analysisScores = source.analysisScores || source.analysis || {};
+
+  const compactExternal = value => {
+    if (!value || typeof value !== "object") return null;
+    return {
+      available: Boolean(value.available),
+      verified: value.verified !== false,
+      items: cleanArray(value.items, 20, 600)
+    };
+  };
+
   return {
     version: clampText(source.version, 40),
     candidate: {
       name: clampText(candidate.name, 120),
-      email: clampText(candidate.email, 180),
-      phone: clampText(candidate.phone, 80),
-      linkedin: clampText(candidate.linkedin, 300),
-      github: clampText(candidate.github, 300),
+      email: clampText(candidate.email || contact.email, 180),
+      phone: clampText(candidate.phone || contact.phone, 80),
+      location: clampText(candidate.location || contact.location, 180),
+      links: cleanArray(candidate.links || contact.links, 10, 300),
       summary: clampText(candidate.summary, 1800)
     },
     evidence: {
@@ -86,19 +95,8 @@ function compactEvidence(input) {
       interests: cleanArray(evidence.interests, 20, 200)
     },
     externalEvidence: {
-      github: external.github ? {
-        available: Boolean(external.github.available),
-        verified: external.github.verified !== false,
-        profile: clampText(external.github.profile, 300),
-        metrics: external.github.metrics || {},
-        repositories: cleanArray(external.github.repositories, 10, 600)
-      } : null,
-      linkedin: external.linkedin ? {
-        available: Boolean(external.linkedin.available),
-        verified: external.linkedin.verified !== false,
-        profile: clampText(external.linkedin.profile, 300),
-        headline: clampText(external.linkedin.headline, 300)
-      } : null
+      github: compactExternal(external.github),
+      linkedin: compactExternal(external.linkedin)
     },
     derivedSignals: signals,
     analysisScores
@@ -126,7 +124,8 @@ function compactScores(input) {
         confidence: Number(match.confidence) || 0,
         reasons: cleanArray(match.reasons, 4, 250)
       })) : []
-    } : null
+    } : null,
+    jobMatch: result.jobMatch || result.jobMatchResult || result.latestJobMatchResult || null
   };
 }
 
@@ -182,8 +181,6 @@ module.exports = async function handler(req, res) {
     if (!GEMINI_API_KEY) return json(res, 503, { error: "AI coaching is not configured." });
 
     const body = req.body || {};
-    // Unified Evidence Engine is the canonical source. The legacy resumeData
-    // payload remains supported so older clients do not break during rollout.
     const hasCanonicalEvidence = body.evidence && typeof body.evidence === "object";
     const evidence = hasCanonicalEvidence
       ? compactEvidence(body.evidence)
