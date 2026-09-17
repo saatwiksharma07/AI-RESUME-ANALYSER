@@ -40,9 +40,8 @@
     if (skill === "c++") return /(^|[^a-z0-9])c\s*\+\s*\+([^a-z0-9]|$)/i.test(raw);
     if (skill === "c#") return /(^|[^a-z0-9])c\s*#([^a-z0-9]|$)/i.test(raw);
     if (skill === "go") return /(^|\s)(go|golang)(\s|$)/i.test(raw);
-    const aliases = ALIASES[skill] || [skill];
     const normalized = ` ${norm(raw)} `;
-    return aliases.some(alias => ` ${norm(alias)} ` && normalized.includes(` ${norm(alias)} `));
+    return (ALIASES[skill] || [skill]).some(alias => normalized.includes(` ${norm(alias)} `));
   }
 
   function classifyJD(raw) {
@@ -69,10 +68,7 @@
         if (contains(clean, skill)) (mode === "required" ? required : preferred).push(skill);
       }
     }
-    return {
-      required: [...new Set(required)],
-      preferred: [...new Set(preferred)]
-    };
+    return { required: [...new Set(required)], preferred: [...new Set(preferred)] };
   }
 
   function refresh() {
@@ -134,7 +130,6 @@
     const foot = box.querySelector(".jv-foot");
     if (foot) foot.textContent = "Unified Evidence Engine v1.1 is the source of truth for this Job Match score. Required and preferred skills are classified from the JD before coverage is calculated.";
 
-    // Keep one canonical score for downstream UI/history while preserving the original score for debugging.
     if (window.latestJobMatchResult && typeof window.latestJobMatchResult === "object") {
       if (typeof window.latestJobMatchResult.baseScore !== "number") window.latestJobMatchResult.baseScore = Number(window.latestJobMatchResult.score) || 0;
       window.latestJobMatchResult.score = score;
