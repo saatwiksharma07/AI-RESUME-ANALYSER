@@ -5,6 +5,7 @@
 // ============================================
 (function initAccountUI() {
     const DEMO_KEY = "goResume.demo";
+    let outsideClickHandler = null;
 
     async function getCanonicalOrigin() {
         try {
@@ -115,8 +116,10 @@
         area.innerHTML = `<div class="account-menu" id="accountMenu"><button class="account-trigger" id="accountTrigger" type="button" aria-expanded="false" aria-controls="accountDropdown"><span class="account-avatar">${escapeHTML(initials(name,email))}</span><span class="account-copy"><strong>${escapeHTML(name)}</strong><small>${escapeHTML(label)}</small></span><span class="account-chevron">⌄</span></button><div class="account-dropdown" id="accountDropdown" hidden><div class="account-dropdown-head"><span class="account-avatar large">${escapeHTML(initials(name,email))}</span><div><strong>${escapeHTML(name)}</strong><small>${escapeHTML(email)}</small></div></div><div class="account-divider"></div><div class="linkedin-account-status ${linkedIn.connected ? "connected" : ""}"><div><strong>LinkedIn</strong><small>${linkedIn.connected ? "Profile connected and verified" : "Not connected"}</small></div>${linkedIn.connected ? '<button class="linkedin-disconnect-btn" id="disconnectLinkedIn" type="button">Disconnect</button>' : '<button class="linkedin-connect-btn" id="connectLinkedIn" type="button">Connect</button>'}</div><button class="history-account-btn" id="historyAccountBtn" type="button"><span class="history-account-icon">↗</span><span class="history-account-copy"><strong>Analysis History</strong><small>View detailed past analyses</small></span></button><div class="account-divider"></div><button class="logout-btn" id="logoutBtn" type="button">Log out</button></div></div>`;
 
         const trigger = document.getElementById("accountTrigger"); const dropdown = document.getElementById("accountDropdown");
+        if (outsideClickHandler) document.removeEventListener("click", outsideClickHandler);
+        outsideClickHandler = event => { if (!document.getElementById("accountMenu")?.contains(event.target)) { dropdown.hidden = true; trigger.setAttribute("aria-expanded", "false"); } };
+        document.addEventListener("click", outsideClickHandler);
         trigger.addEventListener("click", () => { const open = dropdown.hidden; dropdown.hidden = !open; trigger.setAttribute("aria-expanded", String(open)); });
-        document.addEventListener("click", event => { if (!document.getElementById("accountMenu")?.contains(event.target)) { dropdown.hidden = true; trigger.setAttribute("aria-expanded", "false"); } });
         document.getElementById("historyAccountBtn")?.addEventListener("click", () => { window.location.assign("history.html"); });
         const logout = document.getElementById("logoutBtn"); const connect = document.getElementById("connectLinkedIn"); const disconnect = document.getElementById("disconnectLinkedIn");
         if (connect) connect.addEventListener("click", () => { connect.disabled = true; connect.textContent = "Connecting..."; window.location.assign("/api/linkedin/login"); });
