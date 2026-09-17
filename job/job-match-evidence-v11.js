@@ -1,5 +1,6 @@
-// GO RESUME — Job Match Evidence Bridge V1.3
-// Makes the Unified Evidence Engine the canonical source for the visible Job Match score.
+// GO RESUME — Job Match Evidence Bridge V1.4
+// Makes the Unified Evidence Engine the canonical source for the evidence match score.
+// The separate V2.5 renderer may expose an Intelligence Match score; the labels stay explicit.
 (function () {
   "use strict";
 
@@ -128,12 +129,13 @@
     }
 
     const foot = box.querySelector(".jv-foot");
-    if (foot) foot.textContent = "Unified Evidence Engine v1.1 is the source of truth for this Job Match score. Required and preferred skills are classified from the JD before coverage is calculated.";
+    if (foot) foot.textContent = "Evidence Match is calculated from the Unified Evidence Engine. The separate Intelligence Match may use broader JD language, experience and project signals.";
 
     if (window.latestJobMatchResult && typeof window.latestJobMatchResult === "object") {
       if (typeof window.latestJobMatchResult.baseScore !== "number") window.latestJobMatchResult.baseScore = Number(window.latestJobMatchResult.score) || 0;
       window.latestJobMatchResult.score = score;
       window.latestJobMatchResult.evidenceAwareScore = score;
+      window.latestJobMatchResult.evidenceMatchScore = score;
       window.latestJobMatchResult.requiredSkills = parsed.required;
       window.latestJobMatchResult.preferredSkills = parsed.preferred;
       window.latestJobMatchResult.matchedSkills = matchedSkills;
@@ -143,13 +145,15 @@
         ...(baseResult.breakdown || {}),
         requiredCoverage: reqPct,
         preferredCoverage: prefPct,
-        evidenceAwareScore: score
+        evidenceAwareScore: score,
+        evidenceMatchScore: score
       };
     }
 
     const status = document.getElementById("jobMatchStatus");
-    if (status) status.textContent = `Job match calculated: ${score}/100 from unified resume/JD evidence.`;
+    if (status) status.textContent = `Evidence Match calculated: ${score}/100 from unified resume/JD evidence.`;
     box.dataset.evidenceEngine = "1.1.0";
+    box.dataset.evidenceMatchScore = String(score);
     return true;
   }
 
