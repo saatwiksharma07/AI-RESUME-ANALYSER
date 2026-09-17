@@ -32,13 +32,16 @@
     if (!match) return null;
     const input = document.getElementById("jobDescriptionInput");
     const firstLine = String(input?.value || "").split(/\r?\n/).map(x => x.trim()).find(Boolean) || "Target Job";
+    const canonical = window.latestJobMatchResult && typeof window.latestJobMatchResult === "object" ? window.latestJobMatchResult : {};
     return {
       score: score(match[0]),
-      jobTitle: firstLine.replace(/^job\s*title\s*:\s*/i, "").slice(0, 160),
-      requiredSkills: [],
-      preferredSkills: [],
-      matchedSkills: [],
-      missingSkills: [],
+      intelligenceMatchScore: score(match[0]),
+      evidenceMatchScore: score(canonical.evidenceMatchScore ?? canonical.evidenceAwareScore ?? canonical.score),
+      jobTitle: String(canonical.jobTitle || firstLine.replace(/^job\s*title\s*:\s*/i, "Target Job")).slice(0, 160),
+      requiredSkills: Array.isArray(canonical.requiredSkills) ? canonical.requiredSkills.slice(0, 30) : [],
+      preferredSkills: Array.isArray(canonical.preferredSkills) ? canonical.preferredSkills.slice(0, 30) : [],
+      matchedSkills: Array.isArray(canonical.matchedSkills) ? canonical.matchedSkills.slice(0, 30) : [],
+      missingSkills: Array.isArray(canonical.missingSkills) ? canonical.missingSkills.slice(0, 30) : [],
       recommendations: [],
       breakdown: { source: "Job Match Intelligence V2.5" }
     };
@@ -49,6 +52,8 @@
     if (!source) return null;
     return {
       score: score(source.score),
+      intelligenceMatchScore: source.intelligenceMatchScore == null ? null : score(source.intelligenceMatchScore),
+      evidenceMatchScore: score(source.evidenceMatchScore ?? source.evidenceAwareScore ?? source.score),
       jobTitle: String(source.jobTitle || source.title || "Target Job").slice(0, 160),
       requiredSkills: Array.isArray(source.requiredSkills) ? source.requiredSkills.slice(0, 30) : [],
       preferredSkills: Array.isArray(source.preferredSkills) ? source.preferredSkills.slice(0, 30) : [],
@@ -85,7 +90,7 @@
       historyId: currentHistoryId || null,
       report: result
     };
-    const fingerprint = [payload.fileName, payload.resumeScore, payload.careerProfileScore, payload.jobMatchScore].join("|");
+    const fingerprint = [payload.fileName, payload.resumeScore, payload.careerProfileScore, payload.jobMatchScore, jobMatch?.evidenceMatchScore || "", jobMatch?.intelligenceMatchScore || ""].join("|");
     if (!currentHistoryId && fingerprint === lastSavedFingerprint) return;
     try {
       const data = await api({ method: "POST", body: JSON.stringify(payload) });
