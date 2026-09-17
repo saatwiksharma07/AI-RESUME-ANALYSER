@@ -7,6 +7,7 @@ import crypto from "node:crypto";
 
 const HOME_PATH = "/frontend/home.html";
 const LINKEDIN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const LINKEDIN_FETCH_TIMEOUT_MS = 15_000;
 
 export default async function handler(req, res) {
     const { code, state, error, error_description } = req.query || {};
@@ -35,20 +36,20 @@ export default async function handler(req, res) {
     if (missing.length) return redirectWithError(res, `Server configuration is incomplete: ${missing.join(", ")}`, returnHome);
 
     try {
-        const tokenResponse = await fetch("https://www.linkedin.com/oauth/v2/accessToken", {
+        const tokenResponse = await fetchWithTimeout("https://www.linkedin.com/oauth/v2/accessToken", {
             method: "POST",
             headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
             body: new URLSearchParams({
                 grant_type: "authorization_code", code: String(code), client_id: config.clientId,
                 client_secret: config.clientSecret, redirect_uri: config.redirectUri
             }).toString()
-        });
+        }, LINKEDIN_FETCH_TIMEOUT_MS);
         const token = await safeJson(tokenResponse);
         if (!tokenResponse.ok || !token.access_token) return redirectWithError(res, explainTokenError(token, tokenResponse.status), returnHome);
 
-        const profileResponse = await fetch("https://api.linkedin.com/v2/userinfo", {
+        const profileResponse = await fetchWithTimeout("https://api.linkedin.com/v2/userinfo", {
             headers: { Authorization: `Bearer ${token.access_token}`, Accept: "application/json" }
-        });
+        }, LINKEDIN_FETCH_TIMEOUT_MS);
         const profile = await safeJson(profileResponse);
         if (!profileResponse.ok) return redirectWithError(res, "LinkedIn approved the sign-in, but GO RESUME could not read the profile. Check that the OpenID Connect product is enabled for the LinkedIn app.", returnHome);
 
@@ -76,11 +77,18 @@ export default async function handler(req, res) {
         return res.redirect(302, `${returnHome}?linkedin=connected`);
     } catch (err) {
         console.error("LinkedIn callback error", err);
-        return redirectWithError(res, "LinkedIn connection failed on the server. Please try again.", returnHome);
+        const message = err?.name === "AbortError" ? "LinkedIn took too long to respond. Please try connecting again." : "LinkedIn connection failed on the server. Please try again.";
+        return redirectWithError(res, message, returnHome);
     }
 }
 
 function env(name) { return String(process.env[name] || "").trim(); }
+async function fetchWithTimeout(url, options, timeoutMs) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try { return await fetch(url, { ...options, signal: controller.signal }); }
+    finally { clearTimeout(timer); }
+}
 async function safeJson(response) { try { return await response.json(); } catch (_) { return {}; } }
 function explainTokenError(data, status) {
     const raw = String(data?.error_description || data?.message || data?.error || "").trim();
