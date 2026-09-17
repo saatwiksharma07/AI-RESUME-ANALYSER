@@ -4,6 +4,7 @@ module.exports = async function handler(req, res) {
   if (req.method !== "POST") return json(res, 405, { error: "Method not allowed" });
   try {
     const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
+    if (!body || typeof body !== "object" || Array.isArray(body)) return json(res, 400, { error: "Invalid request body." });
     const email = normalizeEmail(body.email);
     const password = String(body.password || "");
     if (!validCredentials(email, password)) return json(res, 400, { error: "Enter a valid email and password of at least 8 characters." });
@@ -16,6 +17,7 @@ module.exports = async function handler(req, res) {
     setSessionCookie(res, session.token);
     return json(res, 200, { user: { id: user.id, name: user.name, email: user.email } });
   } catch (error) {
+    if (error instanceof SyntaxError) return json(res, 400, { error: "Invalid request body." });
     console.error("GO RESUME auth login error", error);
     return json(res, 500, { error: "Unable to sign in right now." });
   }
