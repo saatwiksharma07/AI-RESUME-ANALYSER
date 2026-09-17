@@ -7,6 +7,8 @@ const MODEL = configuredModel === "gemini-2.5-flash" || configuredModel === "gem
   ? "gemini-3.6-flash"
   : configuredModel;
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
+const MAX_BODY_BYTES = 1024 * 1024;
+const GEMINI_TIMEOUT_MS = 25000;
 
 function clampText(value, max) { return String(value || "").slice(0, max); }
 
@@ -37,6 +39,17 @@ function evidenceText(value, depth = 0) {
 
 function cleanArray(value, maxItems, maxLength = 500) {
   return Array.isArray(value) ? value.slice(0, maxItems).map(item => clampText(evidenceText(item), maxLength)).filter(Boolean) : [];
+}
+
+function compactObject(value, maxBytes = 8000) {
+  if (!value || typeof value !== "object") return {};
+  try {
+    const serialized = JSON.stringify(value);
+    if (Buffer.byteLength(serialized, "utf8") <= maxBytes) return value;
+    return { summary: clampText(evidenceText(value), Math.floor(maxBytes * 0.85)) };
+  } catch (_) {
+    return {};
+  }
 }
 
 function compactResume(input) {
@@ -98,8 +111,8 @@ function compactEvidence(input) {
       github: compactExternal(external.github),
       linkedin: compactExternal(external.linkedin)
     },
-    derivedSignals: signals,
-    analysisScores
+    derivedSignals: compactObject(signals),
+    analysisScores: compactObject(analysisScores)
   };
 }
 
@@ -115,7 +128,7 @@ function compactJobMatch(input) {
     preferredSkills: Array.isArray(input.preferredSkills) ? input.preferredSkills.slice(0, 50).map(item => clampText(item, 100)) : [],
     matchedSkills: Array.isArray(input.matchedSkills) ? input.matchedSkills.slice(0, 50).map(item => clampText(item, 100)) : [],
     missingSkills: Array.isArray(input.missingSkills) ? input.missingSkills.slice(0, 50).map(item => clampText(item, 100)) : [],
-    breakdown: input.breakdown && typeof input.breakdown === "object" ? input.breakdown : {}
+    breakdown: compactObject(input.breakdown, 6000)
   };
 }
 
@@ -127,13 +140,13 @@ function compactScores(input) {
   return {
     resumeScore: Number(result.resumeScore) || Number(resume.total) || 0,
     careerProfileScore: Number(result.careerProfileScore) || Number(career.total) || 0,
-    resumeSections: resume.sections || {},
-    careerSections: result.careerSections || career.sections || {},
+    resumeSections: compactObject(resume.sections || {}),
+    careerSections: compactObject(result.careerSections || career.sections || {}),
     ruleBasedFeedback: cleanArray(result.feedback, 10),
     github: github ? {
       available: Boolean(github.available),
       verified: github.verified !== false,
-      metrics: github.metrics || {},
+      metrics: compactObject(github.metrics || {}, 4000),
       projectMatches: Array.isArray(github.projectMatches) ? github.projectMatches.slice(0, 8).map(match => ({
         projectTitle: clampText(match.projectTitle, 160),
         repository: clampText(match.repository, 160),
@@ -191,13 +204,15 @@ const RESPONSE_SCHEMA = {
 
 module.exports = async function handler(req, res) {
   if (req.method !== "POST") return json(res, 405, { error: "Method not allowed." });
+  if (Number(req.headers?.["content-length"] || 0) > MAX_BODY_BYTES) return json(res, 413, { error: "AI coaching request is too large." });
   try {
     const user = await getCurrentUser(req);
     if (!user) return json(res, 401, { error: "You must be signed in to use AI Coaching." });
     if (!GEMINI_API_KEY) return json(res, 503, { error: "AI coaching is not configured." });
 
     const body = req.body || {};
-    const hasCanonicalEvidence = body.evidence && typeof body.evidence === "object";
+    if (!body || typeof body !== "object" || Array.isArray(body)) return json(res, 400, { error: "Invalid request body." });
+    const hasCanonicalEvidence = body.evidence && typeof body.evidence === "object" && !Array.isArray(body.evidence);
     const evidence = hasCanonicalEvidence
       ? compactEvidence(body.evidence)
       : { version: "legacy", candidate: compactResume(body.resume || body.resumeData), evidence: {}, externalEvidence: {}, derivedSignals: {}, analysisScores: {} };
@@ -217,24 +232,32 @@ ${JSON.stringify(evidence)}
 GO RESUME analysis and evidence scores:
 ${JSON.stringify(scores)}`;
 
-    const response = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY },
-      body: JSON.stringify({
-        model: MODEL,
-        input: prompt,
-        response_format: {
-          type: "text",
-          mime_type: "application/json",
-          schema: RESPONSE_SCHEMA
-        }
-      })
-    });
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), GEMINI_TIMEOUT_MS);
+    let response;
+    try {
+      response = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY },
+        body: JSON.stringify({
+          model: MODEL,
+          input: prompt,
+          response_format: {
+            type: "text",
+            mime_type: "application/json",
+            schema: RESPONSE_SCHEMA
+          }
+        }),
+        signal: controller.signal
+      });
+    } finally {
+      clearTimeout(timeout);
+    }
 
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) {
-      const providerMessage = payload?.error?.message || payload?.message || `Gemini request failed with status ${response.status}.`;
-      return json(res, 502, { error: providerMessage, model: MODEL });
+      console.error("GO RESUME Gemini provider error", response.status, payload?.error?.message || payload?.message || "unknown");
+      return json(res, 502, { error: "The AI provider could not complete the coaching request.", model: MODEL });
     }
 
     const raw = Array.isArray(payload?.steps)
@@ -251,6 +274,8 @@ ${JSON.stringify(scores)}`;
 
     return json(res, 200, { model: MODEL, evidenceVersion: evidence.version, coaching: validateResult(parsed) });
   } catch (error) {
-    return json(res, error.statusCode || 500, { error: error.message || "AI coaching failed." });
+    if (error?.name === "AbortError") return json(res, 504, { error: "AI coaching timed out. Please try again." });
+    console.error("GO RESUME AI coaching error", error);
+    return json(res, error.statusCode || 500, { error: "AI coaching failed. Please try again." });
   }
 };
