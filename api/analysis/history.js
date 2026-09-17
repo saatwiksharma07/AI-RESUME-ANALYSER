@@ -3,6 +3,7 @@
 // Raw resume text/files are never persisted by this endpoint.
 
 const { json, supabase, getCurrentUser } = require("../_auth");
+const MAX_BODY_BYTES = 1024 * 1024;
 
 function methodNotAllowed(res) { res.setHeader("Allow", "GET, POST, DELETE"); return json(res, 405, { error: "Method not allowed." }); }
 function clampScore(value) { if (value === null || value === undefined || value === "") return null; const number = Number(value); if (!Number.isFinite(number)) return null; return Math.max(0, Math.min(100, Math.round(number))); }
@@ -25,6 +26,7 @@ async function currentUser(req,res){ try{const user=await getCurrentUser(req);if
 
 module.exports=async function handler(req,res){
   if(!["GET","POST","DELETE"].includes(req.method))return methodNotAllowed(res);
+  if(req.method==="POST"&&Number(req.headers?.["content-length"]||0)>MAX_BODY_BYTES)return json(res,413,{error:"Analysis history request is too large."});
   const user=await currentUser(req,res);if(!user)return;
   try{
     if(req.method==="GET"){
@@ -39,7 +41,9 @@ module.exports=async function handler(req,res){
       return json(res,200,{deleted:true,all:!id});
     }
 
-    let body=req.body;if(typeof body==="string"){try{body=JSON.parse(body);}catch(_){body={};}}body=body||{};
+    let body=req.body;
+    if(typeof body==="string"){try{body=JSON.parse(body);}catch(_){return json(res,400,{error:"Invalid request body."});}}
+    if(!body||typeof body!=="object"||Array.isArray(body))return json(res,400,{error:"Invalid request body."});
     const resumeScore=clampScore(body.resumeScore), careerScore=clampScore(body.careerProfileScore);
     if(resumeScore===null||careerScore===null)return json(res,400,{error:"A valid resume score and career profile score are required."});
     const jobMatchScore=clampScore(body.jobMatchScore), report=compactReport(body), historyId=String(body.historyId||"").trim();
