@@ -40,7 +40,9 @@
   function jobPanel(job) {
     if(!job) return `<div class="detail-panel"><h3>Job Match</h3><p class="history-muted">No job description was analyzed for this run.</p></div>`;
     const breakdown=job.breakdown&&typeof job.breakdown==="object"?Object.entries(job.breakdown):[];
-    return `<div class="detail-panel"><h3>Job Match · ${esc(job.jobTitle||"Target Job")}</h3><div class="detail-list"><li><span>Match score</span><span>${score(job.score)}%</span></li>${breakdown.map(([k,v])=>`<li><span>${esc(k)}</span><span>${esc(v)}</span></li>`).join("")}</div><h3 style="margin-top:15px">Matched skills</h3><div class="skill-pills">${pills(job.matchedSkills)}</div><h3 style="margin-top:15px">Missing skills</h3><div class="skill-pills">${pills(job.missingSkills,true)}</div>${Array.isArray(job.recommendations)&&job.recommendations.length?`<h3 style="margin-top:15px">Job recommendations</h3><ul class="detail-feedback">${feedback(job.recommendations)}</ul>`:""}</div>`;
+    const intelligence = job.intelligenceMatchScore == null ? null : score(job.intelligenceMatchScore);
+    const evidence = job.evidenceMatchScore == null ? null : score(job.evidenceMatchScore);
+    return `<div class="detail-panel"><h3>Job Match · ${esc(job.jobTitle||"Target Job")}</h3><div class="detail-list"><li><span>Intelligence Match</span><span>${intelligence == null ? score(job.score)+"%" : intelligence+"%"}</span></li>${evidence == null ? "" : `<li><span>Evidence Match</span><span>${evidence}%</span></li>`}${breakdown.map(([k,v])=>`<li><span>${esc(k)}</span><span>${esc(v)}</span></li>`).join("")}</div><h3 style="margin-top:15px">Matched skills</h3><div class="skill-pills">${pills(job.matchedSkills)}</div><h3 style="margin-top:15px">Missing skills</h3><div class="skill-pills">${pills(job.missingSkills,true)}</div>${Array.isArray(job.recommendations)&&job.recommendations.length?`<h3 style="margin-top:15px">Job recommendations</h3><ul class="detail-feedback">${feedback(job.recommendations)}</ul>`:""}</div>`;
   }
 
   function render() {
@@ -59,7 +61,7 @@
       return `<article class="history-card" id="history-${esc(item.id)}">
         <div class="history-card-main">
           <div class="history-card-top"><div><div class="history-file">${esc(item.file_name)}</div><div class="history-date">${esc(date(item.created_at))}</div></div><button class="history-open-btn" type="button" data-expand="${esc(item.id)}">View details <span>⌄</span></button></div>
-          <div class="history-scores"><div class="history-score"><strong>${score(item.resume_score)}</strong><span>ATS Resume Score</span></div><div class="history-score"><strong>${score(item.career_profile_score)}</strong><span>Career Profile</span></div><div class="history-score job"><strong>${jobScore}</strong><span>Job Match</span></div></div>
+          <div class="history-scores"><div class="history-score"><strong>${score(item.resume_score)}</strong><span>ATS Resume Score</span></div><div class="history-score"><strong>${score(item.career_profile_score)}</strong><span>Career Profile</span></div><div class="history-score job"><strong>${jobScore}</strong><span>Job Match Intelligence</span></div></div>
         </div>
         <div class="history-details">
           <div class="detail-grid">
