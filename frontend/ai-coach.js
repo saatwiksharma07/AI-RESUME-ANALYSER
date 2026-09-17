@@ -51,7 +51,29 @@
     }
   }
 
-  function fingerprint(result, evidence) {
+  function getJobMatchSnapshot() {
+    const result = window.latestJobMatchResult && typeof window.latestJobMatchResult === "object"
+      ? window.latestJobMatchResult
+      : null;
+    const panel = document.getElementById("jobMatchV2");
+    const intelligenceText = panel?.querySelector(".jv-score strong")?.textContent || "";
+    const intelligenceMatchScore = Number.parseFloat(String(intelligenceText).replace(/[^0-9.]/g, ""));
+    if (!result && !Number.isFinite(intelligenceMatchScore)) return null;
+    return {
+      score: Number(result?.score) || 0,
+      evidenceAwareScore: Number(result?.evidenceAwareScore) || 0,
+      evidenceMatchScore: Number(result?.evidenceMatchScore) || Number(result?.evidenceAwareScore) || Number(result?.score) || 0,
+      intelligenceMatchScore: Number.isFinite(intelligenceMatchScore) ? intelligenceMatchScore : null,
+      jobTitle: String(result?.jobTitle || "Target Job"),
+      requiredSkills: Array.isArray(result?.requiredSkills) ? result.requiredSkills.slice(0, 50) : [],
+      preferredSkills: Array.isArray(result?.preferredSkills) ? result.preferredSkills.slice(0, 50) : [],
+      matchedSkills: Array.isArray(result?.matchedSkills) ? result.matchedSkills.slice(0, 50) : [],
+      missingSkills: Array.isArray(result?.missingSkills) ? result.missingSkills.slice(0, 50) : [],
+      breakdown: result?.breakdown && typeof result.breakdown === "object" ? result.breakdown : {}
+    };
+  }
+
+  function fingerprint(result, evidence, jobMatch) {
     return JSON.stringify({
       evidenceVersion: evidence?.version || "",
       candidate: evidence?.candidate || {},
@@ -63,7 +85,7 @@
       externalEvidence: evidence?.externalEvidence || {},
       resumeScore: result?.resumeScore,
       careerProfileScore: result?.careerProfileScore,
-      jobMatch: result?.jobMatch || result?.jobMatchResult || null
+      jobMatch
     });
   }
 
@@ -105,14 +127,16 @@
       if (content) content.innerHTML = `<p class="ga-empty">Unified resume evidence is still loading. Run the analysis again or try again in a moment.</p>`;
       return;
     }
-    const key = fingerprint(currentResult, evidence);
+    const jobMatch = getJobMatchSnapshot();
+    const key = fingerprint(currentResult, evidence, jobMatch);
     if (generatedForFingerprint === key) return;
     button.disabled = true;
     button.textContent = "Generating...";
     const content = document.getElementById("gaContent");
     if (content) content.innerHTML = `<p class="ga-empty">Gemini is reviewing your unified evidence and building a practical career plan...</p>`;
     try {
-      const response = await fetch("/api/ai/analyse", {method:"POST",credentials:"same-origin",headers:{"Accept":"application/json","Content-Type":"application/json"},body:JSON.stringify({evidence,analysis:currentResult})});
+      const analysis = jobMatch ? { ...currentResult, jobMatch } : currentResult;
+      const response = await fetch("/api/ai/analyse", {method:"POST",credentials:"same-origin",headers:{"Accept":"application/json","Content-Type":"application/json"},body:JSON.stringify({evidence,analysis})});
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "AI coaching is unavailable.");
       generatedForFingerprint = key;
