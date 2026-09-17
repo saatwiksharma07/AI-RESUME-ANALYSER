@@ -4,6 +4,7 @@ const { promisify } = require("util");
 const scrypt = promisify(crypto.scrypt);
 const SESSION_COOKIE = "go_resume_session";
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 30;
+const MAX_PASSWORD_LENGTH = 256;
 
 function json(res, status, body) {
   res.status(status).setHeader("Content-Type", "application/json; charset=utf-8");
@@ -84,7 +85,8 @@ function normalizeEmail(email) {
 }
 
 function validCredentials(email, password) {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && String(password || "").length >= 8;
+  const value = String(password || "");
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && value.length >= 8 && value.length <= MAX_PASSWORD_LENGTH;
 }
 
 async function hashPassword(password) {
@@ -98,6 +100,7 @@ async function verifyPassword(password, stored) {
   if (parts.length !== 3 || parts[0] !== "scrypt") return false;
   const [, salt, expectedHex] = parts;
   const expected = Buffer.from(expectedHex, "hex");
+  if (expected.length !== 64) return false;
   const derived = Buffer.from(await scrypt(String(password), salt, expected.length));
   return expected.length === derived.length && crypto.timingSafeEqual(expected, derived);
 }
@@ -111,6 +114,17 @@ function tokenHash(token) {
 }
 
 async function createSession(userId) {
+  // Keep the session table bounded for active users. Expired rows are never
+  // useful for authentication and can otherwise accumulate indefinitely.
+  try {
+    await supabase(`auth_sessions?user_id=eq.${encodeURIComponent(userId)}&expires_at=lt.${encodeURIComponent(new Date().toISOString())}`, {
+      method: "DELETE",
+      headers: { Prefer: "return=minimal" }
+    });
+  } catch (error) {
+    // Session creation remains available if cleanup is temporarily unavailable.
+    console.warn("GO RESUME expired-session cleanup skipped", error?.message || error);
+  }
   const token = newToken();
   const tokenHashValue = tokenHash(token);
   const expiresAt = new Date(Date.now() + SESSION_TTL_MS).toISOString();
