@@ -4,6 +4,7 @@ module.exports = async function handler(req, res) {
   if (req.method !== "POST") return json(res, 405, { error: "Method not allowed" });
   try {
     const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
+    if (!body || typeof body !== "object" || Array.isArray(body)) return json(res, 400, { error: "Invalid request body." });
     const name = String(body.name || "").trim();
     const email = normalizeEmail(body.email);
     const password = String(body.password || "");
@@ -28,6 +29,7 @@ module.exports = async function handler(req, res) {
     setSessionCookie(res, session.token);
     return json(res, 201, { user: { id: user.id, name: user.name, email: user.email } });
   } catch (error) {
+    if (error instanceof SyntaxError) return json(res, 400, { error: "Invalid request body." });
     // The unique email constraint is the final race-condition guard if two
     // registration requests arrive at the same time.
     if (error?.status === 409 || error?.code === "23505") return json(res, 409, { error: "An account already exists for this email." });
