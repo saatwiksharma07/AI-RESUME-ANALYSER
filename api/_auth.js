@@ -17,17 +17,10 @@ function env(name) {
 }
 
 function supabaseBaseUrl() {
-  // Accept either the normal Supabase project URL
-  // (https://PROJECT_REF.supabase.co) or the Data API URL
-  // (https://PROJECT_REF.supabase.co/rest/v1).
-  // This prevents a common Vercel configuration mistake from producing
-  // requests such as /rest/v1/rest/v1/users.
   return env("SUPABASE_URL").replace(/\/rest\/v1\/?$/i, "");
 }
 
 function supabaseKey() {
-  // Supabase now recommends the server-only "Secret key" (sb_secret_...).
-  // Keep the older service-role variable as a backwards-compatible fallback.
   return process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || (() => {
     throw new Error("Missing SUPABASE_SECRET_KEY or SUPABASE_SERVICE_ROLE_KEY");
   })();
@@ -40,14 +33,7 @@ function supabaseHeaders() {
     "Content-Type": "application/json",
     Accept: "application/json"
   };
-
-  // New sb_secret_ keys are not JWTs and must not be sent as
-  // Authorization: Bearer <key>. Legacy service_role keys are JWTs and
-  // still use the Bearer header for backwards compatibility.
-  if (!key.startsWith("sb_secret_")) {
-    headers.Authorization = `Bearer ${key}`;
-  }
-
+  if (!key.startsWith("sb_secret_")) headers.Authorization = `Bearer ${key}`;
   return headers;
 }
 
@@ -76,7 +62,8 @@ function parseCookies(req) {
     const index = part.indexOf("=");
     if (index < 0) return out;
     const key = part.slice(0, index).trim();
-    const value = decodeURIComponent(part.slice(index + 1).trim());
+    let value = part.slice(index + 1).trim();
+    try { value = decodeURIComponent(value); } catch (_) { return out; }
     if (key) out[key] = value;
     return out;
   }, {});
