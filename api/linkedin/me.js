@@ -36,9 +36,17 @@ function verifyToken(token, secret) {
 }
 
 function parseCookies(header) {
-    return Object.fromEntries(String(header).split(";").filter(Boolean).map(part => {
+    return String(header).split(";").filter(Boolean).reduce((out, part) => {
         const index = part.indexOf("=");
-        if (index < 0) return [part.trim(), ""];
-        return [part.slice(0, index).trim(), decodeURIComponent(part.slice(index + 1).trim())];
-    }));
+        if (index < 0) return out;
+        const key = part.slice(0, index).trim();
+        if (!key) return out;
+        try {
+            out[key] = decodeURIComponent(part.slice(index + 1).trim());
+        } catch (_) {
+            // Ignore malformed cookies rather than turning an invalid browser
+            // value into a 500 response from the identity endpoint.
+        }
+        return out;
+    }, {});
 }
