@@ -103,6 +103,22 @@ function compactEvidence(input) {
   };
 }
 
+function compactJobMatch(input) {
+  if (!input || typeof input !== "object") return null;
+  return {
+    score: Number(input.score) || 0,
+    evidenceAwareScore: Number(input.evidenceAwareScore) || 0,
+    evidenceMatchScore: Number(input.evidenceMatchScore) || Number(input.evidenceAwareScore) || Number(input.score) || 0,
+    intelligenceMatchScore: Number.isFinite(Number(input.intelligenceMatchScore)) ? Number(input.intelligenceMatchScore) : null,
+    jobTitle: clampText(input.jobTitle, 160),
+    requiredSkills: Array.isArray(input.requiredSkills) ? input.requiredSkills.slice(0, 50).map(item => clampText(item, 100)) : [],
+    preferredSkills: Array.isArray(input.preferredSkills) ? input.preferredSkills.slice(0, 50).map(item => clampText(item, 100)) : [],
+    matchedSkills: Array.isArray(input.matchedSkills) ? input.matchedSkills.slice(0, 50).map(item => clampText(item, 100)) : [],
+    missingSkills: Array.isArray(input.missingSkills) ? input.missingSkills.slice(0, 50).map(item => clampText(item, 100)) : [],
+    breakdown: input.breakdown && typeof input.breakdown === "object" ? input.breakdown : {}
+  };
+}
+
 function compactScores(input) {
   const result = input && typeof input === "object" ? input : {};
   const resume = result.resumeScoreResult || {};
@@ -125,7 +141,7 @@ function compactScores(input) {
         reasons: cleanArray(match.reasons, 4, 250)
       })) : []
     } : null,
-    jobMatch: result.jobMatch || result.jobMatchResult || result.latestJobMatchResult || null
+    jobMatch: compactJobMatch(result.jobMatch || result.jobMatchResult || result.latestJobMatchResult)
   };
 }
 
@@ -186,7 +202,12 @@ module.exports = async function handler(req, res) {
       ? compactEvidence(body.evidence)
       : { version: "legacy", candidate: compactResume(body.resume || body.resumeData), evidence: {}, externalEvidence: {}, derivedSignals: {}, analysisScores: {} };
     const scores = compactScores(body.analysis);
+    const referenceDate = new Date().toISOString().slice(0, 10);
     const prompt = `You are GO RESUME Career Coach. The Canonical Evidence Model below is the source of truth. Analyze only supplied evidence. Never invent jobs, projects, metrics, skills, education, awards or achievements. Treat unverified external data as unverified. If evidence is missing, say so. Give practical, truthful career advice.
+
+Temporal reasoning rule: the reference date is ${referenceDate}. Do not label a resume date as future-dated, expired, inconsistent, or otherwise problematic unless the supplied evidence explicitly supports that conclusion. A date range such as Mar 2026 - June 2026 must be treated as a stated resume fact, not a reason for a warning by itself. If the resume does not provide enough information to assess date consistency, do not flag it.
+
+Job Match rule: if Job Match data is supplied, distinguish Evidence Match from Intelligence Match. Do not replace one score with the other and do not infer a hiring probability from either score.
 
 Return the requested structured JSON only.
 
