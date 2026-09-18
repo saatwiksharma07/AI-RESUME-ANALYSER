@@ -97,8 +97,22 @@
     const matchedSkills = result.matchedSkills || [];
     const missingSkills = result.missingSkills || [];
 
-    const scoreEl = box.querySelector(".jv-score strong");
-    if (scoreEl) scoreEl.textContent = `${score}%`;
+    // Keep the visible Intelligence Match score produced by the intelligence
+    // matcher. Evidence Match is a separate canonical signal and must not be
+    // silently relabeled as Intelligence Match.
+    const intelligenceScoreEl = box.querySelector(".jv-score strong");
+    const intelligenceScore = Number.parseFloat(String(intelligenceScoreEl?.textContent || "").replace(/[^0-9.]/g, ""));
+    if (!box.querySelector(".jv-evidence-score")) {
+      const scoreCard = box.querySelector(".jv-score");
+      if (scoreCard) {
+        const badge = document.createElement("small");
+        badge.className = "jv-evidence-score";
+        badge.textContent = "Evidence Match: " + score + "/100";
+        scoreCard.appendChild(badge);
+      }
+    } else {
+      box.querySelector(".jv-evidence-score").textContent = "Evidence Match: " + score + "/100";
+    }
 
     const cards = box.querySelectorAll(".jv-grid .jv-card");
     if (cards[0]) {
@@ -135,6 +149,7 @@
       if (typeof window.latestJobMatchResult.baseScore !== "number") window.latestJobMatchResult.baseScore = Number(window.latestJobMatchResult.score) || 0;
       window.latestJobMatchResult.score = score;
       window.latestJobMatchResult.evidenceAwareScore = score;
+      if (Number.isFinite(intelligenceScore)) window.latestJobMatchResult.intelligenceMatchScore = intelligenceScore;
       window.latestJobMatchResult.evidenceMatchScore = score;
       window.latestJobMatchResult.requiredSkills = parsed.required;
       window.latestJobMatchResult.preferredSkills = parsed.preferred;
@@ -151,7 +166,15 @@
     }
 
     const status = document.getElementById("jobMatchStatus");
-    if (status) status.textContent = `Evidence Match calculated: ${score}/100 from unified resume/JD evidence.`;
+    if (status) status.textContent = Number.isFinite(intelligenceScore)
+      ? "Evidence Match: " + score + "/100 · Intelligence Match: " + intelligenceScore + "/100."
+      : "Evidence Match calculated: " + score + "/100 from unified resume/JD evidence.";
+    if (!document.getElementById("goResumeJobEvidenceScoreStyle")) {
+      const style = document.createElement("style");
+      style.id = "goResumeJobEvidenceScoreStyle";
+      style.textContent = ".jv-evidence-score{display:block;margin-top:6px;font-size:10px;opacity:.58;font-weight:600;letter-spacing:.01em}";
+      document.head.appendChild(style);
+    }
     box.dataset.evidenceEngine = "1.1.0";
     box.dataset.evidenceMatchScore = String(score);
     return true;
