@@ -2,6 +2,9 @@
 // The HttpOnly cookie is the canonical browser session. An Authorization
 // bearer token is accepted only as a compatibility fallback for older sessions.
 import crypto from "node:crypto";
+import auth from "../_auth.js";
+
+const { getCurrentUser } = auth;
 
 export default function handler(req, res) {
     const secret = String(process.env.GO_RESUME_SESSION_SECRET || "").trim();
@@ -12,10 +15,14 @@ export default function handler(req, res) {
     res.setHeader("Cache-Control", "no-store");
     if (!secret) return res.status(200).json({ connected: false, reason: "server_secret_missing" });
 
+    const currentUser = await getCurrentUser(req).catch(() => null);
+    if (!currentUser?.id) return res.status(200).json({ connected: false });
+
     // Prefer the HttpOnly cookie so an old/stale browser token cannot override
     // a valid LinkedIn connection stored by the current OAuth callback.
     const identity = verifyToken(cookieToken, secret) || verifyToken(bearerToken, secret);
     if (!identity) return res.status(200).json({ connected: false });
+    if (String(identity.userId || "") !== String(currentUser.id)) return res.status(200).json({ connected: false });
 
     return res.status(200).json({ connected: true, profile: identity });
 }
