@@ -4,6 +4,9 @@
 // to browser JavaScript, URL fragments, or sessionStorage.
 
 import crypto from "node:crypto";
+import auth from "../_auth.js";
+
+const { getCurrentUser } = auth;
 
 const HOME_PATH = "/frontend/home.html";
 const LINKEDIN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -19,8 +22,11 @@ export default async function handler(req, res) {
     if (!sessionSecret) return redirectWithError(res, "Server configuration is incomplete: GO_RESUME_SESSION_SECRET", fallbackHome);
 
     const stateData = verifyState(state, sessionSecret);
+    const currentUser = await getCurrentUser(req).catch(() => null);
     const returnHome = stateData ? `${stateData.origin}${HOME_PATH}` : fallbackHome;
     if (!stateData) return redirectWithError(res, "The LinkedIn connection session expired or could not be verified. Please connect again.", fallbackHome);
+    if (!currentUser?.id) return redirectWithError(res, "You must be signed in to connect LinkedIn to your GO RESUME account.", returnHome);
+    if (stateData.userId && String(stateData.userId) !== String(currentUser.id)) return redirectWithError(res, "Your GO RESUME account changed while LinkedIn was connecting. Please start the connection again.", returnHome);
     if (!code) return redirectWithError(res, "LinkedIn did not return an authorization code. Please try again.", returnHome);
 
     const config = {
@@ -57,6 +63,7 @@ export default async function handler(req, res) {
         const familyName = String(profile.family_name || "");
         const fallbackName = [givenName, familyName].filter(Boolean).join(" ");
         const linkedInIdentity = {
+            userId: String(currentUser.id),
             sub: String(profile.sub || ""),
             name: String(profile.name || fallbackName),
             given_name: givenName,
