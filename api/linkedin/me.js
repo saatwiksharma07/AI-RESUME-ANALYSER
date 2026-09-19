@@ -6,7 +6,7 @@ import auth from "../_auth.js";
 
 const { getCurrentUser } = auth;
 
-export default function handler(req, res) {
+export default async function handler(req, res) {
     const secret = String(process.env.GO_RESUME_SESSION_SECRET || "").trim();
     const cookies = parseCookies(req.headers.cookie || "");
     const cookieToken = cookies.goResumeLinkedIn || "";
