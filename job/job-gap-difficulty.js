@@ -251,7 +251,9 @@
       planMarkup +
       "<div class=\"go-gap-30\"><strong>30-day approach:</strong> Start with one Easy gap, then complete a focused Medium skill project, and use the remaining time to build evidence for one Hard skill. Only add a skill to your resume after you can demonstrate it truthfully.</div>";
 
-    panels[1].appendChild(planSection);
+    const columns = box.querySelector(".jv-columns");
+    if (columns) columns.insertAdjacentElement("afterend", planSection);
+    else panels[1].appendChild(planSection);
 
     planSection.querySelectorAll("[data-plan-toggle]").forEach(button => {
       button.addEventListener("click", () => {
