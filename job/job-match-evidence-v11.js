@@ -203,6 +203,7 @@
   }
 
   window.addEventListener("goResume:evidence-ready", watch);
+  window.addEventListener("goResume:job-match-rendered", () => { watch(); refresh(); });
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", watch);
   else setTimeout(watch, 300);
 })();
