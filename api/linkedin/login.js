@@ -5,7 +5,11 @@
 
 import crypto from "node:crypto";
 
-export default function handler(req, res) {
+export default async function handler(req, res) {
+    const { getCurrentUser } = await import("../_auth.js");
+    const currentUser = await getCurrentUser(req).catch(() => null);
+    if (!currentUser?.id) return res.status(401).json({ error: "Sign in to GO RESUME before connecting LinkedIn." });
+
     const clientId = env("LINKEDIN_CLIENT_ID");
     const redirectUri = env("LINKEDIN_REDIRECT_URI");
     const sessionSecret = env("GO_RESUME_SESSION_SECRET");
@@ -27,6 +31,7 @@ export default function handler(req, res) {
 
     const state = signState({
         nonce: crypto.randomBytes(24).toString("hex"),
+        userId: String(currentUser.id),
         origin: callbackOrigin,
         exp: Date.now() + 10 * 60 * 1000
     }, sessionSecret);
