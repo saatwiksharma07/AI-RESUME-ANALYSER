@@ -267,9 +267,7 @@
     return true;
   }
 
-  function scheduleRender() {
-    [0, 150, 500, 1000, 1800, 3000].forEach(delay => window.setTimeout(render, delay));
-  }
+  function scheduleRender() { render(); }
 
   function bind() {
     addStyles();
@@ -284,6 +282,9 @@
 
   window.addEventListener("goResume:evidence-ready", scheduleRender);
   window.addEventListener("goResume:analysis-complete", scheduleRender);
+  window.addEventListener("goResume:job-match-evidence-ready", () => {
+    if (render()) window.dispatchEvent(new CustomEvent("goResume:job-match-finalized"));
+  });
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bind);
   else bind();
