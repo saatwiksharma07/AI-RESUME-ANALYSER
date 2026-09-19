@@ -177,6 +177,9 @@
     }
     box.dataset.evidenceEngine = "1.1.0";
     box.dataset.evidenceMatchScore = String(score);
+    window.dispatchEvent(new CustomEvent("goResume:job-match-evidence-ready", {
+      detail: { score, intelligenceScore: Number.isFinite(intelligenceScore) ? intelligenceScore : null }
+    }));
     return true;
   }
 
