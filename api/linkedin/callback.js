@@ -111,7 +111,7 @@ function verifyState(value, secret) {
     const [encoded, signature] = String(value || "").split("."); if (!encoded || !signature) return null;
     const expected = crypto.createHmac("sha256", secret).update(encoded).digest("base64url"); const a = Buffer.from(signature); const b = Buffer.from(expected);
     if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
-    try { const data = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8")); const origin = new URL(String(data.origin || "")).origin; if (!Number.isFinite(Number(data.exp)) || Number(data.exp) < Date.now()) return null; return { origin, exp: Number(data.exp) }; } catch (_) { return null; }
+    try { const data = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8")); const origin = new URL(String(data.origin || "")).origin; if (!Number.isFinite(Number(data.exp)) || Number(data.exp) < Date.now()) return null; return { origin, userId: data.userId ? String(data.userId) : "", exp: Number(data.exp) }; } catch (_) { return null; }
 }
 function getFallbackHome(req, redirectUri) { try { const host = String(req.headers["x-forwarded-host"] || req.headers.host || "").split(",")[0].trim(); const proto = String(req.headers["x-forwarded-proto"] || "https").split(",")[0].trim(); if (host) return `${new URL(`${proto}://${host}`).origin}${HOME_PATH}`; } catch (_) {} try { return `${new URL(String(redirectUri || "")).origin}${HOME_PATH}`; } catch (_) { return HOME_PATH; } }
 function redirectWithError(res, message, returnHome) { return res.redirect(302, `${returnHome}?linkedin=error&message=${encodeURIComponent(message)}`); }
