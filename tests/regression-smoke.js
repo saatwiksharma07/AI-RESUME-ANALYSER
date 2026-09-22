@@ -20,7 +20,7 @@ assert(linkedin.includes("already connected to another GO RESUME account"),"Link
 
 const authUI=read("frontend/auth.js");
 assert(authUI.includes("ensureCanonicalOrigin()"),"Auth UI must normalize the canonical origin");
-assert(!authUI.includes("if (!(await ensureCanonicalOrigin())) return;"),"Login submit must not redirect/reload the page");
+assert(!authUI.includes("window.location.reload"),"Login must not use a reload loop");
 assert(authUI.includes("canonicalOriginPromise"),"Canonical-origin normalization must start before credential submission");
 
 const evidenceEngine=read("frontend/evidence-engine.js");
