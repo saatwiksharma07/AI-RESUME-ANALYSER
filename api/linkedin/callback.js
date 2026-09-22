@@ -3,6 +3,7 @@
 // to the currently authenticated GO RESUME user. No LinkedIn identity token is
 // stored in the browser.
 
+import crypto from "node:crypto";
 import auth from "../_auth.js";
 
 const { getCurrentUser, supabase } = auth;
@@ -173,11 +174,11 @@ function verifyState(value, secret) {
 }
 
 function cryptoHmac(secret, value) {
-    return require("node:crypto").createHmac("sha256", secret).update(value).digest("base64url");
+    return crypto.createHmac("sha256", secret).update(value).digest("base64url");
 }
 
 function timingSafeEqual(a, b) {
-    return require("node:crypto").timingSafeEqual(a, b);
+    return crypto.timingSafeEqual(a, b);
 }
 
 function getFallbackHome(req, redirectUri) {
