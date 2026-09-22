@@ -1,7 +1,8 @@
-const { json, deleteCurrentSession, clearSessionCookie } = require("../_auth");
+const { json, deleteCurrentSession, isSameOriginRequest } = require("../_auth");
 
 module.exports = async function handler(req, res) {
   if (req.method !== "POST") return json(res, 405, { error: "Method not allowed" });
+  if (!isSameOriginRequest(req)) return json(res, 403, { error: "Cross-origin authentication requests are not allowed." });
   try {
     await deleteCurrentSession(req);
     const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
