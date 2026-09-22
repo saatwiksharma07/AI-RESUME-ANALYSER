@@ -37,6 +37,15 @@ assert(job.includes("job-match-intelligence-v2-fixed.js?v=11"),"V2.5 must load t
 const intelligence=read("job/job-match-intelligence-v2-fixed.js");
 assert(intelligence.includes("replace(/^\\s*#{1,6}\\s*/"),"V2.5 parser must accept Markdown heading markers");
 
+const auth=read("frontend/auth.js");
+assert(auth.includes("canonicalOriginPromise"),"Login must resolve canonical origin before authentication");
+assert(auth.includes("initialLoginButton.disabled = true"),"Login submit must stay disabled while canonical-origin check is pending");
+assert(auth.includes("initialAuthReady"),"Login must await the initial canonical-origin readiness gate");
+
+const evidenceBridge=read("job/job-match-evidence-v11.js");
+assert(evidenceBridge.includes("Job Match finalized:"),"Job Match status must be rewritten from the canonical finalized result");
+assert(evidenceBridge.includes("evidenceMatchScore"),"Finalized Job Match event must expose evidence score");
+
 const account=read("frontend/account.js");
 assert(account.includes("/api/auth/me"),"Account UI must resolve the server session");
 assert(account.includes("/api/linkedin/me"),"Account UI must resolve LinkedIn status server-side");
