@@ -4,7 +4,7 @@
 (function installEvidenceEngine() {
   "use strict";
 
-  const VERSION = "1.2.0";
+  const VERSION = "1.3.0";
   const MAX_ITEMS = 100;
   const ENGINE_KEY = "goResumeEvidence";
 
@@ -203,7 +203,15 @@
     };
 
     const headingMode = line => {
-      const heading = line.replace(/^[\-•*\d.)\s]+/, "").replace(/[:：]\s*$/, "").trim();
+      // Accept plain text, Markdown headings, bold headings and numbered headings.
+      // ChatGPT/Docs copies can preserve markers such as "###" or "**...**".
+      const heading = line
+        .replace(/^\s*#{1,6}\s*/, "")
+        .replace(/^[\-•*\d.)\s]+/, "")
+        .replace(/^\*+|\*+$/g, "")
+        .replace(/^_+|_+$/g, "")
+        .replace(/[:：]\s*$/, "")
+        .trim();
       if (/^(required|requirements|required qualifications|required skills|required experience|must have|mandatory|minimum qualifications)$/i.test(heading)) return "required";
       if (/^(preferred|preferred qualifications|preferred skills|nice to have|nice-to-have|bonus|plus|optional|desired qualifications)$/i.test(heading)) return "preferred";
       if (/^(responsibilities|responsibility|what you.?ll do|what you will do|key responsibilities|duties|role responsibilities)$/i.test(heading)) return "responsibility";
