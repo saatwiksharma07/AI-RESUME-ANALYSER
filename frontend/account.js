@@ -89,82 +89,6 @@
         toast.querySelector(".go-resume-toast-close").addEventListener("click", dismiss); const timer = setTimeout(dismiss, 5500); toast.addEventListener("mouseenter", () => clearTimeout(timer), { once: true });
     }
 
-    function ensurePasswordModal() {
-        let modal = document.getElementById("goResumePasswordModal");
-        if (modal) return modal;
-        const style = document.createElement("style");
-        style.id = "goResumePasswordModalStyles";
-        style.textContent = `
-            #goResumePasswordModal{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:20px;background:rgba(3,7,18,.72);backdrop-filter:blur(8px)}
-            #goResumePasswordModal[hidden]{display:none}
-            .gr-password-card{width:min(430px,100%);padding:24px;border:1px solid rgba(255,255,255,.10);border-radius:20px;background:#10182a;color:#fff;box-shadow:0 28px 90px rgba(0,0,0,.45)}
-            .gr-password-card h2{margin:0 0 7px;font-size:21px}.gr-password-card p{margin:0 0 18px;font-size:12px;opacity:.62;line-height:1.5}
-            .gr-password-card label{display:block;margin:12px 0 6px;font-size:11px;opacity:.72}.gr-password-card input{width:100%;box-sizing:border-box;padding:11px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:#0a1020;color:#fff;outline:none}
-            .gr-password-card input:focus{border-color:rgba(126,146,255,.75);box-shadow:0 0 0 3px rgba(126,146,255,.12)}
-            .gr-password-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:18px}.gr-password-actions button{border:0;border-radius:10px;padding:10px 14px;font-weight:700;cursor:pointer}
-            .gr-password-cancel{background:rgba(255,255,255,.07);color:#fff}.gr-password-submit{background:#6b8cff;color:#fff}.gr-password-submit:disabled{opacity:.55;cursor:wait}
-            .gr-password-error{min-height:18px;margin-top:10px;color:#fb7185;font-size:11px}
-        `;
-        document.head.appendChild(style);
-        modal = document.createElement("div");
-        modal.id = "goResumePasswordModal";
-        modal.hidden = true;
-        modal.innerHTML = `
-            <div class="gr-password-card" role="dialog" aria-modal="true" aria-labelledby="grPasswordTitle">
-                <h2 id="grPasswordTitle">Change password</h2>
-                <p>Your current password is required. Changing it signs out other active sessions.</p>
-                <form id="grPasswordForm">
-                    <label for="grCurrentPassword">Current password</label>
-                    <input id="grCurrentPassword" type="password" autocomplete="current-password" minlength="8" maxlength="256" required>
-                    <label for="grNewPassword">New password</label>
-                    <input id="grNewPassword" type="password" autocomplete="new-password" minlength="8" maxlength="256" required>
-                    <label for="grConfirmPassword">Confirm new password</label>
-                    <input id="grConfirmPassword" type="password" autocomplete="new-password" minlength="8" maxlength="256" required>
-                    <div class="gr-password-error" id="grPasswordError" role="alert"></div>
-                    <div class="gr-password-actions"><button type="button" class="gr-password-cancel" id="grPasswordCancel">Cancel</button><button type="submit" class="gr-password-submit" id="grPasswordSubmit">Change password</button></div>
-                </form>
-            </div>`;
-        document.body.appendChild(modal);
-        const close = () => { modal.hidden = true; };
-        modal.addEventListener("click", event => { if (event.target === modal) close(); });
-        modal.querySelector("#grPasswordCancel").addEventListener("click", close);
-        modal.querySelector("#grPasswordForm").addEventListener("submit", async event => {
-            event.preventDefault();
-            const form = event.currentTarget;
-            const submit = modal.querySelector("#grPasswordSubmit");
-            const error = modal.querySelector("#grPasswordError");
-            const currentPassword = modal.querySelector("#grCurrentPassword").value;
-            const newPassword = modal.querySelector("#grNewPassword").value;
-            const confirmPassword = modal.querySelector("#grConfirmPassword").value;
-            error.textContent = "";
-            if (newPassword !== confirmPassword) { error.textContent = "New passwords do not match."; return; }
-            submit.disabled = true; submit.textContent = "Changing...";
-            try {
-                const response = await fetch("/api/auth/change-password", {
-                    method: "POST", credentials: "same-origin", cache: "no-store",
-                    headers: { "Content-Type": "application/json", Accept: "application/json" },
-                    body: JSON.stringify({ currentPassword, newPassword, confirmPassword })
-                });
-                const data = await response.json().catch(() => ({}));
-                if (!response.ok) throw new Error(data.error || "Unable to change your password.");
-                form.reset(); close();
-                showToast("success", "Password changed", "Your password changed and other active sessions were signed out.");
-            } catch (err) {
-                error.textContent = err.message || "Unable to change your password.";
-            } finally {
-                submit.disabled = false; submit.textContent = "Change password";
-            }
-        });
-        document.addEventListener("keydown", event => { if (event.key === "Escape" && !modal.hidden) close(); });
-        return modal;
-    }
-
-    function openPasswordModal() {
-        const modal = ensurePasswordModal();
-        modal.hidden = false;
-        setTimeout(() => modal.querySelector("#grCurrentPassword")?.focus(), 0);
-    }
-
     function showLinkedInNotice(notice, linkedIn) {
         if (!notice) return;
         window.setTimeout(() => {
@@ -189,14 +113,13 @@
         const label = session.demo ? "Demo account" : "Signed in";
         const linkedIn = callbackNotice?.state === "connected" ? await waitForLinkedInStatus() : await getLinkedInStatus();
 
-        area.innerHTML = `<div class="account-menu" id="accountMenu"><button class="account-trigger" id="accountTrigger" type="button" aria-expanded="false" aria-controls="accountDropdown"><span class="account-avatar">${escapeHTML(initials(name,email))}</span><span class="account-copy"><strong>${escapeHTML(name)}</strong><small>${escapeHTML(label)}</small></span><span class="account-chevron">⌄</span></button><div class="account-dropdown" id="accountDropdown" hidden><div class="account-dropdown-head"><span class="account-avatar large">${escapeHTML(initials(name,email))}</span><div><strong>${escapeHTML(name)}</strong><small>${escapeHTML(email)}</small></div></div><div class="account-divider"></div><div class="linkedin-account-status ${linkedIn.connected ? "connected" : ""}"><div><strong>LinkedIn</strong><small>${linkedIn.connected ? "Profile connected and verified" : "Not connected"}</small></div>${linkedIn.connected ? '<button class="linkedin-disconnect-btn" id="disconnectLinkedIn" type="button">Disconnect</button>' : '<button class="linkedin-connect-btn" id="connectLinkedIn" type="button">Connect</button>'}</div><button class="history-account-btn" id="changePasswordBtn" type="button"><span class="history-account-icon">⌘</span><span class="history-account-copy"><strong>Change password</strong><small>Update your account password</small></span></button><button class="history-account-btn" id="historyAccountBtn" type="button"><span class="history-account-icon">↗</span><span class="history-account-copy"><strong>Analysis History</strong><small>View detailed past analyses</small></span></button><div class="account-divider"></div><button class="logout-btn" id="logoutBtn" type="button">Log out</button></div></div>`;
+        area.innerHTML = `<div class="account-menu" id="accountMenu"><button class="account-trigger" id="accountTrigger" type="button" aria-expanded="false" aria-controls="accountDropdown"><span class="account-avatar">${escapeHTML(initials(name,email))}</span><span class="account-copy"><strong>${escapeHTML(name)}</strong><small>${escapeHTML(label)}</small></span><span class="account-chevron">⌄</span></button><div class="account-dropdown" id="accountDropdown" hidden><div class="account-dropdown-head"><span class="account-avatar large">${escapeHTML(initials(name,email))}</span><div><strong>${escapeHTML(name)}</strong><small>${escapeHTML(email)}</small></div></div><div class="account-divider"></div><div class="linkedin-account-status ${linkedIn.connected ? "connected" : ""}"><div><strong>LinkedIn</strong><small>${linkedIn.connected ? "Profile connected and verified" : "Not connected"}</small></div>${linkedIn.connected ? '<button class="linkedin-disconnect-btn" id="disconnectLinkedIn" type="button">Disconnect</button>' : '<button class="linkedin-connect-btn" id="connectLinkedIn" type="button">Connect</button>'}</div><button class="history-account-btn" id="historyAccountBtn" type="button"><span class="history-account-icon">↗</span><span class="history-account-copy"><strong>Analysis History</strong><small>View detailed past analyses</small></span></button><div class="account-divider"></div><button class="logout-btn" id="logoutBtn" type="button">Log out</button></div></div>`;
 
         const trigger = document.getElementById("accountTrigger"); const dropdown = document.getElementById("accountDropdown");
         if (outsideClickHandler) document.removeEventListener("click", outsideClickHandler);
         outsideClickHandler = event => { if (!document.getElementById("accountMenu")?.contains(event.target)) { dropdown.hidden = true; trigger.setAttribute("aria-expanded", "false"); } };
         document.addEventListener("click", outsideClickHandler);
         trigger.addEventListener("click", () => { const open = dropdown.hidden; dropdown.hidden = !open; trigger.setAttribute("aria-expanded", String(open)); });
-        document.getElementById("changePasswordBtn")?.addEventListener("click", () => { dropdown.hidden = true; trigger.setAttribute("aria-expanded", "false"); openPasswordModal(); });
         document.getElementById("historyAccountBtn")?.addEventListener("click", () => { window.location.assign("history.html"); });
         const logout = document.getElementById("logoutBtn"); const connect = document.getElementById("connectLinkedIn"); const disconnect = document.getElementById("disconnectLinkedIn");
         if (connect) connect.addEventListener("click", () => { connect.disabled = true; connect.textContent = "Connecting..."; window.location.assign("/api/linkedin/login"); });
