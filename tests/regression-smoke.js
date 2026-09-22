@@ -96,3 +96,4 @@ const careerApi=read("api/ml/career-intelligence.js");
 assert(careerApi.includes("getCurrentUser"),"Career Intelligence must use the shared server session");
 assert(careerApi.includes("isSameOriginRequest(req)"),"Career Intelligence must reject cross-origin requests");
 assert(careerApi.includes("Career Intelligence request is too large"),"Career Intelligence must bound request size");
+assert(careerApi.includes("You must be signed in."),"Career Intelligence metadata must require authentication");
