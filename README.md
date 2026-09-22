@@ -163,6 +163,10 @@ The Supabase database used by `SUPABASE_URL` must contain the tables from `datab
 
 The application is deployed on Vercel. `main` is the deployment source.
 
+## 🔐 Security
+
+Production security notes, deployment checks, data-minimization rules and secret-handling guidance are documented in `SECURITY.md`. The current API layer also applies no-store JSON responses, same-origin mutation checks, bounded request sizes, server-side session verification and server-side AI credentials.
+
 ## 📌 Project status
 
-The core parsing, ATS scoring, career evidence, GitHub evidence, LinkedIn OAuth/evidence, persistent account system, report, career-intelligence baseline, AI coaching layer, history and Job Match Intelligence are implemented. The next phase should focus on reliability/testing, stronger evidence extraction, production-grade authentication/database setup, and then deeper AI-powered resume rewriting and career-roadmap features.
+The core parsing, ATS scoring, career evidence, GitHub evidence, LinkedIn OAuth/evidence, persistent account system, final report, career-intelligence baseline, AI coaching layer, analysis history and Job Match Intelligence V2.5 are implemented. Authentication and account isolation have been hardened with regression coverage, and Job Match now uses a unified evidence finalization path. The remaining product work is primarily deeper AI/ML, broader end-to-end browser testing, UI polish, observability/rate limiting and production operations.
