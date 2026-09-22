@@ -37,6 +37,7 @@ assert(intelligence.includes("replace(/^\\s*#{1,6}\\s*/"),"V2.5 parser must acce
 assert(authUI.includes("canonicalOriginPromise"),"Login must resolve canonical origin before authentication");
 assert(authUI.includes("initialLoginButton.disabled = true"),"Login submit must stay disabled while canonical-origin check is pending");
 assert(authUI.includes("initialAuthReady"),"Login must await the initial canonical-origin readiness gate");
+assert(authUI.includes("goResumePasswordModal"),"Account UI must expose the secure password-change dialog");
 
 const evidenceBridge=read("job/job-match-evidence-v11.js");
 assert(evidenceBridge.includes("Job Match finalized:"),"Job Match status must be rewritten from the canonical finalized result");
@@ -83,6 +84,11 @@ for (const path of ["api/auth/login.js","api/auth/register.js","api/auth/logout.
   const source=read(path);
   assert(source.includes("isSameOriginRequest(req)"),path+" must reject cross-origin account mutations");
 }
+const passwordChange=read("api/auth/change-password.js");
+assert(passwordChange.includes("verifyPassword(currentPassword"),"Password change must verify the current password");
+assert(passwordChange.includes("hashPassword(newPassword)"),"Password change must hash the new password server-side");
+assert(passwordChange.includes("isSameOriginRequest(req)"),"Password change must reject cross-origin account changes");
+assert(passwordChange.includes("auth_sessions?user_id=eq."),"Password change must invalidate existing sessions");
 const linkedinLogout=read("api/linkedin/logout.js");
 assert(linkedinLogout.includes("isSameOriginRequest(req)"),"LinkedIn disconnect must reject cross-origin account changes");
 const historyApi=read("api/analysis/history.js");
