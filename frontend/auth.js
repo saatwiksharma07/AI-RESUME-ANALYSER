@@ -15,6 +15,35 @@ function normalizeEmail(email) {
     return String(email || "").trim().toLowerCase();
 }
 
+// Authentication must always happen on the same stable origin. If a user opens
+// a Vercel preview/deployment URL, logging in there would create a cookie on
+// that hostname and then account.js would redirect to production, where an
+// older account cookie could still be present. That can make the wrong account
+// appear to be signed in. Resolve the canonical origin before any auth action.
+async function getCanonicalOrigin() {
+    try {
+        const response = await fetch("/api/app-url", {
+            credentials: "same-origin",
+            cache: "no-store",
+            headers: { Accept: "application/json" }
+        });
+        if (!response.ok) return "";
+        const data = await response.json();
+        return String(data?.origin || "").replace(/\\/$/, "");
+    } catch (_) {
+        return "";
+    }
+}
+
+async function ensureCanonicalOrigin() {
+    const canonicalOrigin = await getCanonicalOrigin();
+    if (canonicalOrigin && canonicalOrigin !== window.location.origin) {
+        window.location.replace(canonicalOrigin + window.location.pathname + window.location.search + window.location.hash);
+        return false;
+    }
+    return true;
+}
+
 function validCredentials(email, password) {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && String(password || "").length >= 8;
 }
@@ -57,7 +86,24 @@ if (loginForm) {
         const button = loginForm.querySelector('button[type="submit"]');
         if (button) { button.disabled = true; button.textContent = "Signing in..."; }
         try {
+            if (!(await ensureCanonicalOrigin())) return;
             const data = await callAuth("/api/auth/login", { email, password });
+
+            // Verify that the cookie just issued resolves to the same account
+            // before opening the workspace. This prevents an origin/session
+            // mismatch from silently displaying another user's workspace.
+            const sessionResponse = await fetch("/api/auth/me", {
+                credentials: "same-origin",
+                cache: "no-store",
+                headers: { Accept: "application/json" }
+            });
+            const sessionData = await sessionResponse.json().catch(() => ({}));
+            if (!sessionResponse.ok || !sessionData?.authenticated ||
+                sessionData.user?.id !== data.user?.id ||
+                normalizeEmail(sessionData.user?.email) !== normalizeEmail(data.user?.email)) {
+                throw new Error("Your sign-in session could not be verified. Please sign in again.");
+            }
+
             sessionStorage.removeItem(GO_RESUME_DEMO);
             localStorage.removeItem(GO_RESUME_DEMO);
             setMessage("Signed in. Opening your workspace...", "success");
@@ -110,6 +156,7 @@ if (registerForm) {
         const button = registerForm.querySelector('button[type="submit"]');
         if (button) { button.disabled = true; button.textContent = "Creating account..."; }
         try {
+            if (!(await ensureCanonicalOrigin())) return;
             await callAuth("/api/auth/register", { name, email, password });
             sessionStorage.removeItem(GO_RESUME_DEMO);
             localStorage.removeItem(GO_RESUME_DEMO);
