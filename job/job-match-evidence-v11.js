@@ -72,6 +72,47 @@
     return { required: [...new Set(required)], preferred: [...new Set(preferred)] };
   }
 
+  function resumeSource() {
+    const r = window.resumeData && typeof window.resumeData === "object" ? window.resumeData : {};
+    const fields = ["summary", "skills", "experience", "projects", "education", "certifications", "achievements", "positions", "languages"];
+    return {
+      all: fields.flatMap(key => Array.isArray(r[key]) ? r[key] : [r[key]])
+        .filter(Boolean)
+        .map(value => typeof value === "string" ? value : JSON.stringify(value))
+        .join(" "),
+      experience: Array.isArray(r.experience) ? r.experience.map(value => typeof value === "string" ? value : JSON.stringify(value)).join(" ") : String(r.experience || ""),
+      projects: Array.isArray(r.projects) ? r.projects.map(value => typeof value === "string" ? value : JSON.stringify(value)).join(" ") : String(r.projects || "")
+    };
+  }
+
+  function fallbackEvidence(parsed) {
+    const source = resumeSource();
+    const evidenceFor = skill => {
+      const aliases = ALIASES[skill] || [skill];
+      const hit = text => aliases.some(alias => contains(text, skill) || contains(text, alias));
+      if (hit(source.experience) || hit(source.projects)) return "demonstrated";
+      if (hit(source.all)) return "mentioned";
+      return "missing";
+    };
+    const allSkills = [...new Set([...parsed.required, ...parsed.preferred])];
+    const evidence = allSkills.map(name => ({ name, evidence: evidenceFor(name) }));
+    const requiredItems = parsed.required.map(name => ({ name, evidence: evidenceFor(name) }));
+    const preferredItems = parsed.preferred.map(name => ({ name, evidence: evidenceFor(name) }));
+    const pct = items => items.length ? Math.round(items.filter(item => item.evidence !== "missing").length / items.length * 100) : 100;
+    const requiredPct = pct(requiredItems);
+    const preferredPct = pct(preferredItems);
+    const score = parsed.required.length
+      ? Math.round(requiredPct * 0.7 + preferredPct * 0.3)
+      : preferredPct;
+    return {
+      score,
+      required: { percentage: requiredPct, matched: requiredItems.filter(x => x.evidence !== "missing").length, total: requiredItems.length },
+      preferred: { percentage: preferredPct, matched: preferredItems.filter(x => x.evidence !== "missing").length, total: preferredItems.length },
+      matchedSkills: evidence.filter(x => x.evidence !== "missing").map(x => x.name),
+      missingSkills: evidence.filter(x => x.evidence === "missing").map(x => x.name)
+    };
+  }
+
   function refresh() {
     const engine = window[ENGINE];
     const input = document.getElementById("jobDescriptionInput");
@@ -81,8 +122,24 @@
     const raw = input.value;
     const parsed = classifyJD(raw);
     const base = engine.buildJobEvidence(raw);
-    const job = { ...base, requiredSkills: parsed.required, preferredSkills: parsed.preferred };
-    const result = engine.matchJob(job);
+    // Pass the normalized skill buckets under the common shapes used by the
+    // evidence model. This prevents the model from falling back to an empty
+    // requirement set when its JD parser cannot classify a formatted heading.
+    const job = {
+      ...base,
+      requiredSkills: parsed.required,
+      preferredSkills: parsed.preferred,
+      required: parsed.required,
+      preferred: parsed.preferred,
+      requirements: { required: parsed.required, preferred: parsed.preferred }
+    };
+    const engineResult = engine.matchJob(job);
+    const engineRequired = engineResult.required || {};
+    const enginePreferred = engineResult.preferred || {};
+    const parsedHasRequirements = parsed.required.length > 0 || parsed.preferred.length > 0;
+    const engineHasRequirements = Number(engineRequired.total || 0) + Number(enginePreferred.total || 0) > 0;
+    const fallback = parsedHasRequirements && !engineHasRequirements ? fallbackEvidence(parsed) : null;
+    const result = fallback || engineResult;
     const required = result.required || {};
     const preferred = result.preferred || {};
     const score = Number(result.score) || 0;
@@ -175,8 +232,9 @@
       style.textContent = ".jv-evidence-score{display:block;margin-top:6px;font-size:10px;opacity:.58;font-weight:600;letter-spacing:.01em}";
       document.head.appendChild(style);
     }
-    box.dataset.evidenceEngine = "1.1.0";
+    box.dataset.evidenceEngine = fallback ? "1.4.0-fallback" : "1.4.0";
     box.dataset.evidenceMatchScore = String(score);
+    box.dataset.evidenceSource = fallback ? "parsed-jd-fallback" : "unified-engine";
     window.dispatchEvent(new CustomEvent("goResume:job-match-evidence-ready", {
       detail: { score, intelligenceScore: Number.isFinite(intelligenceScore) ? intelligenceScore : null }
     }));
