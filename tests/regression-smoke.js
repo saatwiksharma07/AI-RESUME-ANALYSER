@@ -34,10 +34,9 @@ assert(evidenceEngine.includes('replace(/^_+|_+$/g, "")'),"Evidence Engine must 
 const intelligence=read("job/job-match-intelligence-v2-fixed.js");
 assert(intelligence.includes("replace(/^\\s*#{1,6}\\s*/"),"V2.5 parser must accept Markdown heading markers");
 
-const auth=read("frontend/auth.js");
-assert(auth.includes("canonicalOriginPromise"),"Login must resolve canonical origin before authentication");
-assert(auth.includes("initialLoginButton.disabled = true"),"Login submit must stay disabled while canonical-origin check is pending");
-assert(auth.includes("initialAuthReady"),"Login must await the initial canonical-origin readiness gate");
+assert(authUI.includes("canonicalOriginPromise"),"Login must resolve canonical origin before authentication");
+assert(authUI.includes("initialLoginButton.disabled = true"),"Login submit must stay disabled while canonical-origin check is pending");
+assert(authUI.includes("initialAuthReady"),"Login must await the initial canonical-origin readiness gate");
 
 const evidenceBridge=read("job/job-match-evidence-v11.js");
 assert(evidenceBridge.includes("Job Match finalized:"),"Job Match status must be rewritten from the canonical finalized result");
