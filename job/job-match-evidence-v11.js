@@ -51,12 +51,18 @@
     for (const line of String(raw || "").split(/\r?\n/)) {
       const clean = line.trim();
       if (!clean) continue;
-      const heading = clean.replace(/[:：]\s*$/, "");
+      const heading = clean
+        .replace(/^\s*#{1,6}\s*/, "")
+        .replace(/^[\-•*\d.)\s]+/, "")
+        .replace(/^\*+|\*+$/g, "")
+        .replace(/^_+|_+$/g, "")
+        .replace(/[:：]\s*$/, "")
+        .trim();
       if (/^(required|requirements|required qualifications|required skills|required experience|must have|mandatory|minimum qualifications)$/i.test(heading)) {
         mode = "required";
         continue;
       }
-      if (/^(preferred|preferred qualifications|preferred skills|nice to have|nice-to-have|bonus|plus|optional)$/i.test(heading)) {
+      if (/^(preferred|preferred qualifications|preferred skills|nice to have|nice-to-have|bonus|plus|optional|desired qualifications)$/i.test(heading)) {
         mode = "preferred";
         continue;
       }
