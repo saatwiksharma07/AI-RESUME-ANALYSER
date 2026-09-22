@@ -250,6 +250,18 @@
     return true;
   }
 
+    window.addEventListener("goResume:job-match-finalized", function(event) {
+      const currentBox = document.getElementById("jobMatchV2");
+      const currentStatus = document.getElementById("jobMatchStatus");
+      const detail = event && event.detail ? event.detail : {};
+      const evidenceScore = Number(detail.evidenceMatchScore ?? currentBox?.dataset?.evidenceMatchScore);
+      const intelligence = Number(detail.intelligenceMatchScore);
+      if (currentStatus && Number.isFinite(evidenceScore)) {
+        currentStatus.textContent = Number.isFinite(intelligence)
+          ? "Job Match finalized: " + evidenceScore + "/100 evidence · " + intelligence + "/100 intelligence."
+          : "Job Match finalized: " + evidenceScore + "/100 from unified resume/JD evidence.";
+      }
+    });
   function watch() {
     if (!window[ENGINE]) return;
     refresh();
