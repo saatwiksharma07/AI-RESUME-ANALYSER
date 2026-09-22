@@ -7,8 +7,25 @@ const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 30;
 const MAX_PASSWORD_LENGTH = 256;
 
 function json(res, status, body) {
-  res.status(status).setHeader("Content-Type", "application/json; charset=utf-8");
+  res.status(status);
+  res.setHeader("Content-Type", "application/json; charset=utf-8");
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("X-Content-Type-Options", "nosniff");
   res.end(JSON.stringify(body));
+}
+
+function isSameOriginRequest(req) {
+  const origin = String(req.headers?.origin || "").trim();
+  if (!origin) return true;
+  try {
+    const parsed = new URL(origin);
+    const host = String(req.headers?.["x-forwarded-host"] || req.headers?.host || "").split(",")[0].trim();
+    const protocol = String(req.headers?.["x-forwarded-proto"] || "https").split(",")[0].trim().toLowerCase();
+    if (!host) return true;
+    return parsed.host === host && parsed.protocol === `${protocol}:`;
+  } catch (_) {
+    return false;
+  }
 }
 
 function env(name) {
@@ -162,5 +179,6 @@ module.exports = {
   getCurrentUser,
   deleteCurrentSession,
   setSessionCookie,
-  clearSessionCookie
+  clearSessionCookie,
+  isSameOriginRequest
 };
