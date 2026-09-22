@@ -55,6 +55,8 @@ if (resumeInput) {
 }
 
 async function readResumePDF(file) {
+    const signature = new TextDecoder().decode(new Uint8Array(await file.slice(0, 5).arrayBuffer()));
+    if (signature !== "%PDF-") throw new Error("The selected file is not a valid PDF document.");
     const arrayBuffer = await file.arrayBuffer();
     const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(arrayBuffer) }).promise;
     if (pdf.numPages > MAX_PDF_PAGES) throw new Error(`This resume has ${pdf.numPages} pages. Please upload a PDF with no more than ${MAX_PDF_PAGES} pages.`);
