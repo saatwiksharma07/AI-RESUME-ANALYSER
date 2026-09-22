@@ -1,4 +1,4 @@
--- GO RESUME persistent authentication + analysis history schema
+-- GO RESUME persistent authentication + LinkedIn connection + analysis history schema
 -- Run this once in the Supabase SQL editor.
 
 create extension if not exists pgcrypto;
@@ -24,6 +24,25 @@ create index if not exists auth_sessions_token_hash_idx on public.auth_sessions(
 create index if not exists auth_sessions_user_id_idx on public.auth_sessions(user_id);
 create index if not exists auth_sessions_expires_at_idx on public.auth_sessions(expires_at);
 
+-- Exactly one GO RESUME account owns a given LinkedIn identity.
+-- The LinkedIn subject (sub) is the stable OpenID Connect identity key.
+create table if not exists public.linkedin_connections (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null unique references public.users(id) on delete cascade,
+  linkedin_sub text not null unique,
+  linkedin_name text not null default '',
+  linkedin_given_name text not null default '',
+  linkedin_family_name text not null default '',
+  linkedin_email text not null default '',
+  linkedin_picture text not null default '',
+  linkedin_locale jsonb,
+  connected_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists linkedin_connections_sub_idx on public.linkedin_connections(linkedin_sub);
+create index if not exists linkedin_connections_user_id_idx on public.linkedin_connections(user_id);
+
 -- One compact snapshot per completed analysis. Raw resume text is intentionally
 -- not persisted here; only useful report metadata and scores are stored.
 create table if not exists public.analysis_history (
@@ -40,11 +59,9 @@ create table if not exists public.analysis_history (
 create index if not exists analysis_history_user_created_idx
   on public.analysis_history(user_id, created_at desc);
 
--- Keep these tables inaccessible from the browser. The Vercel API uses the
--- Supabase server key, so RLS is enabled with no public policies.
 alter table public.users enable row level security;
 alter table public.auth_sessions enable row level security;
+alter table public.linkedin_connections enable row level security;
 alter table public.analysis_history enable row level security;
 
--- Remove expired sessions periodically from the SQL editor or a scheduled job.
--- delete from public.auth_sessions where expires_at < now();
+-- The Vercel API uses the Supabase server key; there are no public browser policies.
