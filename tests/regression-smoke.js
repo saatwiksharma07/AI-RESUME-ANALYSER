@@ -35,6 +35,8 @@ assert(evidence.includes("intelligenceMatchScore"),"Intelligence Match must rema
 assert(evidence.includes("evidenceMatchScore"),"Evidence Match must remain separately named");
 assert(evidence.includes("goResume:job-match-evidence-ready"),"Evidence completion event must be emitted");
 assert(evidence.includes("goResume:job-match-finalized"),"Evidence bridge must finalize the visible Job Match");
+assert(evidence.includes("fallbackEvidence"),"Evidence bridge must recover when the unified model returns an empty requirement set");
+assert(evidence.includes('box.dataset.evidenceSource'),"Evidence bridge must expose the source of the evidence score");
 
 const controller=read("js/script-v2.js");
 assert(controller.includes("renderGoResumeReport"),"Final analysis controller must render the final report");
