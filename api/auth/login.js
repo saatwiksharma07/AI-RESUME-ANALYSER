@@ -1,7 +1,9 @@
-const { json, supabase, normalizeEmail, validCredentials, verifyPassword, createSession, setSessionCookie } = require("../_auth");
+const { json, supabase, normalizeEmail, validCredentials, verifyPassword, createSession, setSessionCookie, isSameOriginRequest } = require("../_auth");
 
 module.exports = async function handler(req, res) {
   if (req.method !== "POST") return json(res, 405, { error: "Method not allowed" });
+  if (!isSameOriginRequest(req)) return json(res, 403, { error: "Cross-origin authentication requests are not allowed." });
+  if (Number(req.headers?.["content-length"] || 0) > 32 * 1024) return json(res, 413, { error: "Authentication request is too large." });
   try {
     const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
     if (!body || typeof body !== "object" || Array.isArray(body)) return json(res, 400, { error: "Invalid request body." });
