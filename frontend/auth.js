@@ -60,6 +60,24 @@ const canonicalOriginPromise = ensureCanonicalOrigin().then(result => {
     return true;
 });
 
+// Never allow the user to submit credentials while the canonical-origin
+// check is still pending. Otherwise a slow /api/app-url response can finish
+// after the click and redirect the page, which looks like the login page
+// "restarted" and forces the user to enter credentials again.
+const initialAuthReady = canonicalOriginPromise.then(ready => {
+    const submit = document.querySelector('#loginForm button[type="submit"]');
+    if (submit && ready) {
+        submit.disabled = false;
+        submit.removeAttribute("aria-disabled");
+    }
+    return ready;
+});
+const initialLoginButton = document.querySelector('#loginForm button[type="submit"]');
+if (initialLoginButton) {
+    initialLoginButton.disabled = true;
+    initialLoginButton.setAttribute("aria-disabled", "true");
+}
+
 async function callAuth(path, payload) {
     const response = await fetch(path, {
         method: "POST",
@@ -101,7 +119,7 @@ if (loginForm) {
             // Wait for the initial canonical-origin check to settle. On the
             // production origin this is already resolved; on a preview/alias the
             // page redirects before credentials are submitted.
-            if (!(await canonicalOriginPromise)) return;
+            if (!(await initialAuthReady)) return;
             const data = await callAuth("/api/auth/login", { email, password });
 
             // Verify that the cookie just issued resolves to the same account
