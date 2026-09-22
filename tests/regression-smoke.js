@@ -97,3 +97,7 @@ assert(careerApi.includes("getCurrentUser"),"Career Intelligence must use the sh
 assert(careerApi.includes("isSameOriginRequest(req)"),"Career Intelligence must reject cross-origin requests");
 assert(careerApi.includes("Career Intelligence request is too large"),"Career Intelligence must bound request size");
 assert(careerApi.includes("You must be signed in."),"Career Intelligence metadata must require authentication");
+
+const analysisController=read("js/script-v2.js");
+assert(analysisController.includes("MAX_PDF_PAGES = 25"),"PDF analysis must enforce a page-count safety limit");
+assert(analysisController.includes("pdf.numPages > MAX_PDF_PAGES"),"PDF analysis must reject excessive page counts");
