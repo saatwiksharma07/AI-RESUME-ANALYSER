@@ -4,7 +4,7 @@
 (function installEvidenceEngine() {
   "use strict";
 
-  const VERSION = "1.1.0";
+  const VERSION = "1.2.0";
   const MAX_ITEMS = 100;
   const ENGINE_KEY = "goResumeEvidence";
 
@@ -156,25 +156,101 @@
   function buildJobEvidence(jobDescription) {
     const raw = text(jobDescription);
     if (!raw) return { version: VERSION, available: false, requiredSkills: [], preferredSkills: [], keywords: [], responsibilities: [] };
+
     const lines = raw.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
     const required = [], preferred = [], responsibilities = [];
     let mode = "general";
+
+    const knownSkills = [
+      "javascript", "typescript", "python", "java", "c++", "c#", "go", "react", "next.js", "node.js",
+      "express", "fastapi", "django", "spring", "sql", "mongodb", "postgresql", "mysql", "aws", "azure",
+      "gcp", "docker", "kubernetes", "git", "github", "rest api", "graphql", "pytorch", "tensorflow",
+      "scikit-learn", "pandas", "numpy", "figma", "html", "css", "tailwind", "machine learning",
+      "deep learning", "data structures", "algorithms", "generative ai", "llm", "rag", "testing", "linux", "ci/cd"
+    ];
+
+    const aliases = {
+      javascript: ["javascript", "js", "ecmascript"],
+      typescript: ["typescript", "ts"],
+      react: ["react", "reactjs", "react.js"],
+      "next.js": ["next.js", "nextjs", "next js"],
+      "node.js": ["node.js", "nodejs", "node js"],
+      "rest api": ["rest api", "rest apis", "restful api", "restful apis"],
+      "data structures": ["data structures", "data structure", "dsa"],
+      algorithms: ["algorithms", "algorithm", "dsa"],
+      "machine learning": ["machine learning", "machine-learning", "ml"],
+      "generative ai": ["generative ai", "generative artificial intelligence"],
+      llm: ["llm", "llms", "large language model", "large language models"],
+      rag: ["rag", "retrieval augmented generation", "retrieval-augmented generation"],
+      "ci/cd": ["ci/cd", "cicd", "continuous integration", "continuous delivery", "github actions"],
+      gcp: ["gcp", "google cloud", "google cloud platform"],
+      aws: ["aws", "amazon web services"],
+      azure: ["azure", "microsoft azure"],
+      postgresql: ["postgresql", "postgres"],
+      mongodb: ["mongodb", "mongo db"],
+      kubernetes: ["kubernetes", "k8s"],
+      "scikit-learn": ["scikit-learn", "scikit learn", "sklearn"]
+    };
+
+    const skillPresent = (line, skill) => {
+      const source = normalize(line);
+      const candidates = aliases[skill] || [skill];
+      return candidates.some(alias => {
+        const needle = normalize(alias);
+        if (!needle) return false;
+        return (" " + source + " ").includes(" " + needle + " ");
+      });
+    };
+
+    const headingMode = line => {
+      const heading = line.replace(/^[\-•*\d.)\s]+/, "").replace(/[:：]\s*$/, "").trim();
+      if (/^(required|requirements|required qualifications|required skills|required experience|must have|mandatory|minimum qualifications)$/i.test(heading)) return "required";
+      if (/^(preferred|preferred qualifications|preferred skills|nice to have|nice-to-have|bonus|plus|optional|desired qualifications)$/i.test(heading)) return "preferred";
+      if (/^(responsibilities|responsibility|what you.?ll do|what you will do|key responsibilities|duties|role responsibilities)$/i.test(heading)) return "responsibility";
+      return null;
+    };
+
     lines.forEach(line => {
-      const lower = normalize(line);
-      if (/\b(required|must have|requirements|qualifications|required qualifications|required skills|required experience)\b/.test(lower)) mode = "required";
-      else if (/\b(preferred|nice to have|good to have|bonus|preferred qualifications|preferred skills)\b/.test(lower)) mode = "preferred";
-      else if (/\b(responsibilit|what you.ll do|role overview|duties|key responsibilities)\b/.test(lower)) mode = "responsibility";
-      else if (/^[\-•*]/.test(line)) {
-        const value = line.replace(/^[\-•*]\s*/, "");
-        if (mode === "required") required.push(value);
-        else if (mode === "preferred") preferred.push(value);
-        else if (mode === "responsibility") responsibilities.push(value);
+      const heading = headingMode(line);
+      if (heading) {
+        mode = heading;
+        return;
+      }
+
+      const content = line.replace(/^[\-•*\d.)\s]+/, "").trim();
+      if (!content) return;
+
+      const detected = knownSkills.filter(skill => skillPresent(content, skill));
+      if (mode === "required") {
+        required.push(...detected);
+      } else if (mode === "preferred") {
+        preferred.push(...detected);
+      } else if (mode === "responsibility") {
+        responsibilities.push(content);
       }
     });
-    const knownSkills = ["javascript","typescript","python","java","c++","c#","go","react","next.js","node.js","express","fastapi","django","spring","sql","mongodb","postgresql","mysql","aws","azure","gcp","docker","kubernetes","git","github","rest api","graphql","pytorch","tensorflow","scikit-learn","pandas","numpy","figma","html","css","tailwind","machine learning","deep learning","data structures","algorithms","generative ai","llm","rag","testing","linux","ci/cd"];
+
+    // Some JDs put requirements inline rather than under a clean heading.
+    // Detect explicit requirement language without changing the surrounding
+    // section state, so formatted and plain-text JDs behave consistently.
+    lines.forEach(line => {
+      const content = line.replace(/^[\-•*\d.)\s]+/, "").trim();
+      const detected = knownSkills.filter(skill => skillPresent(content, skill));
+      if (/\b(required|must have|mandatory|minimum)\b/i.test(content)) required.push(...detected);
+      if (/\b(preferred|nice to have|bonus|optional|plus)\b/i.test(content)) preferred.push(...detected);
+    });
+
     const lowerRaw = normalize(raw);
-    const detectedSkills = knownSkills.filter(skill => lowerRaw.includes(normalize(skill)));
-    return { version: VERSION, available: true, requiredSkills: unique(required).slice(0, 50), preferredSkills: unique(preferred).slice(0, 50), responsibilities: unique(responsibilities).slice(0, 50), keywords: unique(detectedSkills).slice(0, 50) };
+    const detectedSkills = knownSkills.filter(skill => skillPresent(lowerRaw, skill));
+
+    return {
+      version: VERSION,
+      available: true,
+      requiredSkills: unique(required).slice(0, 50),
+      preferredSkills: unique(preferred).slice(0, 50),
+      responsibilities: unique(responsibilities).slice(0, 50),
+      keywords: unique(detectedSkills).slice(0, 50)
+    };
   }
 
   function aliasesFor(skill) {
