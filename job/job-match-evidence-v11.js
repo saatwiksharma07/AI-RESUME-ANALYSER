@@ -180,6 +180,9 @@
     window.dispatchEvent(new CustomEvent("goResume:job-match-evidence-ready", {
       detail: { score, intelligenceScore: Number.isFinite(intelligenceScore) ? intelligenceScore : null }
     }));
+    window.dispatchEvent(new CustomEvent("goResume:job-match-finalized", {
+      detail: { evidenceMatchScore: score, intelligenceMatchScore: Number.isFinite(intelligenceScore) ? intelligenceScore : null }
+    }));
     return true;
   }
 
