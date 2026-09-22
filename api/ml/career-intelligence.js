@@ -92,7 +92,11 @@ function predictions(text) {
 
 export default async function handler(req,res) {
   res.setHeader('Cache-Control','no-store');
-  if(req.method==='GET') return res.status(200).json({service:'GO RESUME Career Intelligence',model:MODEL.algorithm,modelVersion:MODEL.version,trainingDocuments:MODEL.training_documents,roles:MODEL.classes,roleProfileVersion:ROLE_DATA.version});
+  if(req.method==='GET') {
+    const currentUser = await getCurrentUser(req).catch(() => null);
+    if(!currentUser?.id) return res.status(401).json({error:'You must be signed in.'});
+    return res.status(200).json({service:'GO RESUME Career Intelligence',model:MODEL.algorithm,modelVersion:MODEL.version,trainingDocuments:MODEL.training_documents,roles:MODEL.classes,roleProfileVersion:ROLE_DATA.version});
+  }
   if(req.method!=='POST') return res.status(405).json({error:'Method not allowed.'});
   try {
     if(!isSameOriginRequest(req)) return res.status(403).json({error:'Cross-origin Career Intelligence requests are not allowed.'});
