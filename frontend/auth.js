@@ -98,10 +98,10 @@ if (loginForm) {
         const button = loginForm.querySelector('button[type="submit"]');
         if (button) { button.disabled = true; button.textContent = "Signing in..."; }
         try {
-            // Canonical-origin normalization runs before the user submits credentials.
-            // Never redirect during submit: doing so reloads the page and clears the
-            // just-entered form fields, which made the first sign-in look like a failed
-            // login on preview/non-canonical Vercel URLs.
+            // Wait for the initial canonical-origin check to settle. On the
+            // production origin this is already resolved; on a preview/alias the
+            // page redirects before credentials are submitted.
+            if (!(await canonicalOriginPromise)) return;
             const data = await callAuth("/api/auth/login", { email, password });
 
             // Verify that the cookie just issued resolves to the same account
