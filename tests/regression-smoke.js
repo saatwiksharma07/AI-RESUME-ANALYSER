@@ -32,6 +32,10 @@ assert(evidenceEngine.includes('replace(/^\\s*#{1,6}\\s*/, "")'),"Evidence Engin
 assert(evidenceEngine.includes('replace(/^\\*+|\\*+$/g, "")'),"Evidence Engine must accept bold heading markers");
 assert(evidenceEngine.includes('replace(/^_+|_+$/g, "")'),"Evidence Engine must accept underscore heading markers");
 assert(job.includes("job-match-evidence-v11.js?v=5"),"Job Match must load the current evidence bridge");
+assert(job.includes("job-match-intelligence-v2-fixed.js?v=11"),"V2.5 must load the current Markdown-safe parser");
+
+const intelligence=read("job/job-match-intelligence-v2-fixed.js");
+assert(intelligence.includes("replace(/^\\s*#{1,6}\\s*/"),"V2.5 parser must accept Markdown heading markers");
 
 const account=read("frontend/account.js");
 assert(account.includes("/api/auth/me"),"Account UI must resolve the server session");
