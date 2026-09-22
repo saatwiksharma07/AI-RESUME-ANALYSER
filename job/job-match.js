@@ -1,4 +1,4 @@
-// GO RESUME - JOB MATCH ENGINE ENTRYPOINT V18
+// GO RESUME - JOB MATCH ENGINE ENTRYPOINT V19
 // V2.5 remains the visible renderer; the Evidence Bridge reconciles its
 // displayed result with the Unified Evidence Engine once analysis completes.
 (function () {
