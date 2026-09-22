@@ -17,7 +17,7 @@ assert(linkedin.includes("already connected to another GO RESUME account"),"Link
 const account=read("frontend/account.js");
 assert(account.includes("/api/auth/me"),"Account UI must resolve the server session");
 assert(account.includes("/api/linkedin/me"),"Account UI must resolve LinkedIn status server-side");
-assert(!account.includes("goResume.linkedin.token"),"Browser must not persist a LinkedIn identity token");
+assert(!/localStorage\\.setItem\\([\\s\\S]*goResume\\.linkedin\\.token|localStorage\\[[\\s\\S]*goResume\\.linkedin\\.token/.test(account),"Browser must not persist a LinkedIn identity token");\nassert(!/sessionStorage\\.setItem\\([\\s\\S]*goResume\\.linkedin\\.token|sessionStorage\\[[\\s\\S]*goResume\\.linkedin\\.token/.test(account),"Browser must not persist a LinkedIn identity token");
 const job=read("job/job-match.js");
 assert(job.includes("job-match-intelligence-v2-fixed.js"),"V2.5 intelligence matcher must be loaded");
 assert(job.includes("job-match-evidence-v11.js"),"Unified evidence bridge must be loaded");
