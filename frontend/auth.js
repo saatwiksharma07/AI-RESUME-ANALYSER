@@ -29,7 +29,7 @@ async function getCanonicalOrigin() {
         });
         if (!response.ok) return "";
         const data = await response.json();
-        return String(data?.origin || "").replace(/\\/$/, "");
+        return String(data?.origin || "").replace(/\/$/, "");
     } catch (_) {
         return "";
     }
