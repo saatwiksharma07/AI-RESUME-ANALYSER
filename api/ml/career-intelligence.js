@@ -1,5 +1,5 @@
-import crypto from 'node:crypto';
 import fs from 'node:fs';
+import auth from '../_auth.js';
 import path from 'node:path';
 
 // GO RESUME Career Intelligence API
@@ -7,7 +7,7 @@ import path from 'node:path';
 const MODEL = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'ml/career_intelligence/model.json'), 'utf8'));
 const ROLE_DATA = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'ml/career_intelligence/role_profiles.json'), 'utf8'));
 const ROLES = ROLE_DATA.roles || {};
-const SESSION_COOKIE = 'go_resume_session';
+const { getCurrentUser, isSameOriginRequest } = auth;
 const TEMPERATURE = 10;
 
 // Evidence equivalence prevents the model from penalizing a resume merely because
@@ -78,15 +78,6 @@ function normalize(v) { return String(v ?? '').toLowerCase().replace(/nodejs/g,'
 function tokens(v) { return new Set((normalize(v).match(/[a-z][a-z0-9+#./%\-]*/g) || [])); }
 function flatten(v, depth=0) { if (v == null || depth > 6) return ''; if (['string','number','boolean'].includes(typeof v)) return String(v); if (Array.isArray(v)) return v.map(x=>flatten(x,depth+1)).join(' '); if (typeof v==='object') return Object.entries(v).map(([k,x])=>`${k} ${flatten(x,depth+1)}`).join(' '); return ''; }
 function present(skill, text, tokenSet) { const target=normalize(skill); if(!target) return false; if(text.includes(target)) return true; const aliases=ALIASES[String(skill).toLowerCase()]||[]; return aliases.some(a=>text.includes(normalize(a))) || (target.split(' ').length===1 && tokenSet.has(target)); }
-function cookie(req,name) { const raw=req.headers.cookie||''; for(const p of raw.split(';')) { const [k,...rest]=p.trim().split('='); if(k===name) return decodeURIComponent(rest.join('=')); } return ''; }
-async function authenticated(req) {
-  const token=cookie(req,SESSION_COOKIE); const key=(process.env.SUPABASE_SECRET_KEY||process.env.SUPABASE_SERVICE_ROLE_KEY||'').trim(); const base=(process.env.SUPABASE_URL||'').trim().replace(/\/rest\/v1\/?$/,'').replace(/\/$/,'');
-  if(!token||!key||!base) return false;
-  const hash=crypto.createHash('sha256').update(token).digest('hex');
-  const q=new URLSearchParams({select:'user_id',token_hash:`eq.${hash}`,expires_at:`gt.${new Date().toISOString()}`,limit:'1'});
-  const headers={apikey:key,Accept:'application/json'}; if(!key.startsWith('sb_secret_')) headers.Authorization=`Bearer ${key}`;
-  try { const r=await fetch(`${base}/rest/v1/auth_sessions?${q}`,{headers}); if(!r.ok) return false; const rows=await r.json(); return Array.isArray(rows)&&!!rows[0]?.user_id; } catch { return false; }
-}
 function coverage(role,text) { const p=ROLES[role]||{}; const ts=tokens(text); const req=(p.required||[]).map(String); const pref=(p.preferred||[]).map(String); const mr=req.filter(s=>present(s,text,ts)); const mp=pref.filter(s=>present(s,text,ts)); return {matchedRequired:mr,missingRequired:req.filter(s=>!mr.includes(s)),matchedPreferred:mp,missingPreferred:pref.filter(s=>!mp.includes(s)),requiredCoverage:req.length?Math.round(mr.length/req.length*1000)/10:100,preferredCoverage:pref.length?Math.round(mp.length/pref.length*1000)/10:100}; }
 function predictions(text) {
   const classes=MODEL.classes||[]; const priors=MODEL.class_priors||{}; const weights=MODEL.weights||{}; if(!classes.length||!Object.keys(weights).length) throw new Error('Career model asset is empty or malformed.');
@@ -104,7 +95,10 @@ export default async function handler(req,res) {
   if(req.method==='GET') return res.status(200).json({service:'GO RESUME Career Intelligence',model:MODEL.algorithm,modelVersion:MODEL.version,trainingDocuments:MODEL.training_documents,roles:MODEL.classes,roleProfileVersion:ROLE_DATA.version});
   if(req.method!=='POST') return res.status(405).json({error:'Method not allowed.'});
   try {
-    if(!(await authenticated(req))) return res.status(401).json({error:'You must be signed in.'});
+    if(!isSameOriginRequest(req)) return res.status(403).json({error:'Cross-origin Career Intelligence requests are not allowed.'});
+    const currentUser = await getCurrentUser(req);
+    if(!currentUser?.id) return res.status(401).json({error:'You must be signed in.'});
+    if(Number(req.headers?.['content-length'] || 0) > 512 * 1024) return res.status(413).json({error:'Career Intelligence request is too large.'});
     const resume=req.body?.resume||{}; const text=flatten(resume); if(text.trim().length<20) return res.status(400).json({error:'Not enough resume information to predict a career role.'});
     const result=predictions(text); const top=result[0]; return res.status(200).json({model:MODEL.algorithm,modelVersion:MODEL.version,trainingDocuments:MODEL.training_documents,trainingRoles:MODEL.classes.length,predictions:result,topRole:top.role,careerFit:top.careerFit,skillGaps:top.missingSkills,method:'65% ML language match + 25% required-skill evidence + 10% preferred-skill evidence',fitMethod:'75% required-skill coverage + 25% preferred-skill coverage with practical skill equivalence'});
   } catch(err) { console.error('Career Intelligence error:',err); return res.status(500).json({error:'Career Intelligence prediction failed.',detail:process.env.NODE_ENV==='production'?'Model prediction runtime error.':String(err.message||err)}); }
