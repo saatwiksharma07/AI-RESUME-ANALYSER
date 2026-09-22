@@ -101,9 +101,13 @@ function normalizeEmail(email) {
   return String(email || "").trim().toLowerCase();
 }
 
-function validCredentials(email, password) {
+function validPassword(password) {
   const value = String(password || "");
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && value.length >= 8 && value.length <= MAX_PASSWORD_LENGTH;
+  return value.length >= 8 && value.length <= MAX_PASSWORD_LENGTH;
+}
+
+function validCredentials(email, password) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && validPassword(password);
 }
 
 async function hashPassword(password) {
@@ -172,6 +176,7 @@ module.exports = {
   json,
   supabase,
   normalizeEmail,
+  validPassword,
   validCredentials,
   hashPassword,
   verifyPassword,
