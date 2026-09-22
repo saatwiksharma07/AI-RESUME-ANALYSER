@@ -48,6 +48,18 @@ function validCredentials(email, password) {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && String(password || "").length >= 8;
 }
 
+// Resolve the canonical origin once when the auth page opens. If the user
+// landed on a Vercel preview/alias, the redirect happens before credentials
+// are entered rather than after the Sign in button is pressed.
+let canonicalOriginReady = false;
+const canonicalOriginPromise = ensureCanonicalOrigin().then(result => {
+    canonicalOriginReady = result;
+    return result;
+}).catch(() => {
+    canonicalOriginReady = true;
+    return true;
+});
+
 async function callAuth(path, payload) {
     const response = await fetch(path, {
         method: "POST",
@@ -86,7 +98,10 @@ if (loginForm) {
         const button = loginForm.querySelector('button[type="submit"]');
         if (button) { button.disabled = true; button.textContent = "Signing in..."; }
         try {
-            if (!(await ensureCanonicalOrigin())) return;
+            // Canonical-origin normalization runs before the user submits credentials.
+            // Never redirect during submit: doing so reloads the page and clears the
+            // just-entered form fields, which made the first sign-in look like a failed
+            // login on preview/non-canonical Vercel URLs.
             const data = await callAuth("/api/auth/login", { email, password });
 
             // Verify that the cookie just issued resolves to the same account
