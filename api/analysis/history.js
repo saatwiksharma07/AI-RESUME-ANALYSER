@@ -2,7 +2,7 @@
 // Stores compact report snapshots for the authenticated user.
 // Raw resume text/files are never persisted by this endpoint.
 
-const { json, supabase, getCurrentUser } = require("../_auth");
+const { json, supabase, getCurrentUser, isSameOriginRequest } = require("../_auth");
 const MAX_BODY_BYTES = 1024 * 1024;
 
 function methodNotAllowed(res) { res.setHeader("Allow", "GET, POST, DELETE"); return json(res, 405, { error: "Method not allowed." }); }
@@ -26,6 +26,7 @@ async function currentUser(req,res){ try{const user=await getCurrentUser(req);if
 
 module.exports=async function handler(req,res){
   if(!["GET","POST","DELETE"].includes(req.method))return methodNotAllowed(res);
+  if((req.method==="POST"||req.method==="DELETE")&&!isSameOriginRequest(req))return json(res,403,{error:"Cross-origin history changes are not allowed."});
   if(req.method==="POST"&&Number(req.headers?.["content-length"]||0)>MAX_BODY_BYTES)return json(res,413,{error:"Analysis history request is too large."});
   const user=await currentUser(req,res);if(!user)return;
   try{
