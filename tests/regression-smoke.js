@@ -101,3 +101,5 @@ assert(careerApi.includes("You must be signed in."),"Career Intelligence metadat
 const analysisController=read("js/script-v2.js");
 assert(analysisController.includes("MAX_PDF_PAGES = 25"),"PDF analysis must enforce a page-count safety limit");
 assert(analysisController.includes("pdf.numPages > MAX_PDF_PAGES"),"PDF analysis must reject excessive page counts");
+
+assert(analysisController.includes('signature !== "%PDF-"'),"PDF analysis must validate the PDF file signature");
