@@ -57,7 +57,9 @@ async function readResumePDF(file) {
     const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(arrayBuffer) }).promise;
     resumeText = "";
     window.goResumeAnalysisProgress("Reading resume", `Reading ${pdf.numPages} page${pdf.numPages === 1 ? "" : "s"} from your PDF...`);
-    for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) { const page = await pdf.getPage(pageNum); const textContent = await page.getTextContent(); resumeText += `${reconstructPdfLines(textContent.items)}\n\n`; }
+    for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) { const page = await pdf.getPage(pageNum); const textContent = await page.getTextContent(); resumeText += `${reconstructPdfLines(textContent.items)}
+
+`; }
     return resumeText;
 }
 
@@ -87,7 +89,11 @@ async function runCompleteAnalysis() {
         if (typeof window.calculateFullATSScoreAsync !== "function") throw new Error("The final analysis engine is not available. Please refresh the page and try again.");
         const finalResult = await window.calculateFullATSScoreAsync(resumeData); window.latestATSResult = finalResult;
         try { finalResult.careerIntelligence = await runCareerIntelligence(); } catch (mlError) { console.warn("GO RESUME Career Intelligence unavailable:", mlError); finalResult.careerIntelligence = { available: false, error: mlError.message || "Career Intelligence unavailable." }; }
-        window.latestATSResult = finalResult;\n        if (typeof window.renderGoResumeReport === "function") window.renderGoResumeReport(finalResult);\n        const careerReadyPromise = waitForCareerIntelligence();\n        window.dispatchEvent(new CustomEvent("goResume:analysis-complete", { detail: finalResult }));\n        await careerReadyPromise;        console.log("========================================"); console.log("GO RESUME — FINAL ANALYSIS COMPLETE"); console.log("Time:", `${((performance.now() - startedAt) / 1000).toFixed(1)}s`); console.log("ATS Resume Score:", finalResult.resumeScore); console.log("Career Profile Score:", finalResult.careerProfileScore); console.log("Predicted Career Roles:", finalResult.careerIntelligence?.predictions || []); console.log("GitHub status:", finalResult.githubAnalysis?.verified ? "verified" : (finalResult.githubAnalysis?.available ? "available" : "unavailable")); console.log("========================================");
+        window.latestATSResult = finalResult;
+        if (typeof window.renderGoResumeReport === "function") window.renderGoResumeReport(finalResult);
+        const careerReadyPromise = waitForCareerIntelligence();
+        window.dispatchEvent(new CustomEvent("goResume:analysis-complete", { detail: finalResult }));
+        await careerReadyPromise;        console.log("========================================"); console.log("GO RESUME — FINAL ANALYSIS COMPLETE"); console.log("Time:", `${((performance.now() - startedAt) / 1000).toFixed(1)}s`); console.log("ATS Resume Score:", finalResult.resumeScore); console.log("Career Profile Score:", finalResult.careerProfileScore); console.log("Predicted Career Roles:", finalResult.careerIntelligence?.predictions || []); console.log("GitHub status:", finalResult.githubAnalysis?.verified ? "verified" : (finalResult.githubAnalysis?.available ? "available" : "unavailable")); console.log("========================================");
         window.goResumeAnalysisProgress("Finalizing report", "All checks are complete. Preparing your final results...");
         const reportReady = await waitForFinalReport(); setAnalysisOverlay(false); analyzeBtn.textContent = "Analysis Complete ✓"; if (reportReady) showFinalReport();
     } catch (error) { console.error("GO RESUME analysis failed:", error); setAnalysisOverlay(false); analyzeBtn.textContent = "Analyze Resume"; alert(error.message || "Error analyzing the resume. Please try again."); }
