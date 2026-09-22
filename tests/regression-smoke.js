@@ -28,6 +28,10 @@ assert(evidenceEngine.includes('const VERSION = "1.2.0";'),"Unified Evidence Eng
 assert(evidenceEngine.includes("requiredSkills: unique(required)"),"Evidence Engine must emit canonical required skill names");
 assert(evidenceEngine.includes("preferredSkills: unique(preferred)"),"Evidence Engine must emit canonical preferred skill names");
 assert(evidenceEngine.includes("skillPresent"),"Evidence Engine must detect skill aliases in JD requirement lines");
+assert(evidenceEngine.includes('replace(/^\\s*#{1,6}\\s*/, "")'),"Evidence Engine must accept Markdown heading markers");
+assert(evidenceEngine.includes('replace(/^\\*+|\\*+$/g, "")'),"Evidence Engine must accept bold heading markers");
+assert(evidenceEngine.includes('replace(/^_+|_+$/g, "")'),"Evidence Engine must accept underscore heading markers");
+assert(job.includes("job-match-evidence-v11.js?v=5"),"Job Match must load the current evidence bridge");
 
 const account=read("frontend/account.js");
 assert(account.includes("/api/auth/me"),"Account UI must resolve the server session");
