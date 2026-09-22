@@ -18,6 +18,17 @@ assert(linkedin.includes("currentUser.id"),"LinkedIn callback must use authentic
 assert(linkedin.includes("linkedin_sub"),"LinkedIn identity must be persisted server-side");
 assert(linkedin.includes("already connected to another GO RESUME account"),"LinkedIn identity collision must be blocked");
 
+const authUI=read("frontend/auth.js");
+assert(authUI.includes("ensureCanonicalOrigin()"),"Auth UI must normalize the canonical origin");
+assert(!authUI.includes("if (!(await ensureCanonicalOrigin())) return;"),"Login submit must not redirect/reload the page");
+assert(authUI.includes("canonicalOriginPromise"),"Canonical-origin normalization must start before credential submission");
+
+const evidenceEngine=read("frontend/evidence-engine.js");
+assert(evidenceEngine.includes('const VERSION = "1.2.0";'),"Unified Evidence Engine version must include the JD parser fix");
+assert(evidenceEngine.includes("requiredSkills: unique(required)"),"Evidence Engine must emit canonical required skill names");
+assert(evidenceEngine.includes("preferredSkills: unique(preferred)"),"Evidence Engine must emit canonical preferred skill names");
+assert(evidenceEngine.includes("skillPresent"),"Evidence Engine must detect skill aliases in JD requirement lines");
+
 const account=read("frontend/account.js");
 assert(account.includes("/api/auth/me"),"Account UI must resolve the server session");
 assert(account.includes("/api/linkedin/me"),"Account UI must resolve LinkedIn status server-side");
