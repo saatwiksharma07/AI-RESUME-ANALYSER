@@ -12,7 +12,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
       - name: Check active browser JavaScript syntax
         shell: bash
         run: |
@@ -22,14 +21,10 @@ jobs:
               echo "Checking $file"
               node --check "$file"
             done
-          for file in github/analyzer-v11.js github/bridge.js github/network-guard.js \
-                      job/job-ui.js job/job-match.js job/job-match-v8.js \
-                      job/job-match-fixes.js job/job-match-intelligence-v2-fixed.js \
-                      job/job-match-ui-cleanup.js; do
+          for file in github/analyzer-v11.js github/bridge.js github/network-guard.js                       job/job-ui.js job/job-match.js job/job-match-v8.js                       job/job-match-fixes.js job/job-match-intelligence-v2-fixed.js                       job/job-match-ui-cleanup.js job/job-match-evidence-v11.js; do
             echo "Checking $file"
             node --check "$file"
           done
-
       - name: Check API JavaScript syntax
         shell: bash
         run: |
@@ -39,6 +34,7 @@ jobs:
               echo "Checking $file"
               node --check "$file"
             done
-
       - name: Check Python ML files
         run: python -m py_compile ml/career_intelligence/train.py ml/career_intelligence/evaluate.py
+      - name: Run authentication and Job Match regression invariants
+        run: node tests/regression-smoke.js
