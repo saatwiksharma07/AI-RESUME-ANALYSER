@@ -21,7 +21,7 @@ module.exports = async function handler(req, res) {
     }
     if (newPassword !== confirmPassword) return json(res, 400, { error: "New passwords do not match." });
 
-    const rows = await supabase(`users?select=id,password_hash& id=eq.${encodeURIComponent(user.id)}&limit=1`.replace("& id=", "&id="));
+    const rows = await supabase(`users?select=id,password_hash&id=eq.${encodeURIComponent(user.id)}&limit=1`);
     const account = Array.isArray(rows) ? rows[0] : null;
     if (!account?.password_hash || !(await verifyPassword(currentPassword, account.password_hash))) {
       return json(res, 401, { error: "Your current password is incorrect." });
