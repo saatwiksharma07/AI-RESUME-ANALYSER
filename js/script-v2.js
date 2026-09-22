@@ -55,6 +55,7 @@ if (resumeInput) {
 async function readResumePDF(file) {
     const arrayBuffer = await file.arrayBuffer();
     const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(arrayBuffer) }).promise;
+    if (pdf.numPages > MAX_PDF_PAGES) throw new Error(`This resume has ${pdf.numPages} pages. Please upload a PDF with no more than ${MAX_PDF_PAGES} pages.`);
     resumeText = "";
     window.goResumeAnalysisProgress("Reading resume", `Reading ${pdf.numPages} page${pdf.numPages === 1 ? "" : "s"} from your PDF...`);
     for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) { const page = await pdf.getPage(pageNum); const textContent = await page.getTextContent(); resumeText += `${reconstructPdfLines(textContent.items)}
