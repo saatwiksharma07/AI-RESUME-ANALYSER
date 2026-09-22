@@ -3,7 +3,7 @@
 // displayed result with the Unified Evidence Engine once analysis completes.
 (function () {
     "use strict";
-    const existing = document.querySelector('script[data-go-resume-job-match-v18="true"]');
+    const existing = document.querySelector('script[data-go-resume-job-match-v19="true"]');
     if (existing) return;
     const load = (src, attr) => new Promise((resolve, reject) => {
         const script = document.createElement("script");
