@@ -24,16 +24,13 @@ assert(!authUI.includes("if (!(await ensureCanonicalOrigin())) return;"),"Login 
 assert(authUI.includes("canonicalOriginPromise"),"Canonical-origin normalization must start before credential submission");
 
 const evidenceEngine=read("frontend/evidence-engine.js");
-assert(evidenceEngine.includes('const VERSION = "1.2.0";'),"Unified Evidence Engine version must include the JD parser fix");
+assert(evidenceEngine.includes('const VERSION = "1.3.0";'),"Unified Evidence Engine version must include the JD parser fix");
 assert(evidenceEngine.includes("requiredSkills: unique(required)"),"Evidence Engine must emit canonical required skill names");
 assert(evidenceEngine.includes("preferredSkills: unique(preferred)"),"Evidence Engine must emit canonical preferred skill names");
 assert(evidenceEngine.includes("skillPresent"),"Evidence Engine must detect skill aliases in JD requirement lines");
 assert(evidenceEngine.includes('replace(/^\\s*#{1,6}\\s*/, "")'),"Evidence Engine must accept Markdown heading markers");
 assert(evidenceEngine.includes('replace(/^\\*+|\\*+$/g, "")'),"Evidence Engine must accept bold heading markers");
 assert(evidenceEngine.includes('replace(/^_+|_+$/g, "")'),"Evidence Engine must accept underscore heading markers");
-assert(job.includes("job-match-evidence-v11.js?v=5"),"Job Match must load the current evidence bridge");
-assert(job.includes("job-match-intelligence-v2-fixed.js?v=11"),"V2.5 must load the current Markdown-safe parser");
-
 const intelligence=read("job/job-match-intelligence-v2-fixed.js");
 assert(intelligence.includes("replace(/^\\s*#{1,6}\\s*/"),"V2.5 parser must accept Markdown heading markers");
 
@@ -53,9 +50,10 @@ assert(!account.includes('localStorage.setItem("goResume.linkedin.token"'),"Brow
 assert(!account.includes('sessionStorage.setItem("goResume.linkedin.token"'),"Browser must not persist a LinkedIn identity token");
 
 const job=read("job/job-match.js");
+assert(job.includes("job-match-evidence-v11.js?v=6"),"Job Match must load the current evidence bridge");
+assert(job.includes("job-match-intelligence-v2-fixed.js?v=11"),"V2.5 must load the current Markdown-safe parser");
 assert(job.includes("job-match-intelligence-v2-fixed.js"),"V2.5 intelligence matcher must be loaded");
 assert(job.includes("job-match-evidence-v11.js"),"Unified evidence bridge must be loaded");
-const intelligence=read("job/job-match-intelligence-v2-fixed.js");
 assert(intelligence.includes("goResume:job-match-finalized"),"V2.5 renderer must have a finalization path");
 assert(intelligence.includes('box.classList.add("jv-ready")'),"V2.5 renderer must reveal only finalized results");
 const evidence=read("job/job-match-evidence-v11.js");
