@@ -190,7 +190,23 @@ if (registerForm) {
         if (button) { button.disabled = true; button.textContent = "Creating account..."; }
         try {
             if (!(await ensureCanonicalOrigin())) return;
-            await callAuth("/api/auth/register", { name, email, password });
+            const data = await callAuth("/api/auth/register", { name, email, password });
+
+            // Registration also issues an HttpOnly session cookie. Verify that
+            // the browser can immediately resolve that cookie to the account
+            // just created before navigating to the workspace.
+            const sessionResponse = await fetch("/api/auth/me", {
+                credentials: "same-origin",
+                cache: "no-store",
+                headers: { Accept: "application/json" }
+            });
+            const sessionData = await sessionResponse.json().catch(() => ({}));
+            if (!sessionResponse.ok || !sessionData?.authenticated ||
+                sessionData.user?.id !== data.user?.id ||
+                normalizeEmail(sessionData.user?.email) !== normalizeEmail(data.user?.email)) {
+                throw new Error("Your account was created, but its sign-in session could not be verified. Please sign in using the account you just created.");
+            }
+
             sessionStorage.removeItem(GO_RESUME_DEMO);
             localStorage.removeItem(GO_RESUME_DEMO);
             message.style.color = "#5eead4";
