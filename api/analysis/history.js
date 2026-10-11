@@ -36,7 +36,7 @@ module.exports=async function handler(req,res){
     }
     if(req.method==="DELETE"){
       const id=String(req.query?.id||"").trim();
-      if(id&&!/^[0-9a-f-]{20,}$/i.test(id))return json(res,400,{error:"Invalid analysis id."});
+      if(id&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id))return json(res,400,{error:"Invalid analysis id."});
       const filter=id?`id=eq.${encodeURIComponent(id)}&user_id=eq.${encodeURIComponent(user.id)}`:`user_id=eq.${encodeURIComponent(user.id)}`;
       await supabase(`analysis_history?${filter}`,{method:"DELETE",headers:{Prefer:"return=minimal"}});
       return json(res,200,{deleted:true,all:!id});
@@ -50,9 +50,13 @@ module.exports=async function handler(req,res){
     const jobMatchScore=clampScore(body.jobMatchScore), report=compactReport(body), historyId=String(body.historyId||"").trim();
 
     if(historyId){
-      if(!/^[0-9a-f-]{20,}$/i.test(historyId))return json(res,400,{error:"Invalid history id."});
+      if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(historyId))return json(res,400,{error:"Invalid history id."});
       const updated=await supabase(`analysis_history?id=eq.${encodeURIComponent(historyId)}&user_id=eq.${encodeURIComponent(user.id)}`,{method:"PATCH",headers:{Prefer:"return=representation","Content-Type":"application/json"},body:JSON.stringify({file_name:safeFileName(body.fileName),resume_score:resumeScore,career_profile_score:careerScore,job_match_score:jobMatchScore,report_json:report})});
-      return json(res,200,{analysis:Array.isArray(updated)?updated[0]:updated,updated:true});
+      const analysis=Array.isArray(updated)?updated[0]:updated;
+      // PostgREST returns an empty array when the row is missing or belongs to another user.
+      // Keep those cases indistinguishable so this endpoint never confirms another user's record exists.
+      if(!analysis)return json(res,404,{error:"Analysis history record not found."});
+      return json(res,200,{analysis,updated:true});
     }
 
     const row=await supabase("analysis_history",{method:"POST",headers:{Prefer:"return=representation"},body:JSON.stringify({user_id:user.id,file_name:safeFileName(body.fileName),resume_score:resumeScore,career_profile_score:careerScore,job_match_score:jobMatchScore,report_json:report})});
