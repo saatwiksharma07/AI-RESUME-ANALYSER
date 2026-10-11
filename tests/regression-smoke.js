@@ -50,6 +50,11 @@ assert(!authUI.includes("window.location.reload"),"Login must not use a reload l
 assert(authUI.includes("canonicalOriginPromise"),"Canonical-origin normalization must start before credential submission");
 assert(authUI.includes("initialLoginButton.disabled = true"),"Login submit must stay disabled while canonical-origin check is pending");
 assert(authUI.includes("initialAuthReady"),"Login must await the initial canonical-origin readiness gate");
+const registrationUI = authUI.slice(authUI.indexOf("const registerForm"));
+assert(registrationUI.includes('fetch("/api/auth/me"'),"Registration must verify the newly issued server session");
+assert(registrationUI.includes("sessionData.user?.id !== data.user?.id"),"Registration must verify the session belongs to the newly created account");
+assert(registrationUI.includes("Your account was created, but its sign-in session could not be verified"),"Registration must explain when account creation succeeds but session verification fails");
+
 
 const account=read("frontend/account.js");
 assert(account.includes("/api/auth/me"),"Account UI must resolve the server session");
