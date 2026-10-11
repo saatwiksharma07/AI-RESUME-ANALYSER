@@ -122,12 +122,12 @@ assert(emptyJD.requiredSkills.length === 0 && emptyJD.preferredSkills.length ===
   "Unrecognized job descriptions must not produce fake skill requirements");
 
 const intelligence=read("job/job-match-intelligence-v2-fixed.js");
-assert(intelligence.includes("replace(/^\\s*#{1,6}\\s*/"),"V2.5 parser must accept Markdown heading markers");
+assert(intelligence.includes("replace(/^\\s*#{1,6}\\s*/"),"V2.6 parser must accept Markdown heading markers");
 assert(intelligence.includes("goResume:job-match-finalized"),"V2.5 renderer must have a finalization path");
 assert(intelligence.includes('box.classList.add("jv-ready")'),"V2.5 renderer must reveal only finalized results");
-assert(intelligence.includes("const hasSkillSignals=all.length>0;"),"V2.5 must detect when no recognizable JD skill signals exist");
-assert(intelligence.includes("final===null?'—':final+'%'"),"V2.5 must withhold the overall score when JD skill signals are absent");
-assert(intelligence.includes("Insufficient JD signals"),"V2.5 must label an unscorable JD instead of showing a guessed percentage");
+assert(intelligence.includes("const hasSkillSignals=all.length>0;"),"V2.6 must detect when no recognizable JD skill signals exist");
+assert(intelligence.includes("final===null?'—':final+'%'"),"V2.6 must withhold the overall score when JD skill signals are absent");
+assert(intelligence.includes("Insufficient JD signals"),"V2.6 must label an unscorable JD instead of showing a guessed percentage");
 
 const noSignalBridge=read("job/job-match-evidence-v11.js");
 assert(noSignalBridge.includes("if (!parsedHasRequirements)"),"Evidence bridge must handle JDs with no recognized skill requirements");
@@ -146,8 +146,8 @@ assert(evidenceBridge.includes('box.dataset.evidenceSource'),"Evidence bridge mu
 
 const job=read("job/job-match.js");
 assert(job.includes("job-match-evidence-v11.js?v=8"),"Job Match must load the current evidence bridge");
-assert(job.includes("job-match-intelligence-v2-fixed.js?v=13"),"V2.5 must load the current Markdown-safe parser");
-assert(job.includes("job-match-intelligence-v2-fixed.js"),"V2.5 intelligence matcher must be loaded");
+assert(job.includes("job-match-intelligence-v2-fixed.js?v=13"),"V2.6 must load the current Markdown-safe parser");
+assert(job.includes("job-match-intelligence-v2-fixed.js"),"V2.6 intelligence matcher must be loaded");
 assert(job.includes("job-match-evidence-v11.js"),"Unified evidence bridge must be loaded");
 
 const controller=read("js/script-v2.js");
