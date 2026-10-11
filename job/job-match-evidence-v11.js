@@ -127,6 +127,53 @@
 
     const raw = input.value;
     const parsed = classifyJD(raw);
+    const parsedHasRequirements = parsed.required.length > 0 || parsed.preferred.length > 0;
+
+
+    // Do not turn an empty/unrecognized requirements list into 100% coverage.
+    // Clear numeric match state and finalize the panel with an explicit N/A.
+    if (!parsedHasRequirements) {
+      if (box.dataset.matchSignature === signature) return true;
+      box.dataset.matchSignature = signature;
+      const intelligenceScoreEl = box.querySelector(".jv-score strong");
+      const intelligenceLabel = box.querySelector(".jv-score span");
+      if (intelligenceScoreEl) intelligenceScoreEl.textContent = "—";
+      if (intelligenceLabel) intelligenceLabel.textContent = "Insufficient JD signals";
+      let evidenceBadge = box.querySelector(".jv-evidence-score");
+      if (!evidenceBadge) {
+        const scoreCard = box.querySelector(".jv-score");
+        if (scoreCard) {
+          evidenceBadge = document.createElement("small");
+          evidenceBadge.className = "jv-evidence-score";
+          scoreCard.appendChild(evidenceBadge);
+        }
+      }
+      if (evidenceBadge) evidenceBadge.textContent = "Evidence Match: unavailable";
+      const cards = box.querySelectorAll(".jv-grid .jv-card");
+      for (const index of [0, 1]) {
+        if (cards[index]?.querySelector("strong")) cards[index].querySelector("strong").textContent = "—";
+        if (cards[index]?.querySelector("small")) cards[index].querySelector("small").textContent = index === 0
+          ? "No recognizable required skills"
+          : "No recognizable preferred skills";
+      }
+      const panels = box.querySelectorAll(".jv-columns .jv-panel");
+      for (const panel of panels) {
+        const chips = panel.querySelector(".jv-chips");
+        if (chips) chips.innerHTML = '<span class="jv-empty">No recognized skill requirements were found.</span>';
+      }
+      const foot = box.querySelector(".jv-foot");
+      if (foot) foot.textContent = "No overall match score is shown until recognizable JD skill requirements are available.";
+      const status = document.getElementById("jobMatchStatus");
+      if (status) status.textContent = "Insufficient JD skill signals. Add clear required or preferred skills, then analyze again.";
+      delete box.dataset.evidenceMatchScore;
+      delete box.dataset.evidenceSource;
+      window.latestJobMatchResult = null;
+      window.dispatchEvent(new CustomEvent("goResume:job-match-finalized", {
+        detail: { evidenceMatchScore: undefined, intelligenceMatchScore: undefined, insufficientSignals: true }
+      }));
+      return true;
+    }
+
     const base = engine.buildJobEvidence(raw);
     // Pass the normalized skill buckets under the common shapes used by the
     // evidence model. This prevents the model from falling back to an empty
@@ -142,7 +189,6 @@
     const engineResult = engine.matchJob(job);
     const engineRequired = engineResult.required || {};
     const enginePreferred = engineResult.preferred || {};
-    const parsedHasRequirements = parsed.required.length > 0 || parsed.preferred.length > 0;
     const engineHasRequirements = Number(engineRequired.total || 0) + Number(enginePreferred.total || 0) > 0;
     const fallback = parsedHasRequirements && !engineHasRequirements ? fallbackEvidence(parsed) : null;
     const result = fallback || engineResult;
