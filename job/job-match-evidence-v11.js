@@ -104,16 +104,21 @@
     const evidence = allSkills.map(name => ({ name, evidence: evidenceFor(name) }));
     const requiredItems = parsed.required.map(name => ({ name, evidence: evidenceFor(name) }));
     const preferredItems = parsed.preferred.map(name => ({ name, evidence: evidenceFor(name) }));
-    const pct = items => items.length ? Math.round(items.filter(item => item.evidence !== "missing").length / items.length * 100) : 100;
+    const weight = { demonstrated: 1, mentioned: 0.5, missing: 0 };
+    const pct = items => items.length
+      ? Math.round(items.reduce((sum, item) => sum + weight[item.evidence], 0) / items.length * 100)
+      : null;
     const requiredPct = pct(requiredItems);
     const preferredPct = pct(preferredItems);
-    const score = parsed.required.length
-      ? Math.round(requiredPct * 0.7 + preferredPct * 0.3)
-      : preferredPct;
+    const score = requiredPct == null
+      ? (preferredPct ?? 0)
+      : preferredPct == null
+        ? requiredPct
+        : Math.round(requiredPct * 0.75 + preferredPct * 0.25);
     return {
       score,
-      required: { percentage: requiredPct, matched: requiredItems.filter(x => x.evidence !== "missing").length, total: requiredItems.length },
-      preferred: { percentage: preferredPct, matched: preferredItems.filter(x => x.evidence !== "missing").length, total: preferredItems.length },
+      required: { percentage: requiredPct, matched: requiredItems.filter(x => x.evidence !== "missing").length, demonstrated: requiredItems.filter(x => x.evidence === "demonstrated").length, mentioned: requiredItems.filter(x => x.evidence === "mentioned").length, missingCount: requiredItems.filter(x => x.evidence === "missing").length, total: requiredItems.length },
+      preferred: { percentage: preferredPct, matched: preferredItems.filter(x => x.evidence !== "missing").length, demonstrated: preferredItems.filter(x => x.evidence === "demonstrated").length, mentioned: preferredItems.filter(x => x.evidence === "mentioned").length, missingCount: preferredItems.filter(x => x.evidence === "missing").length, total: preferredItems.length },
       matchedSkills: evidence.filter(x => x.evidence !== "missing").map(x => x.name),
       missingSkills: evidence.filter(x => x.evidence === "missing").map(x => x.name)
     };

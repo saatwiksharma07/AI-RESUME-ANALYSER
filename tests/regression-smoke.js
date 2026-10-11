@@ -67,7 +67,7 @@ assert(!account.includes('localStorage.setItem("goResume.linkedin.token"'),"Brow
 assert(!account.includes('sessionStorage.setItem("goResume.linkedin.token"'),"Browser must not persist a LinkedIn identity token");
 
 const evidenceEngine=read("frontend/evidence-engine.js");
-assert(evidenceEngine.includes('const VERSION = "1.3.0";'),"Unified Evidence Engine version must include the JD parser fix");
+assert(evidenceEngine.includes('const VERSION = "1.4.0";'),"Unified Evidence Engine version must include the JD parser fix");
 assert(evidenceEngine.includes("requiredSkills: unique(required)"),"Evidence Engine must emit canonical required skill names");
 assert(evidenceEngine.includes("preferredSkills: unique(preferred)"),"Evidence Engine must emit canonical preferred skill names");
 assert(evidenceEngine.includes("skillPresent"),"Evidence Engine must detect skill aliases in JD requirement lines");
@@ -75,13 +75,59 @@ assert(evidenceEngine.includes('replace(/^\\s*#{1,6}\\s*/, "")'),"Evidence Engin
 assert(evidenceEngine.includes('replace(/^\\*+|\\*+$/g, "")'),"Evidence Engine must accept bold heading markers");
 assert(evidenceEngine.includes('replace(/^_+|_+$/g, "")'),"Evidence Engine must accept underscore heading markers");
 
+// Behavioral regression: demonstrated evidence > mentioned-only evidence > missing.
+const vm = require("vm");
+const evidenceSandbox = {
+  window: {
+    resumeData: {
+      summary: "Familiar with SQL",
+      skills: ["SQL"],
+      experience: [{ title: "Backend Intern", description: "Built a Python API used by 20 students" }],
+      projects: [{ title: "Portfolio project", description: "Used Docker for local development" }],
+      education: [],
+      certifications: [],
+      achievements: [],
+      positions: [],
+      languages: [],
+      interests: []
+    },
+    addEventListener() {},
+    dispatchEvent() {}
+  },
+  CustomEvent: function CustomEvent(type, init) { this.type = type; this.detail = init && init.detail; },
+  console
+};
+vm.runInNewContext(evidenceEngine, evidenceSandbox, { filename: "frontend/evidence-engine.js" });
+const engine = evidenceSandbox.window.goResumeEvidence;
+engine.build();
+const weighted = engine.matchJob({
+  requiredSkills: ["Python", "SQL", "Kubernetes"],
+  preferredSkills: ["Docker"]
+});
+assert(weighted.required.percentage === 50, "Required coverage must weight demonstrated=100%, mentioned=50%, missing=0%");
+assert(weighted.required.demonstrated === 1 && weighted.required.mentioned === 1 && weighted.required.missingCount === 1,
+  "Required coverage must expose demonstrated, mentioned and missing counts");
+assert(weighted.required.matched === 2 && weighted.required.missing[0] === "Kubernetes",
+  "Matched count may include mentioned evidence, while missing skills remain explicit");
+assert(weighted.preferred.percentage === 100 && weighted.preferred.demonstrated === 1,
+  "Project evidence must receive full credit");
+assert(weighted.score === 63, "Combined score must use 75% required and 25% preferred weighted coverage");
+const onlyMentioned = engine.matchJob({ requiredSkills: ["SQL"] });
+const onlyDemonstrated = engine.matchJob({ requiredSkills: ["Python"] });
+const onlyMissing = engine.matchJob({ requiredSkills: ["Kubernetes"] });
+assert(onlyDemonstrated.score > onlyMentioned.score && onlyMentioned.score > onlyMissing.score,
+  "Demonstrated, mentioned and missing skills must produce strictly different scores");
+const emptyJD = engine.buildJobEvidence("Seeking a motivated team player with strong communication skills.");
+assert(emptyJD.requiredSkills.length === 0 && emptyJD.preferredSkills.length === 0,
+  "Unrecognized job descriptions must not produce fake skill requirements");
+
 const intelligence=read("job/job-match-intelligence-v2-fixed.js");
-assert(intelligence.includes("replace(/^\\s*#{1,6}\\s*/"),"V2.5 parser must accept Markdown heading markers");
+assert(intelligence.includes("replace(/^\\s*#{1,6}\\s*/"),"V2.6 parser must accept Markdown heading markers");
 assert(intelligence.includes("goResume:job-match-finalized"),"V2.5 renderer must have a finalization path");
 assert(intelligence.includes('box.classList.add("jv-ready")'),"V2.5 renderer must reveal only finalized results");
-assert(intelligence.includes("const hasSkillSignals=all.length>0;"),"V2.5 must detect when no recognizable JD skill signals exist");
-assert(intelligence.includes("final===null?'—':final+'%'"),"V2.5 must withhold the overall score when JD skill signals are absent");
-assert(intelligence.includes("Insufficient JD signals"),"V2.5 must label an unscorable JD instead of showing a guessed percentage");
+assert(intelligence.includes("const hasSkillSignals=all.length>0;"),"V2.6 must detect when no recognizable JD skill signals exist");
+assert(intelligence.includes("final===null?'—':final+'%'"),"V2.6 must withhold the overall score when JD skill signals are absent");
+assert(intelligence.includes("Insufficient JD signals"),"V2.6 must label an unscorable JD instead of showing a guessed percentage");
 
 const noSignalBridge=read("job/job-match-evidence-v11.js");
 assert(noSignalBridge.includes("if (!parsedHasRequirements)"),"Evidence bridge must handle JDs with no recognized skill requirements");
@@ -99,9 +145,9 @@ assert(evidenceBridge.includes("fallbackEvidence"),"Evidence bridge must recover
 assert(evidenceBridge.includes('box.dataset.evidenceSource'),"Evidence bridge must expose the source of the evidence score");
 
 const job=read("job/job-match.js");
-assert(job.includes("job-match-evidence-v11.js?v=7"),"Job Match must load the current evidence bridge");
-assert(job.includes("job-match-intelligence-v2-fixed.js?v=12"),"V2.5 must load the current Markdown-safe parser");
-assert(job.includes("job-match-intelligence-v2-fixed.js"),"V2.5 intelligence matcher must be loaded");
+assert(job.includes("job-match-evidence-v11.js?v=8"),"Job Match must load the current evidence bridge");
+assert(job.includes("job-match-intelligence-v2-fixed.js?v=13"),"V2.6 must load the current Markdown-safe parser");
+assert(job.includes("job-match-intelligence-v2-fixed.js"),"V2.6 intelligence matcher must be loaded");
 assert(job.includes("job-match-evidence-v11.js"),"Unified evidence bridge must be loaded");
 
 const controller=read("js/script-v2.js");
