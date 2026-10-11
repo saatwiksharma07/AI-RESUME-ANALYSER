@@ -111,4 +111,12 @@ assert(controller.includes("goResume:analysis-complete"),"Final analysis complet
 const careerUI=read("frontend/career-intelligence-v2.js");
 assert(careerUI.includes("goResume:career-intelligence-ready"),"Career Intelligence UI must expose a completion event");
 
+
+const loginPage=read("frontend/login.html");
+const registerPage=read("frontend/register.html");
+const homePage=read("frontend/home.html");
+assert(loginPage.includes('auth.js?v=7'),"Login page must cache-bust the current auth script");
+assert(registerPage.includes('auth.js?v=7'),"Registration page must cache-bust the current auth script");
+assert(homePage.includes('account.js?v=8'),"Workspace must cache-bust the current account UI script");
+
 console.log("GO RESUME functional regression invariants: PASS");
