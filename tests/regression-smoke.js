@@ -90,8 +90,8 @@ assert(evidenceBridge.includes("fallbackEvidence"),"Evidence bridge must recover
 assert(evidenceBridge.includes('box.dataset.evidenceSource'),"Evidence bridge must expose the source of the evidence score");
 
 const job=read("job/job-match.js");
-assert(job.includes("job-match-evidence-v11.js?v=6"),"Job Match must load the current evidence bridge");
-assert(job.includes("job-match-intelligence-v2-fixed.js?v=11"),"V2.5 must load the current Markdown-safe parser");
+assert(job.includes("job-match-evidence-v11.js?v=7"),"Job Match must load the current evidence bridge");
+assert(job.includes("job-match-intelligence-v2-fixed.js?v=12"),"V2.5 must load the current Markdown-safe parser");
 assert(job.includes("job-match-intelligence-v2-fixed.js"),"V2.5 intelligence matcher must be loaded");
 assert(job.includes("job-match-evidence-v11.js"),"Unified evidence bridge must be loaded");
 
