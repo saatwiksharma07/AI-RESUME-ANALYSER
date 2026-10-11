@@ -67,7 +67,7 @@ assert(!account.includes('localStorage.setItem("goResume.linkedin.token"'),"Brow
 assert(!account.includes('sessionStorage.setItem("goResume.linkedin.token"'),"Browser must not persist a LinkedIn identity token");
 
 const evidenceEngine=read("frontend/evidence-engine.js");
-assert(evidenceEngine.includes('const VERSION = "1.3.0";'),"Unified Evidence Engine version must include the JD parser fix");
+assert(evidenceEngine.includes('const VERSION = "1.4.0";'),"Unified Evidence Engine version must include the JD parser fix");
 assert(evidenceEngine.includes("requiredSkills: unique(required)"),"Evidence Engine must emit canonical required skill names");
 assert(evidenceEngine.includes("preferredSkills: unique(preferred)"),"Evidence Engine must emit canonical preferred skill names");
 assert(evidenceEngine.includes("skillPresent"),"Evidence Engine must detect skill aliases in JD requirement lines");
@@ -145,8 +145,8 @@ assert(evidenceBridge.includes("fallbackEvidence"),"Evidence bridge must recover
 assert(evidenceBridge.includes('box.dataset.evidenceSource'),"Evidence bridge must expose the source of the evidence score");
 
 const job=read("job/job-match.js");
-assert(job.includes("job-match-evidence-v11.js?v=7"),"Job Match must load the current evidence bridge");
-assert(job.includes("job-match-intelligence-v2-fixed.js?v=12"),"V2.5 must load the current Markdown-safe parser");
+assert(job.includes("job-match-evidence-v11.js?v=8"),"Job Match must load the current evidence bridge");
+assert(job.includes("job-match-intelligence-v2-fixed.js?v=13"),"V2.5 must load the current Markdown-safe parser");
 assert(job.includes("job-match-intelligence-v2-fixed.js"),"V2.5 intelligence matcher must be loaded");
 assert(job.includes("job-match-evidence-v11.js"),"Unified evidence bridge must be loaded");
 
