@@ -31,6 +31,10 @@ assert(linkedinLogout.includes("isSameOriginRequest(req)"),"LinkedIn disconnect 
 
 const historyApi=read("api/analysis/history.js");
 assert(historyApi.includes("isSameOriginRequest(req)"),"Analysis history mutations must reject cross-origin requests");
+assert(historyApi.includes("&user_id=eq.${encodeURIComponent(user.id)}"),"History reads must be scoped to the authenticated user");
+assert(historyApi.includes("id=eq.${encodeURIComponent(historyId)}&user_id=eq.${encodeURIComponent(user.id)}"),"History updates must be scoped to the authenticated user");
+assert(historyApi.includes("if(!analysis)return json(res,404"),"Missing or non-owned history updates must not return a success-shaped response");
+assert(historyApi.includes("[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"),"History IDs must be validated as UUIDs");
 
 const aiApi=read("api/ai/analyse.js");
 assert(aiApi.includes("isSameOriginRequest(req)"),"AI coaching must reject cross-origin requests");
