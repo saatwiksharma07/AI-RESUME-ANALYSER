@@ -1,10 +1,16 @@
 # Career Intelligence ML
 
-GO RESUME uses a transparent Multinomial Naive Bayes baseline to classify resume-style text into career roles. It is intentionally separate from the ATS rules and Gemini coaching layer.
+GO RESUME uses a transparent Multinomial Naive Bayes baseline to classify resume-style text into career roles. This is a small, interpretable ML classifier—not a custom LLM—and it is separate from the ATS rules and Gemini coaching layer.
 
-## Current dataset
+## Current curated dataset
 
-`training_data.json` contains 60 curated bootstrap examples across 10 career roles. This is suitable for demonstrating the ML pipeline, but it is not a representative labor-market dataset.
+The trainer combines two checked-in datasets:
+
+- `training_data.json`: 120 curated bootstrap examples across 10 technology/product roles.
+- `training_data_extended.json`: 60 supplemental curated examples across 6 business and non-technical roles.
+- **Combined total:** 180 examples across 16 roles (dataset version `1.1.0+1.0.0`).
+
+These are handcrafted development examples, not a representative or independently collected sample of real resumes. Results should be treated as a demonstration of the pipeline, not evidence of real-world hiring or career-classification accuracy.
 
 ## Train the model
 
@@ -14,31 +20,28 @@ From the repository root:
 python ml/career_intelligence/train.py
 ```
 
-This regenerates `model.json` and records the model version and dataset version.
+This regenerates `model.json` from both datasets and records the model and dataset versions.
 
 ## Evaluate the model
+
+From the repository root:
 
 ```bash
 python ml/career_intelligence/evaluate.py
 ```
 
-This creates `evaluation.json` using a deterministic stratified holdout: one test example per role and the remaining examples for training. The report includes:
+This regenerates `evaluation.json` with both:
 
-- Accuracy
-- Macro precision
-- Macro recall
-- Macro F1
-- Per-role precision/recall/F1
-- Confusion matrix
-- Dataset/split metadata
-- Explicit limitations
+- **Stratified 5-fold cross-validation** across the curated dataset.
+- **Deterministic stratified holdout:** one test example per role (16 test examples total) and the remaining 164 examples for training.
 
-## Why the split is small
+The report includes accuracy, macro precision/recall/F1, per-role metrics, a confusion matrix, and split metadata.
 
-The current dataset has only six examples per role. Holding out one example per role leaves five examples per role for training. Metrics can therefore move significantly when one example changes.
+The checked-in evaluation currently reports 97.22% cross-validation accuracy and 100% holdout accuracy. The holdout contains only one example per class, so 100% is a very small-sample result—not a reliable estimate of performance on unseen real resumes. High scores can also reflect the controlled vocabulary and construction of the curated examples.
 
-Do **not** present these development metrics as hiring accuracy or real-world model accuracy.
+## Limitations and next milestone
 
-## Recommended next dataset milestone
-
-Before making strong ML performance claims, expand the dataset with real, permissioned, role-labeled resume/profile examples. Keep labels consistent, remove personal information, document the source and license, and use separate train/validation/test data for model selection and final evaluation.
+- Do not present these development metrics as hiring accuracy or real-world model accuracy.
+- The current dataset is small and curated; it may not capture the diversity, ambiguity, formatting, or overlap found in real career profiles.
+- Before making production performance claims, expand the dataset with permissioned, role-labeled examples; remove personal information; document provenance and licensing; and use a separate, representative test set that is not used to tune the model.
+- Track per-role errors and confusion patterns, especially between adjacent technical roles, before using predictions to drive consequential recommendations.
