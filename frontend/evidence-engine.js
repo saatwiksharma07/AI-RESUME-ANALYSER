@@ -283,26 +283,67 @@
     return [model.candidate.summary, ...Object.values(model.evidence).flatMap(value => Array.isArray(value) ? value.map(item => item.content) : [])].join(" ");
   }
 
-  function covered(model, skill) {
+  function sectionContains(model, sectionNames, skill) {
     const aliases = aliasesFor(skill);
-    const skillText = model.evidence.skills.map(x => normalize(x.content));
-    const corpus = normalize(resumeCorpus(model));
+    const source = normalize(sectionNames.flatMap(name => {
+      if (name === "summary") return [model.candidate.summary];
+      const section = model.evidence[name];
+      return Array.isArray(section) ? section.map(item => item.content) : [];
+    }).join(" "));
     return aliases.some(alias => {
-      const a = normalize(alias);
-      return skillText.includes(a) || (` ${corpus} `).includes(` ${a} `);
+      const needle = normalize(alias);
+      return needle && (` ${source} `).includes(` ${needle} `);
     });
   }
 
+  // A listed keyword is a signal, not proof of proficiency. Give the strongest
+  // credit to skills supported by projects/experience and partial credit to
+  // skills appearing only in summary, skills, education or other resume sections.
+  const EVIDENCE_WEIGHTS = Object.freeze({ demonstrated: 1, mentioned: 0.5, missing: 0 });
+
+  function classifySkillEvidence(model, skill) {
+    if (sectionContains(model, ["experience", "projects"], skill)) return "demonstrated";
+    if (sectionContains(model, ["summary", "skills", "education", "certifications", "achievements", "positions", "languages", "interests"], skill)) return "mentioned";
+    return "missing";
+  }
+
   function matchJob(evidence, job) {
-    const required = unique(job?.requiredSkills || []);
-    const preferred = unique(job?.preferredSkills || []);
+    const required = unique(job?.requiredSkills || job?.required || job?.requirements?.required || []);
+    const preferred = unique(job?.preferredSkills || job?.preferred || job?.requirements?.preferred || []);
     const coverage = list => {
-      const matched = list.filter(skill => covered(evidence, skill));
-      return { total: list.length, matched: matched.length, missing: list.filter(skill => !covered(evidence, skill)), percentage: list.length ? Math.round(matched.length / list.length * 100) : null };
+      const classified = list.map(skill => ({ skill, evidence: classifySkillEvidence(evidence, skill) }));
+      const demonstrated = classified.filter(item => item.evidence === "demonstrated").length;
+      const mentioned = classified.filter(item => item.evidence === "mentioned").length;
+      const missing = classified.filter(item => item.evidence === "missing").map(item => item.skill);
+      const weightedPoints = classified.reduce((sum, item) => sum + EVIDENCE_WEIGHTS[item.evidence], 0);
+      return {
+        total: list.length,
+        matched: demonstrated + mentioned,
+        demonstrated,
+        mentioned,
+        missingCount: missing.length,
+        missing,
+        percentage: list.length ? Math.round(weightedPoints / list.length * 100) : null
+      };
     };
     const r = coverage(required), p = coverage(preferred);
-    const score = r.percentage == null ? (p.percentage || 0) : Math.round(r.percentage * .75 + (p.percentage || 0) * .25);
-    return { score, required: r, preferred: p, matchedSkills: [...required.filter(x => covered(evidence, x)), ...preferred.filter(x => covered(evidence, x))], missingSkills: [...r.missing, ...p.missing] };
+    let score;
+    if (r.percentage == null) score = p.percentage ?? 0;
+    else if (p.percentage == null) score = r.percentage;
+    else score = Math.round(r.percentage * .75 + p.percentage * .25);
+    const all = [...required, ...preferred];
+    return {
+      score,
+      required: r,
+      preferred: p,
+      matchedSkills: all.filter(skill => classifySkillEvidence(evidence, skill) !== "missing"),
+      missingSkills: [...r.missing, ...p.missing],
+      evidenceBreakdown: {
+        demonstrated: all.filter(skill => classifySkillEvidence(evidence, skill) === "demonstrated"),
+        mentioned: all.filter(skill => classifySkillEvidence(evidence, skill) === "mentioned"),
+        missing: [...r.missing, ...p.missing]
+      }
+    };
   }
 
   function publish(resume, analysis) {
