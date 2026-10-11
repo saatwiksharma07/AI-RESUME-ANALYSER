@@ -29,7 +29,10 @@ jobs:
               echo "Checking $file"
               node --check "$file"
             done
-          for file in github/analyzer-v11.js github/bridge.js github/network-guard.js                       job/job-ui.js job/job-match.js job/job-match-v8.js                       job/job-match-fixes.js job/job-match-intelligence-v2-fixed.js                       job/job-match-ui-cleanup.js job/job-match-evidence-v11.js; do
+          for file in github/analyzer-v11.js github/bridge.js github/network-guard.js \
+                      job/job-ui.js job/job-match.js job/job-match-v8.js \
+                      job/job-match-fixes.js job/job-match-intelligence-v2-fixed.js \
+                      job/job-match-ui-cleanup.js job/job-match-evidence-v11.js; do
             echo "Checking $file"
             node --check "$file"
           done
@@ -44,5 +47,26 @@ jobs:
             done
       - name: Check Python ML files
         run: python -m py_compile ml/career_intelligence/train.py ml/career_intelligence/evaluate.py
+      - name: Execute Career Intelligence training and evaluation
+        shell: bash
+        run: |
+          set -e
+          python ml/career_intelligence/train.py
+          python ml/career_intelligence/evaluate.py
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          root = Path("ml/career_intelligence")
+          model = json.loads((root / "model.json").read_text(encoding="utf-8"))
+          report = json.loads((root / "evaluation.json").read_text(encoding="utf-8"))
+          assert model.get("algorithm") == "multinomial_naive_bayes", "Unexpected model algorithm"
+          assert model.get("classes"), "Training produced no career roles"
+          assert model.get("dataset_version") == report.get("dataset_version"), "Model/evaluation dataset versions differ"
+          evaluation = report.get("evaluation", {})
+          assert evaluation.get("cross_validation", {}).get("aggregate", {}).get("accuracy") is not None, "Cross-validation metrics missing"
+          assert evaluation.get("holdout", {}).get("test_documents", 0) > 0, "Holdout evaluation is empty"
+          print(f"Career Intelligence smoke checks passed: {model['training_documents']} examples, {len(model['classes'])} roles")
+          PY
       - name: Run authentication and Job Match regression invariants
         run: node tests/regression-smoke.js
