@@ -75,6 +75,52 @@ assert(evidenceEngine.includes('replace(/^\\s*#{1,6}\\s*/, "")'),"Evidence Engin
 assert(evidenceEngine.includes('replace(/^\\*+|\\*+$/g, "")'),"Evidence Engine must accept bold heading markers");
 assert(evidenceEngine.includes('replace(/^_+|_+$/g, "")'),"Evidence Engine must accept underscore heading markers");
 
+// Behavioral regression: demonstrated evidence > mentioned-only evidence > missing.
+const vm = require("vm");
+const evidenceSandbox = {
+  window: {
+    resumeData: {
+      summary: "Familiar with SQL",
+      skills: ["SQL"],
+      experience: [{ title: "Backend Intern", description: "Built a Python API used by 20 students" }],
+      projects: [{ title: "Portfolio project", description: "Used Docker for local development" }],
+      education: [],
+      certifications: [],
+      achievements: [],
+      positions: [],
+      languages: [],
+      interests: []
+    },
+    addEventListener() {},
+    dispatchEvent() {}
+  },
+  CustomEvent: function CustomEvent(type, init) { this.type = type; this.detail = init && init.detail; },
+  console
+};
+vm.runInNewContext(evidenceEngine, evidenceSandbox, { filename: "frontend/evidence-engine.js" });
+const engine = evidenceSandbox.window.goResumeEvidence;
+engine.build();
+const weighted = engine.matchJob({
+  requiredSkills: ["Python", "SQL", "Kubernetes"],
+  preferredSkills: ["Docker"]
+});
+assert(weighted.required.percentage === 50, "Required coverage must weight demonstrated=100%, mentioned=50%, missing=0%");
+assert(weighted.required.demonstrated === 1 && weighted.required.mentioned === 1 && weighted.required.missingCount === 1,
+  "Required coverage must expose demonstrated, mentioned and missing counts");
+assert(weighted.required.matched === 2 && weighted.required.missing[0] === "Kubernetes",
+  "Matched count may include mentioned evidence, while missing skills remain explicit");
+assert(weighted.preferred.percentage === 100 && weighted.preferred.demonstrated === 1,
+  "Project evidence must receive full credit");
+assert(weighted.score === 63, "Combined score must use 75% required and 25% preferred weighted coverage");
+const onlyMentioned = engine.matchJob({ requiredSkills: ["SQL"] });
+const onlyDemonstrated = engine.matchJob({ requiredSkills: ["Python"] });
+const onlyMissing = engine.matchJob({ requiredSkills: ["Kubernetes"] });
+assert(onlyDemonstrated.score > onlyMentioned.score && onlyMentioned.score > onlyMissing.score,
+  "Demonstrated, mentioned and missing skills must produce strictly different scores");
+const emptyJD = engine.buildJobEvidence("Seeking a motivated team player with strong communication skills.");
+assert(emptyJD.requiredSkills.length === 0 && emptyJD.preferredSkills.length === 0,
+  "Unrecognized job descriptions must not produce fake skill requirements");
+
 const intelligence=read("job/job-match-intelligence-v2-fixed.js");
 assert(intelligence.includes("replace(/^\\s*#{1,6}\\s*/"),"V2.5 parser must accept Markdown heading markers");
 assert(intelligence.includes("goResume:job-match-finalized"),"V2.5 renderer must have a finalization path");
