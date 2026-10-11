@@ -1,10 +1,10 @@
-// GO RESUME — Unified Evidence Engine V1.1
+// GO RESUME — Unified Evidence Engine V1.4
 // Single normalized evidence model for ATS, Job Match, Career Intelligence,
 // GitHub/LinkedIn evidence and AI coaching.
 (function installEvidenceEngine() {
   "use strict";
 
-  const VERSION = "1.3.0";
+  const VERSION = "1.4.0";
   const MAX_ITEMS = 100;
   const ENGINE_KEY = "goResumeEvidence";
 
