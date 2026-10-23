@@ -79,7 +79,7 @@ async function main() {
   assert.strictEqual(res.statusCode, 200);
   assert(capturedQueries[0].query.includes("user_id=eq.user-a"), "history delete must include the current account scope");
 
-  require.cache[authPath].exports.getCurrentUser = async () => null;
+  mockUser = null;
   res = await call({ method: "GET", headers: {}, query: {} });
   assert.strictEqual(res.statusCode, 401, "unauthenticated history access must be denied");
   console.log("GO RESUME history API security tests: PASS");
