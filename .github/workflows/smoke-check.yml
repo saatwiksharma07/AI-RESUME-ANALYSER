@@ -70,3 +70,5 @@ jobs:
           PY
       - name: Run authentication and Job Match regression invariants
         run: node tests/regression-smoke.js
+      - name: Run history API security tests
+        run: node tests/history-api.test.js
