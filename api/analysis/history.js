@@ -5,6 +5,13 @@
 const { json, supabase, getCurrentUser, isSameOriginRequest } = require("../_auth");
 const MAX_BODY_BYTES = 1024 * 1024;
 
+function requestBodyBytes(req) {
+  if (typeof req.body === "string") return Buffer.byteLength(req.body, "utf8");
+  if (req.body === undefined || req.body === null) return 0;
+  try { return Buffer.byteLength(JSON.stringify(req.body), "utf8"); }
+  catch (_) { return MAX_BODY_BYTES + 1; }
+}
+
 function methodNotAllowed(res) { res.setHeader("Allow", "GET, POST, DELETE"); return json(res, 405, { error: "Method not allowed." }); }
 function clampScore(value) { if (value === null || value === undefined || value === "") return null; const number = Number(value); if (!Number.isFinite(number)) return null; return Math.max(0, Math.min(100, Math.round(number))); }
 function safeFileName(value) { const name = String(value || "Resume.pdf").trim().replace(/[\\/:*?\"<>|]+/g, "-"); return name.slice(0, 255) || "Resume.pdf"; }
@@ -27,7 +34,7 @@ async function currentUser(req,res){ try{const user=await getCurrentUser(req);if
 module.exports=async function handler(req,res){
   if(!["GET","POST","DELETE"].includes(req.method))return methodNotAllowed(res);
   if((req.method==="POST"||req.method==="DELETE")&&!isSameOriginRequest(req))return json(res,403,{error:"Cross-origin history changes are not allowed."});
-  if(req.method==="POST"&&Number(req.headers?.["content-length"]||0)>MAX_BODY_BYTES)return json(res,413,{error:"Analysis history request is too large."});
+  if(req.method==="POST"&&Math.max(Number(req.headers?.["content-length"]||0),requestBodyBytes(req))>MAX_BODY_BYTES)return json(res,413,{error:"Analysis history request is too large."});
   const user=await currentUser(req,res);if(!user)return;
   try{
     if(req.method==="GET"){
