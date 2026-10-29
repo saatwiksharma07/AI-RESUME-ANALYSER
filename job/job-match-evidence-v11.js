@@ -133,7 +133,8 @@
     const raw = input.value;
     const parsed = classifyJD(raw);
     const parsedHasRequirements = parsed.required.length > 0 || parsed.preferred.length > 0;
-
+    // Shared by both the scorable and insufficient-signals branches.
+    const signature = JSON.stringify({ version: engine.model.version, raw, required: parsed.required, preferred: parsed.preferred });
 
     // Do not turn an empty/unrecognized requirements list into 100% coverage.
     // Clear numeric match state and finalize the panel with an explicit N/A.
@@ -201,13 +202,13 @@
     const preferred = result.preferred || {};
     const score = Number(result.score) || 0;
     const baseResult = window.latestJobMatchResult || {};
-    const signature = JSON.stringify({ version: engine.model.version, raw, required: parsed.required, preferred: parsed.preferred });
 
     if (box.dataset.matchSignature === signature) return true;
     box.dataset.matchSignature = signature;
 
-    const reqPct = required.percentage == null ? 100 : required.percentage;
-    const prefPct = preferred.percentage == null ? 100 : preferred.percentage;
+    // An absent requirement bucket is N/A, not 100% coverage.
+    const reqPct = required.percentage == null ? null : required.percentage;
+    const prefPct = preferred.percentage == null ? null : preferred.percentage;
     const matchedSkills = result.matchedSkills || [];
     const missingSkills = result.missingSkills || [];
 
@@ -232,14 +233,14 @@
     if (cards[0]) {
       const value = cards[0].querySelector("strong");
       const meta = cards[0].querySelector("small");
-      if (value) value.textContent = `${reqPct}%`;
-      if (meta) meta.textContent = `${required.matched || 0}/${required.total || 0} covered`;
+      if (value) value.textContent = reqPct === null ? "—" : `${reqPct}%`;
+      if (meta) meta.textContent = reqPct === null ? "No required skills identified" : `${required.matched || 0}/${required.total || 0} covered`;
     }
     if (cards[1]) {
       const value = cards[1].querySelector("strong");
       const meta = cards[1].querySelector("small");
-      if (value) value.textContent = `${prefPct}%`;
-      if (meta) meta.textContent = `${preferred.matched || 0}/${preferred.total || 0} covered`;
+      if (value) value.textContent = prefPct === null ? "—" : `${prefPct}%`;
+      if (meta) meta.textContent = prefPct === null ? "No preferred skills identified" : `${preferred.matched || 0}/${preferred.total || 0} covered`;
     }
 
     const panels = box.querySelectorAll(".jv-columns .jv-panel");
