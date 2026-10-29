@@ -23,8 +23,47 @@ const ALL_SECTION_HEADINGS = Object.values(SECTION_HEADINGS).flat();
 
 function reconstructPdfLines(items){
     const rows=[];
-    items.forEach(item=>{const y=Math.round(item.transform[5]);let row=rows.find(candidate=>Math.abs(candidate.y-y)<=PARSER.SECTION_TOLERANCE);if(!row){row={y,items:[]};rows.push(row);}row.items.push({x:item.transform[4],text:item.str});});
-    return rows.sort((a,b)=>b.y-a.y).map(row=>row.items.sort((a,b)=>a.x-b.x).map(item=>item.text).join(" ").replace(/\s+/g," ").trim()).filter(Boolean).join("\n");
+    (items||[]).forEach(item=>{
+        if(!Array.isArray(item?.transform)||!Number.isFinite(item.transform[4])||!Number.isFinite(item.transform[5]))return;
+        // PDF.js may insert a synthetic whitespace item with a width that
+        // spans the entire column gutter. Exclude those from geometry and
+        // join the remaining text runs with spaces below.
+        if(!String(item.str||"").trim())return;
+        const y=Math.round(item.transform[5]);
+        let row=rows.find(candidate=>Math.abs(candidate.y-y)<=PARSER.SECTION_TOLERANCE);
+        if(!row){row={y,items:[]};rows.push(row);}
+        row.items.push({x:item.transform[4],width:Number(item.width)||0,text:String(item.str||"")});
+    });
+    rows.sort((a,b)=>b.y-a.y);
+    rows.forEach(row=>row.items.sort((a,b)=>a.x-b.x));
+    const ordered=row=>row.items.map(item=>item.text).join(" ").replace(/\s+/g," ").trim();
+
+    // Conservative two-column detection. Only split when at least four
+    // different rows contain a wide, stable empty gutter between aligned
+    // left and right text. A single right-aligned date/header must not
+    // change the whole page's reading order.
+    const all=rows.flatMap(row=>row.items);
+    const minX=all.length?Math.min(...all.map(item=>item.x)):0;
+    const rightStarts=[];
+    for(const row of rows){
+        if(row.items.length<2||row.items[0].x>minX+55)continue;
+        for(let i=1;i<row.items.length;i++){
+            const previous=row.items[i-1],current=row.items[i];
+            const gap=current.x-(previous.x+previous.width);
+            if(gap>=85&&current.x-minX>=190){
+                rightStarts.push(current.x);
+                break;
+            }
+        }
+    }
+    if(rightStarts.length>=4&&Math.max(...rightStarts)-Math.min(...rightStarts)<=32){
+        const divider=Math.min(...rightStarts)-25;
+        const linesFor=rightColumn=>rows.map(row=>row.items.filter(item=>(item.x>=divider)===rightColumn)
+            .map(item=>item.text).join(" ").replace(/\s+/g," ").trim()).filter(Boolean);
+        return [...linesFor(false),...linesFor(true)].join("\n");
+    }
+
+    return rows.map(ordered).filter(Boolean).join("\n");
 }
 function cleanResumeText(text){return String(text||"").replace(/\r/g,"").replace(/[ \t]+/g," ").replace(/\n{3,}/g,"\n\n").trim();}
 function normalizeResumeLines(text){return cleanResumeText(text).split("\n").map(line=>line.replace(/\s+/g," ").trim()).filter(Boolean);}
