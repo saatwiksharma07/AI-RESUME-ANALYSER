@@ -147,6 +147,21 @@ test("two-column PDF keeps independent section reading order", async ({ page }) 
   await page.locator("#analyzeBtn").click();
   await expect(page.locator("#goResumeAnalysisReport.visible")).toBeVisible();
   const extracted = await page.evaluate(() => window.__twoColumnResume);
+  if (!extracted.skills.length) {
+    // Diagnostics are synthetic fixture data only; never dump real user PDFs.
+    const debug = await page.evaluate(async () => {
+      const file = document.getElementById("resumeInput").files[0];
+      const pdf = await window.pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+      const items = (await (await pdf.getPage(1)).getTextContent()).items;
+      return {
+        items: items.map(item => ({
+          text: item.str, x: item.transform?.[4], y: item.transform?.[5], width: item.width
+        })),
+        readOrder: window.reconstructPdfLines(items)
+      };
+    });
+    console.log("Synthetic two-column PDF diagnostic:", JSON.stringify(debug));
+  }
   expect(extracted.skills).toEqual(["Python", "SQL"]);
   expect(extracted.projects.some(project => project.title === "Resume Scanner")).toBe(true);
 });
