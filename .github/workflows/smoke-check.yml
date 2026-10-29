@@ -76,3 +76,5 @@ jobs:
         run: node tests/history-api.test.js
       - name: Run API parsed-body size tests
         run: node tests/request-size.test.js
+      - name: Run Gemini provider error handling tests
+        run: node tests/ai-provider.test.js

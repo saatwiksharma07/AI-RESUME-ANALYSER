@@ -2,13 +2,24 @@
 // Gemini is called server-side so the API key never reaches the browser.
 const { json, getCurrentUser, isSameOriginRequest, requestTooLarge } = require("../_auth");
 
-const configuredModel = process.env.GEMINI_MODEL || "gemini-3.6-flash";
-const MODEL = configuredModel === "gemini-2.5-flash" || configuredModel === "gemini-2.5-flash-lite"
-  ? "gemini-3.6-flash"
-  : configuredModel;
+// The deployment's explicit model choice must be respected. Never silently
+// substitute one model for another; access and billing differ by model/key.
+const MODEL = String(process.env.GEMINI_MODEL || "").trim() || "gemini-3.6-flash";
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 const MAX_BODY_BYTES = 1024 * 1024;
 const GEMINI_TIMEOUT_MS = 25000;
+
+
+// Only expose known, actionable provider failure categories to the client.
+// Raw upstream errors can include request details; never return them verbatim.
+function providerFailure(status) {
+  if (status === 400) return { code: "PROVIDER_BAD_REQUEST", error: "Gemini rejected the coaching request. Check the configured model and API request format in Vercel logs." };
+  if (status === 401 || status === 403) return { code: "PROVIDER_ACCESS_DENIED", error: "Gemini denied access. Check GEMINI_API_KEY, Google API key restrictions, and model permissions in Vercel." };
+  if (status === 404) return { code: "PROVIDER_MODEL_UNAVAILABLE", error: "The configured Gemini model is unavailable to this API key. Verify GEMINI_MODEL and your Google model access." };
+  if (status === 429) return { code: "PROVIDER_RATE_LIMITED", error: "Gemini quota or rate limit reached. Check Google AI Studio usage and billing, then try again later." };
+  if (status >= 500) return { code: "PROVIDER_TEMPORARILY_UNAVAILABLE", error: "Gemini is temporarily unavailable. Please try again later." };
+  return { code: "PROVIDER_ERROR", error: "Gemini could not complete the coaching request. Check Vercel function logs for the provider status." };
+}
 
 function clampText(value, max) { return String(value || "").slice(0, max); }
 
@@ -243,6 +254,9 @@ ${JSON.stringify(scores)}`;
         headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY },
         body: JSON.stringify({
           model: MODEL,
+          // Resume coaching is single-turn: avoid storing interaction history
+          // in Google's Interactions API when it is not needed.
+          store: false,
           input: prompt,
           response_format: {
             type: "text",
@@ -258,8 +272,16 @@ ${JSON.stringify(scores)}`;
 
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) {
-      console.error("GO RESUME Gemini provider error", response.status, payload?.error?.message || payload?.message || "unknown");
-      return json(res, 502, { error: "The AI provider could not complete the coaching request.", model: MODEL });
+      const failure = providerFailure(response.status);
+      // Log only diagnostic metadata; never persist prompts, resume evidence,
+      // provider response bodies, or API credentials.
+      console.error("GO RESUME Gemini provider error", {
+        status: response.status,
+        providerCode: String(payload?.error?.status || "").slice(0, 80),
+        model: MODEL,
+        category: failure.code
+      });
+      return json(res, 502, { ...failure, providerStatus: response.status, model: MODEL });
     }
 
     const raw = Array.isArray(payload?.steps)
