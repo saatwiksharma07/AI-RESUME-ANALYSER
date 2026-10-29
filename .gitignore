@@ -38,3 +38,6 @@ tmp/
 *.db
 *.sqlite
 *.sqlite3
+# Browser-test artifacts
+playwright-report/
+test-results/
