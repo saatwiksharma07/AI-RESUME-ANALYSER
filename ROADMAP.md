@@ -10,15 +10,20 @@ This roadmap separates completed code changes from features that still need test
 - [x] Protect analysis-history updates by user ID, add handler-level security tests, and validate the parsed request size ([PR #14](../../pull/14)).
 - [x] Share parsed-body size validation across history, Gemini coaching and career-role endpoints, including malformed-header regression tests ([PR #16](../../pull/16)).
 - [x] Run all new regression tests in GitHub Actions.
+- [x] Fix inline headings so skills like C++, Node.js and comma-separated languages are parsed correctly; add 12 synthetic parser golden cases ([PR #22](../../pull/22)).
+- [x] Enforce parsed-body limits on login and registration ([PR #23](../../pull/23)).
+- [x] Add browser-native Print / Save as PDF for analysis, available Job Match and generated AI coaching ([PR #24](../../pull/24)).
+- [x] Add Chromium browser tests for anonymous redirects, demo PDF upload/analysis, report printing and unreadable PDF handling ([PR #25](../../pull/25)).
+- [x] Handle clearly separated two-column PDFs and PDF.js whitespace-gutter artifacts, including an actual synthetic PDF browser test ([PR #26](../../pull/26)).
 
 ## P0 — Validate the core experience
 
 **Outcome:** A new user can reliably register, upload a real PDF, understand the report, compare it with a job description, and see the correct history entry.
 
-- [ ] Build a checked-in set of **synthetic or permissioned, anonymized** PDF fixtures: single-column, multi-column, tables, page breaks, unusual headings and documents without embedded text. Include expected JSON for extracted fields.
-- [ ] Add parser regression tests for correct section boundaries, explicit versus inferred skills, dates and project extraction. Quantify per-field extraction quality rather than just checking that the function ran.
-- [ ] Detect image-only/scanned PDFs and show a clear message or add a privacy-reviewed OCR fallback; never silently score an empty extraction.
-- [ ] Add real-browser end-to-end tests for registration, login, logout, resume upload, Job Match, saved history, deletion, and account switching.
+- [ ] Expand the **existing synthetic parser and PDF fixtures** into a representative, permissioned benchmark: real multi-column variations, tables, page breaks, unusual headings and expected JSON field values. Current CI covers text-based, image-only and clearly separated two-column synthetic PDFs; more formats and accuracy measurement remain.
+- [ ] Extend the existing parser golden regression suite to quantify per-field precision/recall for skills, dates, experience, projects and education on unseen, permissioned resumes.
+- [x] Detect image-only/scanned PDFs without extractable text and show a clear message instead of scoring empty content ([PR #21](../../pull/21)). OCR remains optional future work.
+- [ ] Expand the existing Chromium browser tests (currently demo, upload, scoring flow, PDF export and scanned/two-column PDFs) to **real backend** registration, login/logout, Job Match, saved history, deletion and multi-account separation. Current CI mocks API responses and does not verify Supabase.
 - [ ] Test all Job Match edge cases: required-only/preferred-only skills, ambiguous acronyms, missing degrees, empty or unsupported job descriptions, duplicate requirements, stale results after edits, and evidence weighting.
 - [ ] Validate a full deployed session with representative test accounts; verify unavailable GitHub/LinkedIn/Gemini providers degrade gracefully.
 
@@ -40,7 +45,7 @@ This roadmap separates completed code changes from features that still need test
 
 - [ ] Consolidate Job Match's legacy renderer/fix/bridge modules into one tested canonical data contract. Keep Evidence Match and Intelligence Match separately labeled.
 - [ ] Explain every scored component, omitted component and unavailable external signal. Never call a heuristic score a real ATS acceptance rate or hiring probability.
-- [ ] Add an explicit export of the visible report as a PDF, including methodology and limitations.
+- [x] Add an explicit browser Print / Save as PDF action for the analysis, with job/coaching snapshots and methodology disclaimer ([PR #24](../../pull/24)).
 - [ ] Improve mobile and keyboard accessibility (focus states, screen-reader status updates, loading/error controls, accessible charts).
 - [ ] Validate suggested Gemini rewrites against source evidence; never manufacture employment achievements, outcomes or credentials.
 

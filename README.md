@@ -8,7 +8,7 @@
 
 | Capability | Implementation |
 | --- | --- |
-| PDF upload | Browser-side PDF.js text extraction; PDF, up to 5 MB and 25 pages |
+| PDF upload | Browser-side PDF.js extraction; PDF up to 5 MB and 25 pages, readable-text validation and conservative two-column reading order |
 | Resume parsing | Contact, summary, skills, education, experience, projects, certifications, achievements, leadership and languages |
 | ATS review | Adaptive rule-based resume score and separate career profile score |
 | Career Intelligence | Multinomial Naive Bayes role classifier with required/preferred skill evidence |
@@ -17,7 +17,8 @@
 | LinkedIn | OAuth/OpenID profile identity connection, not skills or employment verification |
 | AI coaching | On-demand server-side Gemini feedback, bullet rewrites and action plans |
 | Accounts/history | Authenticated sessions and compact Supabase report snapshots |
-| CI | JavaScript syntax/regression checks plus Python model evaluation |
+| PDF report export | Print / Save as PDF, including available Job Match and generated AI plan |
+| CI | JavaScript, parser and API regressions, Python evaluation, plus real Chromium synthetic-PDF browser journeys |
 
 The frontend uses vanilla HTML, CSS and JavaScript. Server endpoints run as Vercel functions. Supabase stores account and history records. The career classifier is a local Python-trained ML baseline, **not Gemini**.
 
@@ -46,8 +47,8 @@ Third-party evidence can be unavailable. Missing external evidence must not be t
 | `ml/career_intelligence/` | Trainer, evaluation, datasets and model |
 | `api/` | Auth, history, LinkedIn, career model and Gemini functions |
 | `database/` | Supabase SQL schema |
-| `tests/` | Regression and API tests |
-| `.github/workflows/` | CI smoke checks |
+| `tests/` | Synthetic parser cases, API, security, export and Chromium browser tests |
+| `.github/workflows/` | Syntax/ML/API checks and Chromium browser journeys |
 
 The active script graph is referenced from `frontend/home.html`. Some versioned files remain for compatibility; verify script references before deleting old implementations.
 
@@ -88,19 +89,32 @@ From the repository root, run:
 ```bash
 node tests/regression-smoke.js
 node tests/job-match-evidence.test.js
+node tests/pdf-extraction.test.js
+node tests/parser-fixtures.test.js
 node tests/history-api.test.js
 node tests/request-size.test.js
+node tests/auth-body-size.test.js
+node tests/ai-provider.test.js
+node tests/report-export.test.js
 python ml/career_intelligence/train.py
 python ml/career_intelligence/evaluate.py
 ```
 
-GitHub Actions runs these checks and JavaScript/Python syntax checks on PRs and pushes to `main`. Passing smoke tests is **not** a substitute for end-to-end tests with real PDFs, real provider responses and multiple user accounts.
+GitHub Actions runs the checks and syntax validation on PRs and pushes to `main`. To run the separate Chromium browser journeys, install Node dependencies and the browser:
+
+```bash
+npm install
+npx playwright install chromium
+npm run test:browser
+```
+
+Browser tests start a local static file server, synthesize PDF files, and mock API responses; they require no production secrets. They **do not** verify a real Supabase login/history session, actual Gemini quota or provider responses, or multi-account isolation. Those require separate integration tests and suitable test credentials.
 
 The Career Intelligence model has 180 curated bootstrap examples across 16 roles. Its evaluation numbers reflect this small constructed dataset, **not real-world accuracy**. Validate using permissioned anonymized examples and an untouched test set before making performance claims.
 
 ## Security and privacy
 
-- PDF extraction is browser-side; analysis history stores compact report metadata instead of raw PDF files.
+- PDF extraction and Print / Save as PDF export happen in the browser; history stores compact report metadata instead of raw PDF files.
 - Auth uses HttpOnly session cookies, hashed session tokens and server-side credentials.
 - Gemini coaching is on-demand and receives bounded structured evidence instead of the PDF. Canonical direct email/phone fields are omitted, but users should still avoid unnecessary sensitive content in resumes.
 - Auth and analysis APIs apply origin checks and request-size limits.
