@@ -4,6 +4,7 @@ const assert = require("node:assert/strict");
 
 process.env.GEMINI_API_KEY = "test-only-not-a-valid-key";
 process.env.GEMINI_MODEL = "gemini-2.5-flash";
+process.env.GEMINI_FALLBACK_MODEL = "gemini-3.5-flash-lite";
 const authPath = require.resolve("../api/_auth");
 const existingAuth = require("../api/_auth");
 require.cache[authPath].exports = {
@@ -40,8 +41,7 @@ async function main() {
       [401, "PROVIDER_ACCESS_DENIED"],
       [403, "PROVIDER_ACCESS_DENIED"],
       [404, "PROVIDER_MODEL_UNAVAILABLE"],
-      [429, "PROVIDER_RATE_LIMITED"],
-      [503, "PROVIDER_TEMPORARILY_UNAVAILABLE"]
+      [429, "PROVIDER_RATE_LIMITED"]
     ]) {
       global.fetch = async (_url, options) => {
         sent.push({ url: _url, options });
@@ -59,6 +59,44 @@ async function main() {
       const b = JSON.parse(entry.options.body);
       return b.store === false && b.model === "gemini-2.5-flash";
     }), "use the selected model with stateless requests");
+
+    // Two overloaded primary attempts must fall back to a different model.
+    const attempts = [];
+    global.fetch = async (_url, options) => {
+      const selected = JSON.parse(options.body).model;
+      attempts.push(selected);
+      if (selected === "gemini-2.5-flash") {
+        return { ok: false, status: 503, async json() { return { error: { status: "UNAVAILABLE" } }; } };
+      }
+      assert.equal(selected, "gemini-3.5-flash-lite");
+      return { ok: true, status: 200, async json() {
+        return { steps: [{ type: "model_output", content: [{ text: JSON.stringify({
+          headline: "Backup coach", executiveSummary: "Review",
+          strengths: [], priorityFixes: [], rewrittenSummary: "Resume evidence",
+          bulletRewrites: [], skillGaps: [], thirtyDayPlan: []
+        }) }] }] };
+      } };
+    };
+    let fallbackRes = await call();
+    assert.equal(fallbackRes.statusCode, 200, "fallback should recover from upstream overload");
+    assert.equal(fallbackRes.body.model, "gemini-3.5-flash-lite");
+    assert.equal(fallbackRes.body.fallbackUsed, true);
+    assert.equal(fallbackRes.body.coaching.headline, "Backup coach");
+    assert.deepEqual(attempts, ["gemini-2.5-flash", "gemini-2.5-flash", "gemini-3.5-flash-lite"]);
+
+    // If the backup is also overloaded, fail with the last provider status.
+    const failedAttempts = [];
+    global.fetch = async (_url, options) => {
+      failedAttempts.push(JSON.parse(options.body).model);
+      return { ok: false, status: 503, async json() { return { error: { status: "UNAVAILABLE" } }; } };
+    };
+    fallbackRes = await call();
+    assert.equal(fallbackRes.statusCode, 502);
+    assert.equal(fallbackRes.body.code, "PROVIDER_TEMPORARILY_UNAVAILABLE");
+    assert.equal(fallbackRes.body.providerStatus, 503);
+    assert.equal(fallbackRes.body.model, "gemini-3.5-flash-lite");
+    assert.deepEqual(failedAttempts, attempts, "must cap attempts and avoid looping endlessly");
+    assert.ok(errors.every(e => !JSON.stringify(e).includes("secret upstream diagnostics")), "backup logs must not expose raw responses");
 
     global.fetch = async () => ({
       ok: true,
@@ -85,6 +123,7 @@ async function main() {
     assert.equal(res.statusCode, 200);
     assert.equal(res.body.coaching.headline, "Improve your summary");
     assert.equal(res.body.model, "gemini-2.5-flash");
+    assert.equal(res.body.fallbackUsed, false);
     console.log("GO RESUME Gemini provider response regressions: PASS");
   } finally {
     global.fetch = originalFetch;
