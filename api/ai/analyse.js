@@ -4,14 +4,14 @@ const { json, getCurrentUser, isSameOriginRequest, requestTooLarge } = require("
 
 // The deployment's explicit model choice must be respected. Never silently
 // substitute one model for another; access and billing differ by model/key.
-const MODEL = String(process.env.GEMINI_MODEL || "").trim() || "gemini-3.6-flash";
+const MODEL = String(process.env.GEMINI_MODEL || "").trim() || "gemini-3.5-flash-lite";
 // Only used after transient upstream errors, never after auth/quota failures.
-const FALLBACK_MODEL = String(process.env.GEMINI_FALLBACK_MODEL || "").trim() || "gemini-3.5-flash-lite";
+const FALLBACK_MODEL = String(process.env.GEMINI_FALLBACK_MODEL || "").trim() || "gemini-3.1-flash-lite";
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 const MAX_BODY_BYTES = 1024 * 1024;
-const GEMINI_TIMEOUT_MS = 25000;
-const GEMINI_ATTEMPT_TIMEOUT_MS = 8000;
-const GEMINI_RETRY_BASE_MS = 500;
+const GEMINI_TIMEOUT_MS = 27000;
+const GEMINI_PRIMARY_TIMEOUT_MS = 19000;
+const GEMINI_FALLBACK_RESERVE_MS = 7000;
 
 function transientProviderError(status) {
   return [500, 502, 503, 504].includes(status);
@@ -28,6 +28,11 @@ async function requestGemini(model, prompt, timeoutMs) {
         model,
         // This is a single-turn analysis; do not retain an interaction history.
         store: false,
+        generation_config: {
+          // All supported Gemini 3.x Flash models allow minimal thinking;
+          // preserve compatibility with legacy 2.5 models configured by users.
+          thinking_level: /^gemini-3\./.test(model) ? "minimal" : "low"
+        },
         input: prompt,
         response_format: {
           type: "text",
@@ -273,7 +278,7 @@ Temporal reasoning rule: the reference date is ${referenceDate}. Do not label a 
 
 Job Match rule: if Job Match data is supplied, distinguish Evidence Match from Intelligence Match. Do not replace one score with the other and do not infer a hiring probability from either score.
 
-Return the requested structured JSON only.
+Return the requested structured JSON only. Keep the response concise: 3 strengths, 3 priority fixes, up to 3 bullet rewrites, up to 4 skill gaps, and four short steps for the 30-day plan. Ground every suggestion in the supplied evidence.
 
 Canonical GO RESUME evidence model:
 ${JSON.stringify(evidence)}
@@ -281,11 +286,11 @@ ${JSON.stringify(evidence)}
 GO RESUME analysis and evidence scores:
 ${JSON.stringify(scores)}`;
 
-    // Gemini can return 503 when its service is overloaded. Retry with
-    // bounded backoff, then try one cheaper supported model. All attempts
-    // share a 25-second budget (Vercel function maxDuration is 30 seconds).
+    // The primary Lite model receives a realistic deadline; the previous
+    // 8-second per-attempt limit caused the backup to be aborted before it
+    // could finish. Avoid retrying the same overloaded model twice.
     const startedAt = Date.now();
-    const models = FALLBACK_MODEL !== MODEL ? [MODEL, MODEL, FALLBACK_MODEL] : [MODEL, MODEL];
+    const models = FALLBACK_MODEL !== MODEL ? [MODEL, FALLBACK_MODEL] : [MODEL];
     let response = null;
     let payload = {};
     let successfulModel = MODEL;
@@ -293,14 +298,18 @@ ${JSON.stringify(scores)}`;
       const model = models[attempt];
       const remaining = GEMINI_TIMEOUT_MS - (Date.now() - startedAt);
       if (remaining < 1000) break;
+      const reserve = attempt === 0 && models.length > 1 ? GEMINI_FALLBACK_RESERVE_MS : 0;
+      const timeoutMs = attempt === 0
+        ? Math.min(GEMINI_PRIMARY_TIMEOUT_MS, Math.max(1000, remaining - reserve))
+        : remaining;
       try {
-        const result = await requestGemini(model, prompt, Math.min(GEMINI_ATTEMPT_TIMEOUT_MS, remaining));
+        const result = await requestGemini(model, prompt, timeoutMs);
         response = result.response;
         payload = result.payload;
       } catch (error) {
         if (error?.name !== "AbortError") throw error;
         console.warn("GO RESUME Gemini request timed out", { model, attempt: attempt + 1 });
-        if (attempt === models.length - 1) return json(res, 504, { code: "PROVIDER_TIMEOUT", error: "AI coaching timed out. Please try again." });
+        if (attempt === models.length - 1) return json(res, 504, { code: "PROVIDER_TIMEOUT", error: "Gemini did not respond before the time limit. Try again later." });
         continue;
       }
 
@@ -310,7 +319,7 @@ ${JSON.stringify(scores)}`;
       }
 
       const failure = providerFailure(response.status);
-      // Do not log provider response bodies, raw resume text, prompts or keys.
+      // Log metadata only: no resume content, prompt, key or upstream body.
       console.error("GO RESUME Gemini provider error", {
         status: response.status,
         providerCode: String(payload?.error?.status || "").slice(0, 80),
@@ -318,18 +327,14 @@ ${JSON.stringify(scores)}`;
         attempt: attempt + 1,
         category: failure.code
       });
-      // Never retry quota, invalid-key, forbidden, or malformed requests.
+      // Never retry invalid requests, authorization failures, unavailable
+      // models, or quota/rate-limit responses.
       if (!transientProviderError(response.status) || attempt === models.length - 1) {
         return json(res, 502, { ...failure, providerStatus: response.status, model });
       }
-      // Exponential backoff plus a small random jitter for transient errors.
-      const backoff = GEMINI_RETRY_BASE_MS * (2 ** Math.min(attempt, 1)) + Math.floor(Math.random() * 150);
-      if (GEMINI_TIMEOUT_MS - (Date.now() - startedAt) > backoff + 1000) {
-        await new Promise(resolve => setTimeout(resolve, backoff));
-      }
     }
 
-    if (!response?.ok) return json(res, 504, { code: "PROVIDER_TIMEOUT", error: "Gemini is still busy. Please try again." });
+    if (!response?.ok) return json(res, 504, { code: "PROVIDER_TIMEOUT", error: "Gemini did not respond before the time limit. Try again later." });
 
     const raw = Array.isArray(payload?.steps)
       ? payload.steps
