@@ -57,13 +57,15 @@ async function main() {
     assert.ok(errors.every(e => !JSON.stringify(e).includes("secret upstream diagnostics")), "logs must exclude the raw provider error");
     assert.ok(sent.every(entry => {
       const b = JSON.parse(entry.options.body);
-      return b.store === false && b.model === "gemini-2.5-flash";
+      return b.store === false && b.model === "gemini-2.5-flash" && b.generation_config?.thinking_level === "low";
     }), "use the selected model with stateless requests");
 
-    // Two overloaded primary attempts must fall back to a different model.
+    // An overloaded primary should immediately try a different model.
     const attempts = [];
     global.fetch = async (_url, options) => {
-      const selected = JSON.parse(options.body).model;
+      const body = JSON.parse(options.body);
+      const selected = body.model;
+      assert.equal(body.generation_config?.thinking_level, selected.startsWith("gemini-3.") ? "minimal" : "low");
       attempts.push(selected);
       if (selected === "gemini-2.5-flash") {
         return { ok: false, status: 503, async json() { return { error: { status: "UNAVAILABLE" } }; } };
@@ -82,7 +84,7 @@ async function main() {
     assert.equal(fallbackRes.body.model, "gemini-3.5-flash-lite");
     assert.equal(fallbackRes.body.fallbackUsed, true);
     assert.equal(fallbackRes.body.coaching.headline, "Backup coach");
-    assert.deepEqual(attempts, ["gemini-2.5-flash", "gemini-2.5-flash", "gemini-3.5-flash-lite"]);
+    assert.deepEqual(attempts, ["gemini-2.5-flash", "gemini-3.5-flash-lite"]);
 
     // If the backup is also overloaded, fail with the last provider status.
     const failedAttempts = [];
@@ -124,6 +126,33 @@ async function main() {
     assert.equal(res.body.coaching.headline, "Improve your summary");
     assert.equal(res.body.model, "gemini-2.5-flash");
     assert.equal(res.body.fallbackUsed, false);
+
+    // An unset deployment model must now choose low-latency Flash-Lite
+    // immediately, instead of first hitting the overloaded 3.6 model.
+    delete process.env.GEMINI_MODEL;
+    delete process.env.GEMINI_FALLBACK_MODEL;
+    delete require.cache[require.resolve("../api/ai/analyse")];
+    const defaultHandler = require("../api/ai/analyse");
+    const defaultRequests = [];
+    global.fetch = async (_url, options) => {
+      const request = JSON.parse(options.body);
+      defaultRequests.push(request);
+      return { ok: true, status: 200, async json() {
+        return { steps: [{ type: "model_output", content: [{ text: JSON.stringify({
+          headline: "Fast review", executiveSummary: "Based on evidence",
+          strengths: [], priorityFixes: [], rewrittenSummary: "Summary",
+          bulletRewrites: [], skillGaps: [], thirtyDayPlan: []
+        }) }] }] };
+      } };
+    };
+    const defaultResponse = response();
+    await defaultHandler({ method: "POST", headers: {}, body: {
+      evidence: { version: "test", candidate: { name: "Example" } }
+    } }, defaultResponse);
+    assert.equal(defaultResponse.statusCode, 200);
+    assert.equal(defaultResponse.body.model, "gemini-3.5-flash-lite");
+    assert.deepEqual(defaultRequests.map(x => x.model), ["gemini-3.5-flash-lite"]);
+    assert.equal(defaultRequests[0].generation_config.thinking_level, "minimal");
     console.log("GO RESUME Gemini provider response regressions: PASS");
   } finally {
     global.fetch = originalFetch;

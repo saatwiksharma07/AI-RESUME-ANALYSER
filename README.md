@@ -76,8 +76,8 @@ See [`.env.example`](.env.example) for full comments and placeholders.
 | `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` | LinkedIn OAuth application |
 | `LINKEDIN_REDIRECT_URI` | Exact LinkedIn callback URL |
 | `GEMINI_API_KEY` | Server-side Gemini API key |
-| `GEMINI_MODEL` | Gemini model identifier, subject to provider availability |
-| `GEMINI_FALLBACK_MODEL` | Optional model used only after transient Gemini 5xx failures; defaults to `gemini-3.5-flash-lite` |
+| `GEMINI_MODEL` | Primary Gemini model; defaults to low-latency `gemini-3.5-flash-lite` |
+| `GEMINI_FALLBACK_MODEL` | Optional model used after transient Gemini 5xx errors or timeouts; defaults to `gemini-3.1-flash-lite` |
 
 Do not expose database secret keys, Gemini keys or OAuth secrets to frontend JavaScript.
 
