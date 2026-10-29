@@ -74,6 +74,8 @@ jobs:
         run: node tests/job-match-evidence.test.js
       - name: Run PDF text-layer validation regressions
         run: node tests/pdf-extraction.test.js
+      - name: Run synthetic parser golden fixtures
+        run: node tests/parser-fixtures.test.js
       - name: Run history API security tests
         run: node tests/history-api.test.js
       - name: Run API parsed-body size tests
