@@ -77,6 +77,7 @@ See [`.env.example`](.env.example) for full comments and placeholders.
 | `LINKEDIN_REDIRECT_URI` | Exact LinkedIn callback URL |
 | `GEMINI_API_KEY` | Server-side Gemini API key |
 | `GEMINI_MODEL` | Gemini model identifier, subject to provider availability |
+| `GEMINI_FALLBACK_MODEL` | Optional model used only after transient Gemini 5xx failures; defaults to `gemini-3.5-flash-lite` |
 
 Do not expose database secret keys, Gemini keys or OAuth secrets to frontend JavaScript.
 
