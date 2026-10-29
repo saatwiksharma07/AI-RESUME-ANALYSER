@@ -74,3 +74,5 @@ jobs:
         run: node tests/job-match-evidence.test.js
       - name: Run history API security tests
         run: node tests/history-api.test.js
+      - name: Run API parsed-body size tests
+        run: node tests/request-size.test.js

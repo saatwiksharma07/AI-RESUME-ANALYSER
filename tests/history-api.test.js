@@ -1,6 +1,7 @@
 const assert = require("assert");
 const path = require("path");
 
+const realRequestTooLarge = require("../api/_auth").requestTooLarge;
 const authPath = require.resolve("../api/_auth");
 const historyPath = require.resolve("../api/analysis/history");
 let capturedQueries = [];
@@ -24,7 +25,8 @@ require.cache[authPath] = {
       return [];
     },
     async getCurrentUser() { return mockUser; },
-    isSameOriginRequest() { return allowSameOrigin; }
+    isSameOriginRequest() { return allowSameOrigin; },
+    requestTooLarge: realRequestTooLarge
   }
 };
 delete require.cache[historyPath];

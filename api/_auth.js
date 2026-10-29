@@ -28,6 +28,20 @@ function isSameOriginRequest(req) {
   }
 }
 
+// Guard the parsed body too: Content-Length may be absent or inaccurate.
+function requestTooLarge(req, maxBytes) {
+  const declaredBytes = Number(req.headers?.["content-length"] ?? 0);
+  if (Number.isFinite(declaredBytes) && declaredBytes > maxBytes) return true;
+  if (req.body == null) return false;
+  try {
+    const serialized = typeof req.body === "string" ? req.body : JSON.stringify(req.body);
+    return Buffer.byteLength(serialized || "", "utf8") > maxBytes;
+  } catch (_) {
+    // Reject un-serializable inputs rather than bypassing the limit.
+    return true;
+  }
+}
+
 function env(name) {
   const value = process.env[name];
   if (!value) throw new Error(`Missing environment variable: ${name}`);
@@ -185,5 +199,6 @@ module.exports = {
   deleteCurrentSession,
   setSessionCookie,
   clearSessionCookie,
-  isSameOriginRequest
+  isSameOriginRequest,
+  requestTooLarge
 };
