@@ -5,9 +5,45 @@ const { json, getCurrentUser, isSameOriginRequest, requestTooLarge } = require("
 // The deployment's explicit model choice must be respected. Never silently
 // substitute one model for another; access and billing differ by model/key.
 const MODEL = String(process.env.GEMINI_MODEL || "").trim() || "gemini-3.6-flash";
+// Only used after transient upstream errors, never after auth/quota failures.
+const FALLBACK_MODEL = String(process.env.GEMINI_FALLBACK_MODEL || "").trim() || "gemini-3.5-flash-lite";
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 const MAX_BODY_BYTES = 1024 * 1024;
 const GEMINI_TIMEOUT_MS = 25000;
+const GEMINI_ATTEMPT_TIMEOUT_MS = 8000;
+const GEMINI_RETRY_BASE_MS = 500;
+
+function transientProviderError(status) {
+  return [500, 502, 503, 504].includes(status);
+}
+
+async function requestGemini(model, prompt, timeoutMs) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY },
+      body: JSON.stringify({
+        model,
+        // This is a single-turn analysis; do not retain an interaction history.
+        store: false,
+        input: prompt,
+        response_format: {
+          type: "text",
+          mime_type: "application/json",
+          schema: RESPONSE_SCHEMA
+        }
+      }),
+      signal: controller.signal
+    });
+    const payload = await response.json().catch(() => ({}));
+    return { response, payload };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 
 
 // Only expose known, actionable provider failure categories to the client.
@@ -245,44 +281,55 @@ ${JSON.stringify(evidence)}
 GO RESUME analysis and evidence scores:
 ${JSON.stringify(scores)}`;
 
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), GEMINI_TIMEOUT_MS);
-    let response;
-    try {
-      response = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY },
-        body: JSON.stringify({
-          model: MODEL,
-          // Resume coaching is single-turn: avoid storing interaction history
-          // in Google's Interactions API when it is not needed.
-          store: false,
-          input: prompt,
-          response_format: {
-            type: "text",
-            mime_type: "application/json",
-            schema: RESPONSE_SCHEMA
-          }
-        }),
-        signal: controller.signal
-      });
-    } finally {
-      clearTimeout(timeout);
-    }
+    // Gemini can return 503 when its service is overloaded. Retry with
+    // bounded backoff, then try one cheaper supported model. All attempts
+    // share a 25-second budget (Vercel function maxDuration is 30 seconds).
+    const startedAt = Date.now();
+    const models = FALLBACK_MODEL !== MODEL ? [MODEL, MODEL, FALLBACK_MODEL] : [MODEL, MODEL];
+    let response = null;
+    let payload = {};
+    let successfulModel = MODEL;
+    for (let attempt = 0; attempt < models.length; attempt++) {
+      const model = models[attempt];
+      const remaining = GEMINI_TIMEOUT_MS - (Date.now() - startedAt);
+      if (remaining < 1000) break;
+      try {
+        const result = await requestGemini(model, prompt, Math.min(GEMINI_ATTEMPT_TIMEOUT_MS, remaining));
+        response = result.response;
+        payload = result.payload;
+      } catch (error) {
+        if (error?.name !== "AbortError") throw error;
+        console.warn("GO RESUME Gemini request timed out", { model, attempt: attempt + 1 });
+        if (attempt === models.length - 1) return json(res, 504, { code: "PROVIDER_TIMEOUT", error: "AI coaching timed out. Please try again." });
+        continue;
+      }
 
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok) {
+      if (response.ok) {
+        successfulModel = model;
+        break;
+      }
+
       const failure = providerFailure(response.status);
-      // Log only diagnostic metadata; never persist prompts, resume evidence,
-      // provider response bodies, or API credentials.
+      // Do not log provider response bodies, raw resume text, prompts or keys.
       console.error("GO RESUME Gemini provider error", {
         status: response.status,
         providerCode: String(payload?.error?.status || "").slice(0, 80),
-        model: MODEL,
+        model,
+        attempt: attempt + 1,
         category: failure.code
       });
-      return json(res, 502, { ...failure, providerStatus: response.status, model: MODEL });
+      // Never retry quota, invalid-key, forbidden, or malformed requests.
+      if (!transientProviderError(response.status) || attempt === models.length - 1) {
+        return json(res, 502, { ...failure, providerStatus: response.status, model });
+      }
+      // Exponential backoff plus a small random jitter for transient errors.
+      const backoff = GEMINI_RETRY_BASE_MS * (2 ** Math.min(attempt, 1)) + Math.floor(Math.random() * 150);
+      if (GEMINI_TIMEOUT_MS - (Date.now() - startedAt) > backoff + 1000) {
+        await new Promise(resolve => setTimeout(resolve, backoff));
+      }
     }
+
+    if (!response?.ok) return json(res, 504, { code: "PROVIDER_TIMEOUT", error: "Gemini is still busy. Please try again." });
 
     const raw = Array.isArray(payload?.steps)
       ? payload.steps
@@ -294,9 +341,9 @@ ${JSON.stringify(scores)}`;
 
     let parsed;
     try { parsed = JSON.parse(raw); }
-    catch (_) { return json(res, 502, { error: "AI returned an invalid structured response.", model: MODEL }); }
+    catch (_) { return json(res, 502, { error: "AI returned an invalid structured response.", model: successfulModel }); }
 
-    return json(res, 200, { model: MODEL, evidenceVersion: evidence.version, coaching: validateResult(parsed) });
+    return json(res, 200, { model: successfulModel, fallbackUsed: successfulModel !== MODEL, evidenceVersion: evidence.version, coaching: validateResult(parsed) });
   } catch (error) {
     if (error?.name === "AbortError") return json(res, 504, { error: "AI coaching timed out. Please try again." });
     console.error("GO RESUME AI coaching error", error);
