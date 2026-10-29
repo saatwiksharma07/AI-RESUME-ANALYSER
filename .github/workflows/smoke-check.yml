@@ -72,3 +72,5 @@ jobs:
         run: node tests/regression-smoke.js
       - name: Run Job Match evidence browser regression
         run: node tests/job-match-evidence.test.js
+      - name: Run history API security tests
+        run: node tests/history-api.test.js
