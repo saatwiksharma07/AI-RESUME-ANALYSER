@@ -25,6 +25,10 @@ function reconstructPdfLines(items){
     const rows=[];
     (items||[]).forEach(item=>{
         if(!Array.isArray(item?.transform)||!Number.isFinite(item.transform[4])||!Number.isFinite(item.transform[5]))return;
+        // PDF.js may insert a synthetic whitespace item with a width that
+        // spans the entire column gutter. Exclude those from geometry and
+        // join the remaining text runs with spaces below.
+        if(!String(item.str||"").trim())return;
         const y=Math.round(item.transform[5]);
         let row=rows.find(candidate=>Math.abs(candidate.y-y)<=PARSER.SECTION_TOLERANCE);
         if(!row){row={y,items:[]};rows.push(row);}
