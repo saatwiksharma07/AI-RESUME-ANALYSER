@@ -55,6 +55,7 @@ const elements = {
 };
 const document = {
   readyState: "loading",
+  addEventListener() {},
   body: { dataset: { jobMatchEvidenceObserver: "true" } },
   head: { appendChild() {} },
   getElementById(id) { return elements[id] || null; },
