@@ -57,13 +57,15 @@ async function main() {
     assert.ok(errors.every(e => !JSON.stringify(e).includes("secret upstream diagnostics")), "logs must exclude the raw provider error");
     assert.ok(sent.every(entry => {
       const b = JSON.parse(entry.options.body);
-      return b.store === false && b.model === "gemini-2.5-flash";
+      return b.store === false && b.model === "gemini-2.5-flash" && b.generation_config?.thinking_level === "low";
     }), "use the selected model with stateless requests");
 
-    // Two overloaded primary attempts must fall back to a different model.
+    // An overloaded primary should immediately try a different model.
     const attempts = [];
     global.fetch = async (_url, options) => {
-      const selected = JSON.parse(options.body).model;
+      const body = JSON.parse(options.body);
+      const selected = body.model;
+      assert.equal(body.generation_config?.thinking_level, selected.startsWith("gemini-3.") ? "minimal" : "low");
       attempts.push(selected);
       if (selected === "gemini-2.5-flash") {
         return { ok: false, status: 503, async json() { return { error: { status: "UNAVAILABLE" } }; } };
@@ -82,7 +84,7 @@ async function main() {
     assert.equal(fallbackRes.body.model, "gemini-3.5-flash-lite");
     assert.equal(fallbackRes.body.fallbackUsed, true);
     assert.equal(fallbackRes.body.coaching.headline, "Backup coach");
-    assert.deepEqual(attempts, ["gemini-2.5-flash", "gemini-2.5-flash", "gemini-3.5-flash-lite"]);
+    assert.deepEqual(attempts, ["gemini-2.5-flash", "gemini-3.5-flash-lite"]);
 
     // If the backup is also overloaded, fail with the last provider status.
     const failedAttempts = [];
