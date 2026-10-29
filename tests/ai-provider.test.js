@@ -126,6 +126,33 @@ async function main() {
     assert.equal(res.body.coaching.headline, "Improve your summary");
     assert.equal(res.body.model, "gemini-2.5-flash");
     assert.equal(res.body.fallbackUsed, false);
+
+    // An unset deployment model must now choose low-latency Flash-Lite
+    // immediately, instead of first hitting the overloaded 3.6 model.
+    delete process.env.GEMINI_MODEL;
+    delete process.env.GEMINI_FALLBACK_MODEL;
+    delete require.cache[require.resolve("../api/ai/analyse")];
+    const defaultHandler = require("../api/ai/analyse");
+    const defaultRequests = [];
+    global.fetch = async (_url, options) => {
+      const request = JSON.parse(options.body);
+      defaultRequests.push(request);
+      return { ok: true, status: 200, async json() {
+        return { steps: [{ type: "model_output", content: [{ text: JSON.stringify({
+          headline: "Fast review", executiveSummary: "Based on evidence",
+          strengths: [], priorityFixes: [], rewrittenSummary: "Summary",
+          bulletRewrites: [], skillGaps: [], thirtyDayPlan: []
+        }) }] }] };
+      } };
+    };
+    const defaultResponse = response();
+    await defaultHandler({ method: "POST", headers: {}, body: {
+      evidence: { version: "test", candidate: { name: "Example" } }
+    } }, defaultResponse);
+    assert.equal(defaultResponse.statusCode, 200);
+    assert.equal(defaultResponse.body.model, "gemini-3.5-flash-lite");
+    assert.deepEqual(defaultRequests.map(x => x.model), ["gemini-3.5-flash-lite"]);
+    assert.equal(defaultRequests[0].generation_config.thinking_level, "minimal");
     console.log("GO RESUME Gemini provider response regressions: PASS");
   } finally {
     global.fetch = originalFetch;
