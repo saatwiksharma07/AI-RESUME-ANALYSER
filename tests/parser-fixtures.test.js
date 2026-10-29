@@ -1,0 +1,127 @@
+// Golden, synthetic parser fixtures; no personal resume data or external services.
+// Exercise the browser's real parser and extractor scripts with Node's VM.
+const fs = require("node:fs");
+const vm = require("node:vm");
+const assert = require("node:assert/strict");
+
+const context = vm.createContext({
+  console,
+  degreeDatabase: ["B.Tech", "Bachelor of Technology", "B.Sc", "MBA"],
+  skillsDatabase: ["Python", "C++", "SQL"]
+});
+for (const file of [
+  "parser/parser.js",
+  "parser/extractors/skills.js",
+  "parser/extractors/education.js",
+  "parser/extractors/experience.js",
+  "parser/extractors/projects.js"
+]) {
+  vm.runInContext(fs.readFileSync(file, "utf8"), context, { filename: file });
+}
+const call = (functionName, ...args) => {
+  context.__args = args;
+  const value = vm.runInContext(functionName + "(...__args)", context);
+  delete context.__args;
+  return JSON.parse(JSON.stringify(value));
+};
+const cases = [
+  {
+    label: "inline technical heading preserves case and punctuation",
+    text: "Alex Doe\nTechnical Skills: Python, C++, Node.js, React.js\nEducation\nB.Tech\nSample University",
+    section: "skills", expected: ["Python, C++, Node.js, React.js"],
+    skills: ["Python", "C++", "Node.js", "React.js"]
+  },
+  {
+    label: "inline summary with punctuation remains readable",
+    text: "Professional Summary: Backend engineer; builds reliable APIs.\nSkills: SQL, Python\nProjects\nExample Service",
+    section: "summary", expected: ["Backend engineer; builds reliable APIs."]
+  },
+  {
+    label: "dash-delimited skill heading",
+    text: "Skills - Git, Docker, TypeScript\nProjects\nTest Platform",
+    section: "skills", expected: ["Git, Docker, TypeScript"],
+    skills: ["Git", "Docker", "TypeScript"]
+  },
+  {
+    label: "pipe-delimited heading",
+    text: "Core Competencies | Leadership, Planning, Communication\nWork Experience\nExample Inc - Analyst 2025",
+    section: "skills", expected: ["Leadership, Planning, Communication"]
+  },
+  {
+    label: "multiline and category-labeled skills",
+    text: "Skills\nLanguages: Python, C++\nFrameworks & Backend: Express, Django\nTools: Git, Docker\nEducation\nB.Sc\nExample College",
+    section: "skills",
+    expected: ["Languages: Python, C++", "Frameworks & Backend: Express, Django", "Tools: Git, Docker"]
+  },
+  {
+    label: "no skills section must not infer any",
+    text: "Summary\nI have experience in development and mentoring students.\nProjects\nMentoring Platform",
+    section: "skills", expected: [], skills: []
+  },
+  {
+    label: "experience wording inside summary not treated as a heading",
+    text: "Summary\nExperience in Python-based infrastructure projects.\nWorked on scalable systems.\nEducation\nB.Sc",
+    section: "summary",
+    expected: ["Experience in Python-based infrastructure projects.", "Worked on scalable systems."]
+  },
+  {
+    label: "common alternate title for experience",
+    text: "Employment History\nExample Co – Data Analyst 2023\nBuilt a sales dashboard.\nProjects\nSample Tool",
+    section: "experience",
+    expected: ["Example Co – Data Analyst 2023", "Built a sales dashboard."]
+  },
+  {
+    label: "adjacent section headers stop extraction",
+    text: "Projects\nOne Project\n• Built a parser\nCertificates\nGoogle Cloud Foundations\nAchievements\nWon contest",
+    section: "projects", expected: ["One Project", "• Built a parser"]
+  },
+  {
+    label: "nested achievements headings stay in parent section",
+    text: "Achievements\nPersonal Awards & Achievements\nWon an award\nTeam Awards & Achievements\nLed winning team\nEducation\nB.Sc",
+    section: "achievements",
+    expected: ["Personal Awards & Achievements", "Won an award", "Team Awards & Achievements", "Led winning team"]
+  },
+  {
+    label: "nontechnical skills count as explicit evidence",
+    text: "Key Skills: Team Management, Communication, Client Relations\nExperience\nExample Co – Consultant 2024",
+    section: "skills", expected: ["Team Management, Communication, Client Relations"],
+    skills: ["Team Management", "Communication", "Client Relations"]
+  },
+  {
+    label: "same-line heading doesn't swallow next section",
+    text: "Education: B.Tech\nSkills: Python, SQL\nProjects: Backend API\nSummary: Developer",
+    section: "skills", expected: ["Python, SQL"], skills: ["Python", "SQL"]
+  }
+];
+let n = 0;
+for (const fixture of cases) {
+  const actual = call("getSectionLines", fixture.text, fixture.section);
+  assert.deepEqual(actual, fixture.expected, fixture.label + " section lines");
+  if (fixture.skills) {
+    const parsed = call("extractSkills", fixture.text);
+    assert.deepEqual(parsed, fixture.skills, fixture.label + " skill extraction");
+  }
+  n++;
+}
+assert.equal(call("extractSummary", "Summary: Engineer building Python, C++ and SQL services.\nSkills\nSQL"),
+  "Engineer building Python, C++ and SQL services.", "inline summary keeps skill punctuation");
+const education = call("extractEducation", "Education\nBachelor of Technology\nExample University\n2024\nSkills: Python");
+assert.equal(education.length, 1);
+assert.equal(education[0].degree, "Bachelor of Technology");
+const projects = call("extractProjects", "Projects\nResume Scanner\n• Parsed structured resume headings\n• Verified projects against GitHub\nSkills: Python");
+assert.equal(projects.length, 1);
+assert.equal(projects[0].title, "Resume Scanner");
+assert.equal(projects[0].highlights.length, 2);
+const experience = call("extractExperience", "Work Experience\nExample Inc - Engineer 2024\nBuilt dashboards\nEducation\nB.Tech");
+assert.equal(experience.length, 1);
+assert.match(experience[0].description, /Built dashboards/);
+
+// Geometric PDF.js text items should be ordered by descending Y, then X.
+const positioned = [
+  { str: "Python, SQL", transform: [1,0,0,1,120,650] },
+  { str: "Skills:", transform: [1,0,0,1,30,650] },
+  { str: "Projects", transform: [1,0,0,1,30,630] }
+];
+assert.equal(call("reconstructPdfLines", positioned), "Skills: Python, SQL\nProjects");
+
+console.log("GO RESUME synthetic parser fixtures: " + n + " cases, plus education/projects/experience/PDF geometry PASS");
