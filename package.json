@@ -1,0 +1,12 @@
+{
+  "name": "go-resume-tests",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Development-only GO RESUME browser regression tests",
+  "scripts": {
+    "test:browser": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.56.1"
+  }
+}
