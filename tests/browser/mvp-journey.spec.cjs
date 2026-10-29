@@ -3,10 +3,10 @@ const { test, expect } = require("@playwright/test");
 // A minimal PDF with an embedded text layer, built without real user data or
 // binary fixtures. PDF.js runs in the actual browser under test.
 function makePdf(lines) {
-  const escapePdf = value => String(value).replace(/[\\()]/g, "\\  const escaped = lines.map(value => String(value).replace(/[\\()]/g, "\\$&"));
-  const commands = escaped.map((line, i) =>
-    (i ? "0 -22 Td " : "") + "(" + line + ") Tj").join("\n");
-  const stream = "BT /F1 12 Tf 45 750 Td\n" + commands + "\nET\n";");
+  const escapePdf = value => String(value)
+    .replace(/\\/g, "\\\\")
+    .replace(/\(/g, "\\(")
+    .replace(/\)/g, "\\)");
   const positioned = lines.some(line => line && typeof line === "object");
   const stream = positioned
     ? lines.map(item => "BT /F1 12 Tf " + item.x + " " + item.y +
