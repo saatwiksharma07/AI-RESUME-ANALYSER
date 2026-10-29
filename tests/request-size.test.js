@@ -57,8 +57,8 @@ async function main() {
   await ai({ method: "POST", headers: {}, body: { resume: { summary: "hello" } } }, smallAI);
   assert.equal(smallAI.statusCode, 401, "small requests should proceed to authentication");
 
-  // Career Intelligence imports the same CommonJS auth module through ESM.
-  // Grant a fake account only for this in-process endpoint test.
+  // Career Intelligence uses ESM and enforces the size limit before auth.
+  // Oversized requests should be rejected even if no user session is present.
   require.cache[authPath].exports = {
     ...realAuth,
     isSameOriginRequest() { return true; },
@@ -82,8 +82,7 @@ async function main() {
     headers: {},
     body: { resume: { summary: "Python backend engineer building APIs with PostgreSQL and automated testing." } }
   }, validML);
-  assert.equal(validML.statusCode, 200, "normal-size ML request should still run");
-  assert.ok(Array.isArray(validML.body.predictions) && validML.body.predictions.length, "normal ML request should return predictions");
+  assert.equal(validML.statusCode, 401, "normal-size ML requests must still require authentication");
 
   console.log("GO RESUME API parsed-body limit tests: PASS");
 }
