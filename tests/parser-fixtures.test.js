@@ -140,6 +140,11 @@ const columnText = call("reconstructPdfLines", twoColumns);
 assert.equal(columnText,
   "Summary\nBackend developer\nProjects\nResume Scanner\nBuilt a parser\nSkills\nPython, SQL\nEducation\nB.Tech\nExample University");
 assert.deepEqual(call("extractSkills", columnText), ["Python","SQL"]);
+const pdfJsSpacerItems = [740,718,696,674,652].map(y => ({
+  str: " ", width: 190, transform: [1,0,0,1,150,y]
+}));
+assert.equal(call("reconstructPdfLines", [...twoColumns, ...pdfJsSpacerItems]), columnText,
+  "PDF.js-generated whitespace spanning the gutter must not merge columns");
 
 // A single right-aligned date must not cause a column split.
 const oneColumn = [
