@@ -5,6 +5,7 @@ const authPath = require.resolve("../api/_auth");
 const historyPath = require.resolve("../api/analysis/history");
 let capturedQueries = [];
 let mockUser = { id: "user-a", name: "Account A", email: "a@example.test" };
+let allowSameOrigin = true;
 require.cache[authPath] = {
   id: authPath, filename: authPath, loaded: true,
   exports: {
@@ -23,7 +24,7 @@ require.cache[authPath] = {
       return [];
     },
     async getCurrentUser() { return mockUser; },
-    isSameOriginRequest() { return true; }
+    isSameOriginRequest() { return allowSameOrigin; }
   }
 };
 delete require.cache[historyPath];
@@ -67,6 +68,22 @@ async function main() {
 
   capturedQueries = [];
   res = await call({
+    method: "POST", headers: { "content-length": "not-a-number" }, query: {},
+    body: { resumeScore: 80, careerProfileScore: 70, report: { feedback: ["x".repeat(1024 * 1024 + 10)] } }
+  });
+  assert.strictEqual(res.statusCode, 413, "invalid Content-Length must not bypass the parsed-body limit");
+  assert.strictEqual(capturedQueries.length, 0, "invalid-header oversized body must not reach the database");
+
+  capturedQueries = [];
+  res = await call({
+    method: "POST", headers: { "content-length": "1" }, query: {},
+    body: { resumeScore: 80, careerProfileScore: 70, report: { feedback: ["x".repeat(1024 * 1024 + 10)] } }
+  });
+  assert.strictEqual(res.statusCode, 413, "a forged small Content-Length must not bypass the parsed-body limit");
+  assert.strictEqual(capturedQueries.length, 0, "forged-header oversized body must not reach the database");
+
+  capturedQueries = [];
+  res = await call({
     method: "POST", headers: {}, query: {},
     body: { resumeScore: 80, careerProfileScore: 70, historyId: "123e4567-e89b-42d3-a456-426614174000", fileName: "other.pdf" }
   });
@@ -79,9 +96,35 @@ async function main() {
   assert.strictEqual(res.statusCode, 200);
   assert(capturedQueries[0].query.includes("user_id=eq.user-a"), "history delete must include the current account scope");
 
+  allowSameOrigin = false;
+  for (const method of ["POST", "DELETE"]) {
+    capturedQueries = [];
+    res = await call({
+      method, headers: { origin: "https://another-site.test" }, query: {},
+      body: { resumeScore: 80, careerProfileScore: 70 }
+    });
+    assert.strictEqual(res.statusCode, 403, method + " must deny cross-origin requests");
+    assert.strictEqual(capturedQueries.length, 0, "cross-origin requests must not reach the database");
+  }
+  allowSameOrigin = true;
+
+  capturedQueries = [];
+  res = await call({ method: "DELETE", headers: {}, query: { id: "not-a-uuid" } });
+  assert.strictEqual(res.statusCode, 400, "invalid deletion IDs must be rejected");
+  assert.strictEqual(capturedQueries.length, 0, "invalid deletion IDs must not reach the database");
+
   mockUser = null;
   res = await call({ method: "GET", headers: {}, query: {} });
   assert.strictEqual(res.statusCode, 401, "unauthenticated history access must be denied");
+  for (const method of ["POST", "DELETE"]) {
+    capturedQueries = [];
+    res = await call({
+      method, headers: {}, query: {},
+      body: { resumeScore: 80, careerProfileScore: 70 }
+    });
+    assert.strictEqual(res.statusCode, 401, method + " must require authentication");
+    assert.strictEqual(capturedQueries.length, 0, "unauthenticated requests must not reach the database");
+  }
   console.log("GO RESUME history API security tests: PASS");
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });
