@@ -3,10 +3,17 @@ const { test, expect } = require("@playwright/test");
 // A minimal PDF with an embedded text layer, built without real user data or
 // binary fixtures. PDF.js runs in the actual browser under test.
 function makePdf(lines) {
-  const escaped = lines.map(value => String(value).replace(/[\\()]/g, "\\$&"));
+  const escapePdf = value => String(value).replace(/[\\()]/g, "\\  const escaped = lines.map(value => String(value).replace(/[\\()]/g, "\\$&"));
   const commands = escaped.map((line, i) =>
     (i ? "0 -22 Td " : "") + "(" + line + ") Tj").join("\n");
-  const stream = "BT /F1 12 Tf 45 750 Td\n" + commands + "\nET\n";
+  const stream = "BT /F1 12 Tf 45 750 Td\n" + commands + "\nET\n";");
+  const positioned = lines.some(line => line && typeof line === "object");
+  const stream = positioned
+    ? lines.map(item => "BT /F1 12 Tf " + item.x + " " + item.y +
+        " Td (" + escapePdf(item.text) + ") Tj ET\n").join("")
+    : "BT /F1 12 Tf 45 750 Td\n" +
+      lines.map((line, i) => (i ? "0 -22 Td " : "") + "(" + escapePdf(line) + ") Tj").join("\n") +
+      "\nET\n";
   const objects = [
     "<< /Type /Catalog /Pages 2 0 R >>",
     "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
@@ -104,6 +111,44 @@ test("demo user can analyse a text-based PDF and print the report", async ({ pag
   expect(await page.evaluate(() => window.__printCalledForTest)).toBe(true);
   await expect(page.locator("#goResumePrintRoot")).toContainText("GO RESUME — Analysis Report");
   await expect(page.locator("#goResumePrintRoot")).toContainText("ATS Resume Score");
+});
+
+test("two-column PDF keeps independent section reading order", async ({ page }) => {
+  await mockLocalApis(page, true);
+  await page.goto("/frontend/login.html");
+  await page.locator("#demoLogin").click();
+  await expect(page).toHaveURL(/frontend\/home\.html/);
+  await page.waitForFunction(() => Boolean(window.pdfjsLib && window.reconstructPdfLines && window.calculateFullATSScoreAsync));
+  await page.evaluate(() => {
+    window.calculateFullATSScoreAsync = async data => {
+      window.__twoColumnResume = JSON.parse(JSON.stringify(data));
+      return {
+        resumeScore: 80, careerProfileScore: 77,
+        resumeScoreResult: { total: 80, sections: {}, sectionMax: {}, feedback: [] },
+        careerProfileResult: { total: 77, sections: {}, sectionMax: {}, grade: "B" },
+        feedback: [], githubAnalysis: { available: false, applicable: false }
+      };
+    };
+  });
+  const lines = [
+    ["Summary", "Skills", 740],
+    ["Builder", "Python, SQL", 718],
+    ["Projects", "Education", 696],
+    ["Resume Scanner", "B.Tech", 674],
+    ["Parser tool", "Example College", 652]
+  ].flatMap(([left, right, y]) => [
+    { text: left, x: 45, y },
+    { text: right, x: 330, y }
+  ]);
+  await page.locator("#resumeInput").setInputFiles({
+    name: "two-column-synthetic.pdf", mimeType: "application/pdf",
+    buffer: makePdf(lines)
+  });
+  await page.locator("#analyzeBtn").click();
+  await expect(page.locator("#goResumeAnalysisReport.visible")).toBeVisible();
+  const extracted = await page.evaluate(() => window.__twoColumnResume);
+  expect(extracted.skills).toEqual(["Python", "SQL"]);
+  expect(extracted.projects.some(project => project.title === "Resume Scanner")).toBe(true);
 });
 
 test("an image-only PDF never receives an ATS score", async ({ page }) => {
