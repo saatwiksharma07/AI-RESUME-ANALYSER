@@ -124,4 +124,32 @@ const positioned = [
 ];
 assert.equal(call("reconstructPdfLines", positioned), "Skills: Python, SQL\nProjects");
 
-console.log("GO RESUME synthetic parser fixtures: " + n + " cases, plus education/projects/experience/PDF geometry PASS");
+// Two independent columns must read top-to-bottom per column, not alternate
+// row-by-row (which corrupts section boundaries when headings share a Y).
+const twoColumns = [
+  ["Summary", "Skills", 740],
+  ["Backend developer", "Python, SQL", 718],
+  ["Projects", "Education", 696],
+  ["Resume Scanner", "B.Tech", 674],
+  ["Built a parser", "Example University", 652]
+].flatMap(([left,right,y]) => [
+  { str: right, transform: [1,0,0,1,340,y], width: 90 },
+  { str: left, transform: [1,0,0,1,40,y], width: 110 }
+]);
+const columnText = call("reconstructPdfLines", twoColumns);
+assert.equal(columnText,
+  "Summary\nBackend developer\nProjects\nResume Scanner\nBuilt a parser\nSkills\nPython, SQL\nEducation\nB.Tech\nExample University");
+assert.deepEqual(call("extractSkills", columnText), ["Python","SQL"]);
+
+// A single right-aligned date must not cause a column split.
+const oneColumn = [
+  { str: "Work Experience", transform: [1,0,0,1,40,750], width: 120 },
+  { str: "2024", transform: [1,0,0,1,340,750], width: 30 },
+  { str: "Example Inc", transform: [1,0,0,1,40,728], width: 80 },
+  { str: "Built dashboards", transform: [1,0,0,1,40,706], width: 130 }
+];
+assert.equal(call("reconstructPdfLines", oneColumn),
+  "Work Experience 2024\nExample Inc\nBuilt dashboards",
+  "isolated right-aligned date remains in the same reading order");
+
+console.log("GO RESUME synthetic parser fixtures: " + n + " cases, plus education/projects/experience/two-column PDF geometry PASS");
