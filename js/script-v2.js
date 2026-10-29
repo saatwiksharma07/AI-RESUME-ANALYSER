@@ -65,6 +65,13 @@ async function readResumePDF(file) {
     for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) { const page = await pdf.getPage(pageNum); const textContent = await page.getTextContent(); resumeText += `${reconstructPdfLines(textContent.items)}
 
 `; }
+    // Scanned/image-only PDFs can be valid files but contain no useful text
+    // layer. Never generate resume scores from empty or nearly-empty input.
+    const readableCharacters = resumeText.replace(/\s/g, "").length;
+    if (readableCharacters < 40) {
+        resumeText = "";
+        throw new Error("This PDF has too little selectable text to analyze. It may be a scanned or image-only resume. Please upload a searchable, text-based PDF.");
+    }
     return resumeText;
 }
 
