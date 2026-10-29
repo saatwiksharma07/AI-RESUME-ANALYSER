@@ -82,9 +82,8 @@ report.children[0].handlers.click();
 assert.equal(printCalls, 1);
 let root = elements.get("goResumePrintRoot");
 assert.ok(root, "print-only snapshot should be created on demand");
-assert.equal(root.children.length, 4, "report, AI coach, title and methodology note; no unscored job panel");
+assert.equal(root.children.length, 5, "title, report, AI coach heading, AI coach and methodology note; no unscored job panel");
 assert.equal(root.children[1].id, "goResumePrintReport");
-assert.equal(root.children[2].id, "goResumePrintAICoach" === root.children[2].id ? "goResumePrintAICoach" : root.children[2].tagName);
 // The optional coach is included only when generated.
 assert.ok(root.children.some(node => node.id === "goResumePrintAICoach"));
 assert.ok(!root.children.some(node => node.id === "goResumePrintJobMatch"));
