@@ -1,6 +1,6 @@
 // GO RESUME — AI career analysis endpoint
 // Gemini is called server-side so the API key never reaches the browser.
-const { json, getCurrentUser, isSameOriginRequest } = require("../_auth");
+const { json, getCurrentUser, isSameOriginRequest, requestTooLarge } = require("../_auth");
 
 const configuredModel = process.env.GEMINI_MODEL || "gemini-3.6-flash";
 const MODEL = configuredModel === "gemini-2.5-flash" || configuredModel === "gemini-2.5-flash-lite"
@@ -206,7 +206,7 @@ const RESPONSE_SCHEMA = {
 module.exports = async function handler(req, res) {
   if (req.method !== "POST") return json(res, 405, { error: "Method not allowed." });
   if (!isSameOriginRequest(req)) return json(res, 403, { error: "Cross-origin AI coaching requests are not allowed." });
-  if (Number(req.headers?.["content-length"] || 0) > MAX_BODY_BYTES) return json(res, 413, { error: "AI coaching request is too large." });
+  if (requestTooLarge(req, MAX_BODY_BYTES)) return json(res, 413, { error: "AI coaching request is too large." });
   try {
     const user = await getCurrentUser(req);
     if (!user) return json(res, 401, { error: "You must be signed in to use AI Coaching." });
