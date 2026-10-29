@@ -89,15 +89,12 @@ function getSectionLines(text,sectionName){
 
     const sectionLines=[];
     const headingLine=lines[startIndex];
-    const normalizedLine=normalizeHeading(headingLine);
-    const normalizedMatched=normalizeHeading(matchedHeading);
-
-    // Preserve text appearing on the same line as a heading, but only after
-    // the complete/most-specific heading has been removed.
-    if(normalizedLine.startsWith(normalizedMatched+" ")){
-        const remaining=normalizedLine.substring(normalizedMatched.length).trim();
-        if(remaining.length)sectionLines.push(remaining);
-    }
+    // Preserve the exact original capitalization, commas and special
+    // characters following inline headings such as "Skills: C++, Python".
+    // normalizeHeading() removes punctuation, which previously turned an
+    // inline comma-separated skill list into a single unusable skill.
+    const inline=headingLine.match(/^.*?[:|–—-]\s*(.+)$/);
+    if(inline&&inline[1].trim())sectionLines.push(inline[1].trim());
 
     for(let i=startIndex+1;i<lines.length;i++){
         const currentLine=lines[i].trim();
