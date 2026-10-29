@@ -70,3 +70,5 @@ jobs:
           PY
       - name: Run authentication and Job Match regression invariants
         run: node tests/regression-smoke.js
+      - name: Run Job Match evidence browser regression
+        run: node tests/job-match-evidence.test.js
