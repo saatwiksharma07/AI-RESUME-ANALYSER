@@ -76,6 +76,8 @@ jobs:
         run: node tests/rate-limits.test.js
       - name: Run dual-account isolation regression
         run: node tests/account-isolation.test.js
+      - name: Run Supabase test-runner safety guards
+        run: node tests/supabase-guard.test.js
       - name: Run Job Match evidence browser regression
         run: node tests/job-match-evidence.test.js
       - name: Run PDF text-layer validation regressions
