@@ -1,0 +1,148 @@
+// Opt-in real Supabase integration test. Use a disposable test project only.
+// NEVER point this runner at a deployed GO RESUME production database.
+// Uses the real API handlers and _auth Supabase HTTP integration, not mocks.
+const assert = require("node:assert/strict");
+const crypto = require("node:crypto");
+
+const marker = "I_CONFIRM_THIS_SUPABASE_PROJECT_IS_DISPOSABLE";
+const urlText = process.env.GO_RESUME_TEST_SUPABASE_URL || "";
+const key = process.env.GO_RESUME_TEST_SUPABASE_SECRET_KEY || "";
+const ref = process.env.GO_RESUME_TEST_SUPABASE_PROJECT_REF || "";
+if (process.env.GO_RESUME_TEST_ISOLATED !== marker || !urlText || !key || !ref) {
+  throw new Error("Dedicated test Supabase credentials, project ref, and explicit isolation confirmation are required.");
+}
+const target = new URL(urlText);
+if (target.protocol !== "https:" ||
+    target.host !== ref + ".supabase.co" ||
+    ref.length < 10 ||
+    !/^[a-z0-9]+$/.test(ref)) {
+  throw new Error("Test URL must match the explicitly supplied dedicated Supabase project ref.");
+}
+if (process.env.SUPABASE_URL && process.env.SUPABASE_URL.replace(/\/$/, "") === target.origin) {
+  throw new Error("Test Supabase URL matches the regular application Supabase URL; refusing to modify it.");
+}
+process.env.SUPABASE_URL = target.origin;
+process.env.SUPABASE_SECRET_KEY = key;
+delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+process.env.GO_RESUME_RATE_LIMIT_ENABLED = "false";
+
+const { supabase } = require("../api/_auth");
+const register = require("../api/auth/register");
+const login = require("../api/auth/login");
+const logout = require("../api/auth/logout");
+const me = require("../api/auth/me");
+const history = require("../api/analysis/history");
+
+const runId = crypto.randomBytes(12).toString("hex");
+const emailA = "integration-a-" + runId + "@example.invalid";
+const emailB = "integration-b-" + runId + "@example.invalid";
+const password = "T3st-Strong-" + crypto.randomBytes(12).toString("hex");
+const createdIds = new Set();
+
+function makeResponse() {
+  return {
+    statusCode: null, headers: {}, body: null,
+    status(status) { this.statusCode = status; return this; },
+    setHeader(name, value) { this.headers[name.toLowerCase()] = value; },
+    end(payload) { this.body = JSON.parse(payload); }
+  };
+}
+async function invoke(handler, method, cookie = "", body = {}, query = {}) {
+  const res = makeResponse();
+  await handler({
+    method, body, query,
+    headers: { host: "goresume.test.invalid", "x-forwarded-proto": "https",
+      origin: "https://goresume.test.invalid", cookie }
+  }, res);
+  return res;
+}
+function cookieFrom(res) {
+  assert.ok(res.headers["set-cookie"], "auth endpoint must issue a cookie");
+  const cookie = res.headers["set-cookie"];
+  return (Array.isArray(cookie) ? cookie[0] : cookie).split(";")[0];
+}
+async function cleanup() {
+  for (const email of [emailA, emailB]) {
+    // Cleanup by fresh random test addresses, not by broad deletes.
+    const rows = await supabase("users?select=id&email=eq." + encodeURIComponent(email) + "&limit=2");
+    for (const user of Array.isArray(rows) ? rows : []) createdIds.add(user.id);
+  }
+  for (const id of createdIds) {
+    await supabase("users?id=eq." + encodeURIComponent(id), {
+      method: "DELETE", headers: { Prefer: "return=minimal" }
+    });
+  }
+}
+async function run() {
+  try {
+    let a = await invoke(register, "POST", "", { name: "Integration Tester A", email: emailA, password });
+    assert.equal(a.statusCode, 201, "account A registration");
+    createdIds.add(a.body.user.id);
+    const aCookie = cookieFrom(a);
+
+    let b = await invoke(register, "POST", "", { name: "Integration Tester B", email: emailB, password });
+    assert.equal(b.statusCode, 201, "account B registration");
+    createdIds.add(b.body.user.id);
+    const bCookie = cookieFrom(b);
+    assert.notEqual(a.body.user.id, b.body.user.id);
+    assert.notEqual(aCookie, bCookie);
+
+    let res = await invoke(me, "GET", aCookie);
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.user.id, a.body.user.id);
+
+    res = await invoke(login, "POST", "", { email: emailA, password: "wrong-password" });
+    assert.equal(res.statusCode, 401, "incorrect credentials rejected");
+    res = await invoke(login, "POST", "", { email: emailA, password });
+    assert.equal(res.statusCode, 200, "real password check and session login");
+    const refreshedA = cookieFrom(res);
+
+    res = await invoke(history, "POST", refreshedA, {
+      fileName: "test-a.pdf", resumeScore: 81, careerProfileScore: 74,
+      report: { feedback: ["Synthetic integration test; no actual resume"] }
+    });
+    assert.equal(res.statusCode, 201);
+    const analysisId = res.body.analysis.id;
+
+    res = await invoke(history, "GET", bCookie);
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.analyses.length, 0, "account B must not see A's report");
+
+    res = await invoke(history, "POST", bCookie, {
+      historyId: analysisId, fileName: "b-should-not-edit.pdf",
+      resumeScore: 2, careerProfileScore: 2
+    });
+    assert.equal(res.statusCode, 404, "account B must not edit A's report");
+
+    res = await invoke(history, "DELETE", bCookie, {}, { id: analysisId });
+    assert.equal(res.statusCode, 200);
+    res = await invoke(history, "GET", refreshedA);
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.analyses.length, 1, "account B must not delete A's report");
+    assert.equal(res.body.analyses[0].id, analysisId);
+
+    res = await invoke(history, "DELETE", refreshedA, {}, { id: analysisId });
+    assert.equal(res.statusCode, 200);
+    res = await invoke(history, "GET", refreshedA);
+    assert.equal(res.body.analyses.length, 0);
+
+    res = await invoke(logout, "POST", refreshedA);
+    assert.equal(res.statusCode, 200);
+    res = await invoke(me, "GET", refreshedA);
+    assert.equal(res.statusCode, 401, "logout invalidates the old session");
+
+    res = await invoke(history, "GET");
+    assert.equal(res.statusCode, 401, "anonymous history denied");
+
+    console.log("GO RESUME dedicated Supabase two-account integration: PASS");
+  } finally {
+    // Remove both test accounts; ON DELETE CASCADE removes sessions/history.
+    // If cleanup fails, mark the test failed so the operator can investigate.
+    await cleanup();
+  }
+}
+run().catch(error => {
+  // Do not print the connection URL, credentials, cookies or account email.
+  console.error("Supabase integration test failed:", error.message);
+  process.exitCode = 1;
+});
