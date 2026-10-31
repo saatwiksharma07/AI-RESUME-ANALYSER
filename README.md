@@ -73,6 +73,8 @@ See [`.env.example`](.env.example) for full comments and placeholders.
 | `SUPABASE_URL` | Supabase project URL |
 | `SUPABASE_SECRET_KEY` | Server-side database key (legacy `SUPABASE_SERVICE_ROLE_KEY` fallback) |
 | `GO_RESUME_SESSION_SECRET` | Signed OAuth state secret |
+| `GO_RESUME_RATE_LIMIT_ENABLED` | Set `true` only after applying and verifying `database/rate-limits.sql`; disabled by default |
+| `GO_RESUME_RATE_LIMIT_SALT` | Optional strong HMAC secret for privacy-preserving rate-limit keys; otherwise uses the existing session secret |
 | `GO_RESUME_APP_URL` | Optional canonical production origin |
 | `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` | LinkedIn OAuth application |
 | `LINKEDIN_REDIRECT_URI` | Exact LinkedIn callback URL |
@@ -81,6 +83,19 @@ See [`.env.example`](.env.example) for full comments and placeholders.
 | `GEMINI_FALLBACK_MODEL` | Optional model used after transient Gemini 5xx errors or timeouts; defaults to `gemini-3.1-flash-lite` |
 
 Do not expose database secret keys, Gemini keys or OAuth secrets to frontend JavaScript.
+
+## Distributed rate-limit activation
+
+Login, registration, Gemini Career Coach and Career Intelligence have **code-level distributed rate-limit guards**, but they are **disabled by default until the database migration is applied**. To activate without taking down the app:
+
+1. In your intended Supabase SQL editor, run `database/rate-limits.sql` **once**. It creates an atomic PostgreSQL RPC and grants execution exclusively to the service-role database key. Test in a non-production project first.
+2. Confirm the Vercel project uses the matching Supabase URL/secret and a sufficiently strong `GO_RESUME_SESSION_SECRET` (or supply `GO_RESUME_RATE_LIMIT_SALT`).
+3. Set `GO_RESUME_RATE_LIMIT_ENABLED=true` in the relevant Vercel environment(s), then redeploy and verify login and coaching with test accounts.
+4. Confirm that excessive requests receive HTTP 429 and a `Retry-After` header. When the RPC is unreachable, guarded endpoints deliberately fail closed with HTTP 503. To roll back, remove/disable the flag and redeploy; no account data is affected.
+
+Limits: 60 auth requests/IP/10 min, 12 auth requests/email/10 min, 30 Gemini requests/user/hour, 100 Gemini requests/IP/hour and 120 career predictions/user/hour. Counting buckets are SHA-256 HMAC values, not plaintext identifiers. Shared-IP NAT users may be affected by group limits. No raw resume data is stored in rate-limit records.
+
+`tests/rate-limits.test.js` mocks the RPC and `GO RESUME Rate Limit Database Checks` launches a disposable PostgreSQL instance to verify atomic concurrent rate limiting and SQL permissions. Neither alone establishes the live Supabase function is installed.
 
 ## Tests and evaluation
 
@@ -94,6 +109,8 @@ node tests/parser-fixtures.test.js
 node tests/history-api.test.js
 node tests/request-size.test.js
 node tests/auth-body-size.test.js
+node tests/rate-limits.test.js
+node tests/account-isolation.test.js
 node tests/ai-provider.test.js
 node tests/report-export.test.js
 python ml/career_intelligence/train.py
@@ -108,7 +125,7 @@ npx playwright install chromium
 npm run test:browser
 ```
 
-Browser tests start a local static file server, synthesize PDF files, and mock API responses; they require no production secrets. They **do not** verify a real Supabase login/history session, actual Gemini quota or provider responses, or multi-account isolation. Those require separate integration tests and suitable test credentials.
+Browser tests use a local static file server, synthetic PDFs and mocked API responses. A separate dual-account test runs actual auth/history API handlers against an isolated fake PostgREST store; it tests isolation behavior but **not** live Supabase RLS, account lifecycle or actual provider responses. Production database verification still requires a dedicated test Supabase project and suitable test credentials.
 
 The Career Intelligence model has 180 curated bootstrap examples across 16 roles. Its evaluation numbers reflect this small constructed dataset, **not real-world accuracy**. Validate using permissioned anonymized examples and an untouched test set before making performance claims.
 
