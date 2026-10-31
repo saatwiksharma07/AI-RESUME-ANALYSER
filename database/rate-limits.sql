@@ -60,7 +60,7 @@ begin
   returning public.api_rate_limits.hits into hit_count;
 
   remaining_seconds := greatest(1, ceil(extract(epoch from
-    to_timestamp(start_epoch + p_window_seconds) - current_time))::integer);
+    (to_timestamp(start_epoch + p_window_seconds) - current_time)))::integer);
 
   -- A bounded percentage of calls cleans up expired counter rows.
   -- No user PII or resume contents are stored in these rows.
