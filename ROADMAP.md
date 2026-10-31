@@ -23,7 +23,7 @@ This roadmap separates completed code changes from features that still need test
 - [ ] Expand the **existing synthetic parser and PDF fixtures** into a representative, permissioned benchmark: real multi-column variations, tables, page breaks, unusual headings and expected JSON field values. Current CI covers text-based, image-only and clearly separated two-column synthetic PDFs; more formats and accuracy measurement remain.
 - [ ] Extend the existing parser golden regression suite to quantify per-field precision/recall for skills, dates, experience, projects and education on unseen, permissioned resumes.
 - [x] Detect image-only/scanned PDFs without extractable text and show a clear message instead of scoring empty content ([PR #21](../../pull/21)). OCR remains optional future work.
-- [ ] Expand the existing Chromium browser tests (currently demo, upload, scoring flow, PDF export and scanned/two-column PDFs) to **real backend** registration, login/logout, Job Match, saved history, deletion and multi-account separation. Current CI mocks API responses and does not verify Supabase.
+- [ ] Verify real Supabase registration, login/logout, Job Match, history deletion and account separation with **two disposable test accounts in an isolated test project**. Existing Chromium UI tests mock APIs; a new handler-level dual-account test uses in-memory fake PostgREST, not Supabase. Do not test using production user records.
 - [ ] Test all Job Match edge cases: required-only/preferred-only skills, ambiguous acronyms, missing degrees, empty or unsupported job descriptions, duplicate requirements, stale results after edits, and evidence weighting.
 - [ ] Validate a full deployed session with representative test accounts; verify unavailable GitHub/LinkedIn/Gemini providers degrade gracefully.
 
@@ -31,7 +31,7 @@ This roadmap separates completed code changes from features that still need test
 
 ## P1 — Secure and operate a public beta
 
-- [ ] Add server-enforced rate limits and abuse protection to authentication, AI coaching and resource-intensive endpoints; log only non-sensitive operational metadata.
+- [ ] Activate and verify the newly implemented atomic Supabase rate limiting on a dedicated test project, then on Vercel production. Code, SQL migration and CI tests are in PR #28, but runtime enforcement remains off until the migration and Vercel flag are applied.
 - [ ] Implement password reset securely (verified mailbox, single-use expiring reset token, rate limiting) and email verification if public registration is enabled.
 - [ ] Publish privacy/retention expectations: what is extracted, stored, sent to Gemini, shown from GitHub/LinkedIn, and how a user can delete their data.
 - [ ] Audit logs and provider requests for resume personal information; expand redaction beyond direct email/phone fields where needed.
