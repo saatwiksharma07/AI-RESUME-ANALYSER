@@ -1,3 +1,4 @@
+const { enforceRateLimits, aiChecks } = require("../_rate-limit");
 // GO RESUME — AI career analysis endpoint
 // Gemini is called server-side so the API key never reaches the browser.
 const { json, getCurrentUser, isSameOriginRequest, requestTooLarge } = require("../_auth");
@@ -262,6 +263,7 @@ module.exports = async function handler(req, res) {
   try {
     const user = await getCurrentUser(req);
     if (!user) return json(res, 401, { error: "You must be signed in to use AI Coaching." });
+    if (!await enforceRateLimits(req, res, aiChecks(req, user.id))) return;
     if (!GEMINI_API_KEY) return json(res, 503, { error: "AI coaching is not configured." });
 
     const body = req.body || {};
