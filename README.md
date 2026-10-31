@@ -97,6 +97,18 @@ Limits: 60 auth requests/IP/10 min, 12 auth requests/email/10 min, 30 Gemini req
 
 `tests/rate-limits.test.js` mocks the RPC and `GO RESUME Rate Limit Database Checks` launches a disposable PostgreSQL instance to verify atomic concurrent rate limiting and SQL permissions. Neither alone establishes the live Supabase function is installed.
 
+## Real Supabase integration test (manual, isolated)
+
+Use a **separate disposable Supabase project**, never your GO RESUME production project. After running the normal `database/schema.sql` in that project, configure the GitHub Actions environment `supabase-integration-test`:
+
+- Environment secret `GO_RESUME_TEST_SUPABASE_URL` — the test project's `https://<project-ref>.supabase.co` origin.
+- Environment secret `GO_RESUME_TEST_SUPABASE_SECRET_KEY` — that **test project's** server secret key. Never copy the production key here.
+- Environment variable `GO_RESUME_TEST_SUPABASE_PROJECT_REF` — the matching test-project subdomain/ref.
+
+Manually run **Actions → GO RESUME Isolated Supabase Integration → Run workflow** on `main`. The runner refuses to start without all three values and an explicit disposable-project confirmation. It uses real registration/login/session/history handlers and the actual Supabase REST API, creates only two randomly named test accounts, checks that neither account can access or modify the other's saved analysis, and deletes its own accounts and cascaded history in a `finally` block.
+
+The normal pull-request CI uses only mocks; **this manually triggered job will not run until you configure a dedicated test project**. Do not configure these test secrets from the live Vercel project.
+
 ## Tests and evaluation
 
 From the repository root, run:
