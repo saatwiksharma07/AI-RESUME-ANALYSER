@@ -1,13 +1,16 @@
+const { enforceRateLimits, trustedIp } = require("../_rate-limit");
 const { json, supabase, normalizeEmail, validCredentials, verifyPassword, createSession, setSessionCookie, isSameOriginRequest, requestTooLarge } = require("../_auth");
 
 module.exports = async function handler(req, res) {
   if (req.method !== "POST") return json(res, 405, { error: "Method not allowed" });
   if (!isSameOriginRequest(req)) return json(res, 403, { error: "Cross-origin authentication requests are not allowed." });
   if (requestTooLarge(req, 32 * 1024)) return json(res, 413, { error: "Authentication request is too large." });
+  if (!await enforceRateLimits(req, res, [["auth-ip", trustedIp(req)]])) return;
   try {
     const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
     if (!body || typeof body !== "object" || Array.isArray(body)) return json(res, 400, { error: "Invalid request body." });
     const email = normalizeEmail(body.email);
+    if (!await enforceRateLimits(req, res, [["auth-email", email || "missing-email"]])) return;
     const password = String(body.password || "");
     if (!validCredentials(email, password)) return json(res, 400, { error: "Enter a valid email and password of at least 8 characters." });
 
