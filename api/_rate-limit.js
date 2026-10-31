@@ -2,6 +2,7 @@
 // Enable only after database/rate-limits.sql is applied to the target project.
 // No raw email address, IP address, user ID, or resume content is persisted.
 const crypto = require("node:crypto");
+const { isIP } = require("node:net");
 const { json, supabase, normalizeEmail } = require("./_auth");
 
 const ENABLED = process.env.GO_RESUME_RATE_LIMIT_ENABLED === "true";
@@ -18,7 +19,7 @@ function trustedIp(req) {
   // Do not use user-controlled X-Forwarded-For or arbitrary headers to
   // construct rate limit identities (they can be spoofed).
   const primary = String(req.headers?.["x-vercel-forwarded-for"] || req.headers?.["x-real-ip"] || "").split(",")[0].trim();
-  if (primary && primary.length <= 100) return primary;
+  if (isIP(primary)) return primary;
   // One shared bucket is safer than letting missing-IP traffic bypass limits.
   return "unknown";
 }
