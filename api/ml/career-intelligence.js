@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import auth from '../_auth.js';
+import rateLimiter from '../_rate-limit.js';
 import path from 'node:path';
 
 // GO RESUME Career Intelligence API
@@ -104,6 +105,7 @@ export default async function handler(req,res) {
     if(requestTooLarge(req,512 * 1024)) return res.status(413).json({error:'Career Intelligence request is too large.'});
     const currentUser = await getCurrentUser(req);
     if(!currentUser?.id) return res.status(401).json({error:'You must be signed in.'});
+    if(!await rateLimiter.enforceRateLimits(req,res,rateLimiter.mlChecks(currentUser.id))) return;
     const resume=req.body?.resume||{}; const text=flatten(resume); if(text.trim().length<20) return res.status(400).json({error:'Not enough resume information to predict a career role.'});
     const result=predictions(text); const top=result[0]; return res.status(200).json({model:MODEL.algorithm,modelVersion:MODEL.version,trainingDocuments:MODEL.training_documents,trainingRoles:MODEL.classes.length,predictions:result,topRole:top.role,careerFit:top.careerFit,skillGaps:top.missingSkills,method:'65% ML language match + 25% required-skill evidence + 10% preferred-skill evidence',fitMethod:'75% required-skill coverage + 25% preferred-skill coverage with practical skill equivalence'});
   } catch(err) { console.error('Career Intelligence error:',err); return res.status(500).json({error:'Career Intelligence prediction failed.',detail:process.env.NODE_ENV==='production'?'Model prediction runtime error.':String(err.message||err)}); }
