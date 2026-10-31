@@ -32,7 +32,7 @@ language plpgsql volatile security definer
 set search_path = ''
 as $$
 declare
-  current_time timestamptz := clock_timestamp();
+  v_now timestamptz := clock_timestamp();
   start_epoch bigint;
   window_id_value bigint;
   hit_count integer;
@@ -46,7 +46,7 @@ begin
     raise exception 'Invalid rate limit parameters' using errcode='22023';
   end if;
 
-  start_epoch := floor(extract(epoch from current_time) / p_window_seconds)::bigint * p_window_seconds;
+  start_epoch := floor(extract(epoch from v_now) / p_window_seconds)::bigint * p_window_seconds;
   window_id_value := start_epoch;
 
   -- Atomic INSERT ON CONFLICT avoids SELECT-then-UPDATE races.
@@ -60,13 +60,13 @@ begin
   returning public.api_rate_limits.hits into hit_count;
 
   remaining_seconds := greatest(1, ceil(extract(epoch from
-    (to_timestamp(start_epoch + p_window_seconds) - current_time)))::integer);
+    (to_timestamp(start_epoch + p_window_seconds) - v_now)))::integer);
 
   -- A bounded percentage of calls cleans up expired counter rows.
   -- No user PII or resume contents are stored in these rows.
   if random() < 0.01 then
     delete from public.api_rate_limits
-    where expires_at < current_time - interval '1 hour';
+    where expires_at < v_now - interval '1 hour';
   end if;
 
   return query select (hit_count <= p_limit),
