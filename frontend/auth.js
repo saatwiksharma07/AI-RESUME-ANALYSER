@@ -88,7 +88,12 @@ async function callAuth(path, payload) {
     });
     let data = {};
     try { data = await response.json(); } catch (_) {}
-    if (!response.ok) throw new Error(data.error || "Authentication request failed.");
+    if (!response.ok) {
+        const error = new Error(data.error || "Authentication request failed.");
+        error.code = data.code;
+        error.status = response.status;
+        throw error;
+    }
     return data;
 }
 
@@ -144,6 +149,11 @@ if (loginForm) {
             return data;
         } catch (error) {
             setMessage(error.message);
+            const verifyLink = document.getElementById("loginVerifyLink");
+            if (verifyLink && error.code === "EMAIL_NOT_VERIFIED") {
+                verifyLink.href = "register.html?verify=" + encodeURIComponent(email);
+                verifyLink.hidden = false;
+            }
         } finally {
             if (button) { button.disabled = false; button.textContent = "Sign In"; }
         }
@@ -159,11 +169,75 @@ if (demoLogin) {
     });
 }
 
+async function otpFeaturesEnabled() {
+    try {
+        const result = await fetch("/api/auth/features", {
+            credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" }
+        });
+        return result.ok && (await result.json()).emailVerificationEnabled === true;
+    } catch (_) { return false; }
+}
 const forgotPassword = document.getElementById("forgotPassword");
 if (forgotPassword) {
-    forgotPassword.addEventListener("click", event => {
+    forgotPassword.addEventListener("click", async event => {
         event.preventDefault();
-        setMessage("Password recovery is not available yet. Please contact support or create a new account.");
+        if (!(await ensureCanonicalOrigin())) return;
+        if (!(await otpFeaturesEnabled())) {
+            setMessage("Email-based password recovery is being configured. Please try again later.");
+            return;
+        }
+        document.getElementById("loginForm").hidden = true;
+        document.getElementById("passwordRecovery").hidden = false;
+        document.getElementById("resetEmail").value = document.getElementById("loginEmail").value;
+        document.getElementById("resetEmail").focus();
+    });
+}
+const resetRequestForm = document.getElementById("resetRequestForm");
+if (resetRequestForm) {
+    resetRequestForm.addEventListener("submit", async event => {
+        event.preventDefault();
+        const email = normalizeEmail(document.getElementById("resetEmail").value);
+        const message = document.getElementById("recoveryMessage");
+        const button = resetRequestForm.querySelector('button[type="submit"]');
+        button.disabled = true;
+        try {
+            await callAuth("/api/auth/request-password-reset", { email });
+            message.textContent = "If the address is registered, a reset code has been sent.";
+            message.style.color = "#5eead4";
+            resetRequestForm.hidden = true;
+            document.getElementById("resetCompleteForm").hidden = false;
+        } catch (error) {
+            message.textContent = error.message;
+            message.style.color = "#fb7185";
+        } finally { button.disabled = false; }
+    });
+}
+const resetCompleteForm = document.getElementById("resetCompleteForm");
+if (resetCompleteForm) {
+    resetCompleteForm.addEventListener("submit", async event => {
+        event.preventDefault();
+        const password = document.getElementById("resetNewPassword").value;
+        const confirm = document.getElementById("resetNewConfirm").value;
+        const message = document.getElementById("recoveryMessage");
+        if (password.length < 8 || password !== confirm) {
+            message.style.color = "#fb7185";
+            message.textContent = "Passwords must match and contain at least 8 characters.";
+            return;
+        }
+        const button = resetCompleteForm.querySelector('button[type="submit"]');
+        button.disabled = true;
+        try {
+            await callAuth("/api/auth/reset-password", {
+                email: normalizeEmail(document.getElementById("resetEmail").value),
+                code: document.getElementById("resetCode").value.trim(), password
+            });
+            resetCompleteForm.hidden = true;
+            message.style.color = "#5eead4";
+            message.textContent = "Password updated. You can now sign in with your new password.";
+        } catch (error) {
+            message.textContent = error.message;
+            message.style.color = "#fb7185";
+        } finally { button.disabled = false; }
     });
 }
 
@@ -191,6 +265,12 @@ if (registerForm) {
         try {
             if (!(await ensureCanonicalOrigin())) return;
             const data = await callAuth("/api/auth/register", { name, email, password });
+            if (data.verificationRequired) {
+                document.getElementById("registerPassword").value = "";
+                document.getElementById("registerConfirm").value = "";
+                showEmailVerification(email);
+                return;
+            }
 
             // Registration also issues an HttpOnly session cookie. Verify that
             // the browser can immediately resolve that cookie to the account
@@ -218,5 +298,71 @@ if (registerForm) {
         } finally {
             if (button) { button.disabled = false; button.textContent = "Create Account"; }
         }
+    });
+}
+
+let pendingVerificationEmail = "";
+function showEmailVerification(email) {
+    pendingVerificationEmail = normalizeEmail(email);
+    const form = document.getElementById("registerForm");
+    const panel = document.getElementById("emailVerificationPanel");
+    if (!panel || !form) return;
+    form.hidden = true;
+    panel.hidden = false;
+    const description = document.getElementById("verifyDescription");
+    description.textContent = "Enter the six-digit code sent to " + pendingVerificationEmail + ". It expires after 10 minutes.";
+    document.getElementById("verificationCode").focus();
+}
+const verifyParam = new URLSearchParams(window.location.search).get("verify");
+if (verifyParam && document.getElementById("emailVerificationPanel")) {
+    otpFeaturesEnabled().then(enabled => {
+        if (enabled) showEmailVerification(verifyParam);
+    });
+}
+const emailVerificationForm = document.getElementById("emailVerificationForm");
+if (emailVerificationForm) {
+    emailVerificationForm.addEventListener("submit", async event => {
+        event.preventDefault();
+        const button = emailVerificationForm.querySelector('button[type="submit"]');
+        const message = document.getElementById("verificationMessage");
+        button.disabled = true;
+        try {
+            if (!(await ensureCanonicalOrigin())) return;
+            const data = await callAuth("/api/auth/verify-email", {
+                email: pendingVerificationEmail,
+                code: document.getElementById("verificationCode").value.trim()
+            });
+            const check = await fetch("/api/auth/me", {
+                credentials: "same-origin", cache: "no-store"
+            });
+            const verified = await check.json().catch(() => ({}));
+            if (!check.ok || !verified?.authenticated ||
+                verified.user?.id !== data.user?.id) {
+                throw new Error("Email verified, but your session could not be confirmed. Please sign in.");
+            }
+            sessionStorage.removeItem(GO_RESUME_DEMO);
+            localStorage.removeItem(GO_RESUME_DEMO);
+            message.style.color = "#5eead4";
+            message.textContent = "Email verified. Opening your workspace...";
+            window.setTimeout(goToWorkspace, 300);
+        } catch (error) {
+            message.style.color = "#fb7185";
+            message.textContent = error.message;
+        } finally { button.disabled = false; }
+    });
+}
+const resendVerification = document.getElementById("resendVerificationCode");
+if (resendVerification) {
+    resendVerification.addEventListener("click", async () => {
+        const message = document.getElementById("verificationMessage");
+        resendVerification.disabled = true;
+        try {
+            await callAuth("/api/auth/resend-verification", { email: pendingVerificationEmail });
+            message.style.color = "#5eead4";
+            message.textContent = "If verification is pending, a new code may have been sent.";
+        } catch (error) {
+            message.style.color = "#fb7185";
+            message.textContent = error.message;
+        } finally { resendVerification.disabled = false; }
     });
 }
