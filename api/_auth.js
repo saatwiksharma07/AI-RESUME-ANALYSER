@@ -174,9 +174,13 @@ async function createSession(userId) {
 async function getCurrentUser(req) {
   const token = parseCookies(req)[SESSION_COOKIE];
   if (!token) return null;
-  const rows = await supabase(`auth_sessions?select=user_id,expires_at,users(id,name,email)&token_hash=eq.${encodeURIComponent(tokenHash(token))}&expires_at=gt.${encodeURIComponent(new Date().toISOString())}&limit=1`);
+  const userFields = process.env.GO_RESUME_EMAIL_VERIFICATION_ENABLED === "true"
+    ? "id,name,email,email_verified_at" : "id,name,email";
+  const rows = await supabase(`auth_sessions?select=user_id,expires_at,users(${userFields})&token_hash=eq.${encodeURIComponent(tokenHash(token))}&expires_at=gt.${encodeURIComponent(new Date().toISOString())}&limit=1`);
   const row = Array.isArray(rows) ? rows[0] : null;
   if (!row?.users) return null;
+  if (process.env.GO_RESUME_EMAIL_VERIFICATION_ENABLED === "true" &&
+      !row.users.email_verified_at) return null;
   return { id: row.users.id, name: row.users.name, email: row.users.email, expiresAt: row.expires_at, token };
 }
 

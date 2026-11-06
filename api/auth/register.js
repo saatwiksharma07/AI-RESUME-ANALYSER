@@ -1,4 +1,5 @@
 const { enforceRateLimits, trustedIp } = require("../_rate-limit");
+const { ENABLED: REQUIRE_EMAIL_VERIFICATION, assertReady, issue } = require("../_email-otp");
 const { json, supabase, normalizeEmail, validCredentials, hashPassword, createSession, setSessionCookie, isSameOriginRequest, requestTooLarge } = require("../_auth");
 
 module.exports = async function handler(req, res) {
@@ -16,10 +17,31 @@ module.exports = async function handler(req, res) {
     if (!name || name.length > 100 || !validCredentials(email, password)) return json(res, 400, { error: "Enter a name, valid email, and password of at least 8 characters." });
     const existing = await supabase(`users?select=id&email=eq.${encodeURIComponent(email)}&limit=1`);
     if (Array.isArray(existing) && existing.length) return json(res, 409, { error: "An account already exists for this email." });
+    if (REQUIRE_EMAIL_VERIFICATION) {
+      try { assertReady(); } catch (_) {
+        return json(res, 503, { error: "Email verification is not configured yet." });
+      }
+    }
     const passwordHash = await hashPassword(password);
-    const created = await supabase("users", { method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify({ name, email, password_hash: passwordHash }) });
+    const userFields = { name, email, password_hash: passwordHash };
+    if (REQUIRE_EMAIL_VERIFICATION) userFields.email_verified_at = null;
+    const created = await supabase("users", {
+      method: "POST",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify(userFields)
+    });
     const user = Array.isArray(created) ? created[0] : null;
     if (!user?.id) return json(res, 500, { error: "Account could not be created." });
+    if (REQUIRE_EMAIL_VERIFICATION) {
+      try {
+        if (!await issue(email, user.id, "signup")) {
+          return json(res, 503, { error: "Account created but code delivery is temporarily limited. Request a new verification code shortly." });
+        }
+      } catch (_) {
+        return json(res, 503, { error: "Account created, but email delivery failed. Use Resend verification code to try again." });
+      }
+      return json(res, 202, { verificationRequired: true, email, message: "Check your inbox for your verification code." });
+    }
     const session = await createSession(user.id);
     setSessionCookie(res, session.token);
     return json(res, 201, { user: { id: user.id, name: user.name, email: user.email } });
