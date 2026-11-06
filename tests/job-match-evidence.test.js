@@ -121,10 +121,13 @@ assert.equal(box.dataset.evidenceMatchScore, undefined);
 assert.match(status.textContent, /Insufficient JD skill signals/);
 assert.equal(events.filter(e => e.type === "goResume:job-match-finalized").at(-1).detail.insufficientSignals, true);
 
-// Repeating the same input must remain safe and avoid publishing another result.
+// A fresh render of the same insufficient JD must discard any new numeric
+// Intelligence Match and publish a fresh non-scorable final state.
 const eventCount = events.length;
+scoreValue.textContent = "97%";
 window.dispatchEvent(new CustomEvent("goResume:job-match-rendered"));
-assert.equal(events.filter(e => e.type === "goResume:job-match-finalized").length, 1);
+assert.equal(events.filter(e => e.type === "goResume:job-match-finalized").length, 2);
+assert.equal(scoreValue.textContent, "—");
 assert.ok(events.length > eventCount);
 
 renderJob("Preferred Skills:\n- Docker", 76);
