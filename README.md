@@ -97,6 +97,14 @@ Limits: 60 auth requests/IP/10 min, 12 auth requests/email/10 min, 30 Gemini req
 
 `tests/rate-limits.test.js` mocks the RPC and `GO RESUME Rate Limit Database Checks` launches a disposable PostgreSQL instance to verify atomic concurrent rate limiting and SQL permissions. Neither alone establishes the live Supabase function is installed.
 
+## Local Supabase integration tests (automatic, isolated)
+
+Every pull request runs `GO RESUME Disposable Local Supabase Integration`, which uses the official Supabase CLI with Docker on GitHub Actions. It prepares the current `database/schema.sql` and `database/rate-limits.sql` in a **fresh local PostgreSQL + PostgREST stack** (no hosted Supabase project, billing, user data or cloud secrets). The real API handlers create two synthetic users, verify login/logout and bidirectional report-history boundaries, and delete their own fixtures. A separate test verifies the actual SQL rate-limit RPC returns HTTP 429 after the configured threshold and confirms anonymous browser keys cannot query the account tables or privileged RPC.
+
+Only `http://127.0.0.1:54321` is allowed in local mode; the cloud integration runner's strict production-ref checks remain unchanged for hosted testing. Supabase CLI is pinned to its stable v2 channel until CLI v3 migration is reviewed.
+
+These checks verify the actual locally running Supabase Data API and SQL schema, **not the remotely hosted production database or its environment configuration**. The hosted manual test below is still needed as part of public-beta readiness.
+
 ## Real Supabase integration test (manual, isolated)
 
 Use a **separate disposable Supabase project**, never your GO RESUME production project. After running the normal `database/schema.sql` in that project, configure the GitHub Actions environment `supabase-integration-test`:

@@ -64,4 +64,14 @@ alter table public.auth_sessions enable row level security;
 alter table public.linkedin_connections enable row level security;
 alter table public.analysis_history enable row level security;
 
--- The Vercel API uses the Supabase server key; there are no public browser policies.
+-- Supabase may not automatically expose newly created tables to its Data API.
+-- GO RESUME's Vercel endpoints use the server-only service-role key and
+-- enforce per-user ownership in handlers, so grant the API access needed
+-- to that role exclusively. Browser roles must not read account/history data.
+revoke all on public.users, public.auth_sessions, public.linkedin_connections,
+  public.analysis_history from anon, authenticated;
+grant select, insert, update, delete on public.users, public.auth_sessions,
+  public.linkedin_connections, public.analysis_history to service_role;
+
+-- No policies exist for anon/authenticated: only server-side API calls are allowed.
+-- Never ship the service-role key to the browser.

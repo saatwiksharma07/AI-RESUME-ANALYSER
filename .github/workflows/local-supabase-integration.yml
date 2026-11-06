@@ -1,0 +1,82 @@
+name: GO RESUME Disposable Local Supabase Integration
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  local-integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      # v3 of Supabase CLI changed remote/local command defaults in Nov 2026.
+      # Use the documented stable v2 channel while this workflow is validated.
+      - uses: supabase/setup-cli@v3
+        with:
+          version: v2.stable
+      - name: Prepare disposable local Supabase schema
+        run: |
+          set -euo pipefail
+          supabase --version
+          supabase init
+          mkdir -p supabase/migrations
+          cp database/schema.sql supabase/migrations/20261106000100_go_resume_schema.sql
+          cp database/rate-limits.sql supabase/migrations/20261106000200_go_resume_rate_limits.sql
+      - name: Start local PostgreSQL and Supabase REST API
+        run: |
+          set -euo pipefail
+          # Auth is required to initialize and expose local API role keys.
+          # Keep all other nonessential services off to reduce CI overhead.
+          supabase start -x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor,mailpit
+      - name: Restrict integration credentials to the local Docker API
+        run: |
+          set -euo pipefail
+          # CLI output includes disposable keys: never print the env output.
+          supabase status -o env > "$RUNNER_TEMP/supabase-local.env"
+          set -a
+          source "$RUNNER_TEMP/supabase-local.env"
+          set +a
+          test "$API_URL" = "http://127.0.0.1:54321"
+          # Newer Supabase CLI versions emit sb_secret_/sb_publishable_
+          # credentials in place of the legacy JWT-based role keys.
+          server_key="${SERVICE_ROLE_KEY:-${SECRET_KEY:-}}"
+          browser_key="${ANON_KEY:-${PUBLISHABLE_KEY:-}}"
+          # Diagnostics include only names; NEVER log status values/keys.
+          printf 'Local status fields: '
+          cut -d= -f1 "$RUNNER_TEMP/supabase-local.env" | tr '\n' ' '
+          printf '\n'
+          # Some CLI versions omit one or both legacy JWT credentials.
+          # Only the local Docker stack's JWT secret may be used for fallback.
+          if [ -z "$server_key" ] || [ -z "$browser_key" ]; then
+            test -n "${JWT_SECRET:-}"
+            if [ -z "$server_key" ]; then
+              server_key="$(node tests/local-supabase-key.js service_role)"
+            fi
+            if [ -z "$browser_key" ]; then
+              browser_key="$(node tests/local-supabase-key.js anon)"
+            fi
+          fi
+          test -n "$server_key"
+          test -n "$browser_key"
+          echo "::add-mask::$server_key"
+          echo "::add-mask::$browser_key"
+          echo "GO_RESUME_TEST_SUPABASE_URL=$API_URL" >> "$GITHUB_ENV"
+          echo "GO_RESUME_TEST_SUPABASE_SECRET_KEY=$server_key" >> "$GITHUB_ENV"
+          echo "GO_RESUME_TEST_SUPABASE_ANON_KEY=$browser_key" >> "$GITHUB_ENV"
+          echo "GO_RESUME_TEST_ISOLATED=I_CONFIRM_THIS_SUPABASE_PROJECT_IS_DISPOSABLE" >> "$GITHUB_ENV"
+          echo "GO_RESUME_TEST_LOCAL=I_CONFIRM_THIS_IS_A_LOCAL_SUPABASE_STACK" >> "$GITHUB_ENV"
+      - name: Exercise actual registration, sessions and two-account history isolation
+        run: node tests/supabase-integration.test.js
+      - name: Verify real API rate limiting and browser-role permission denials
+        run: node tests/supabase-local-rate-limit.test.js
+      - name: Dispose of Docker test services
+        if: always()
+        run: supabase stop --no-backup || true

@@ -5,41 +5,55 @@ const assert = require("node:assert/strict");
 const crypto = require("node:crypto");
 
 const marker = "I_CONFIRM_THIS_SUPABASE_PROJECT_IS_DISPOSABLE";
+const localMarker = "I_CONFIRM_THIS_IS_A_LOCAL_SUPABASE_STACK";
 const urlText = process.env.GO_RESUME_TEST_SUPABASE_URL || "";
 const key = process.env.GO_RESUME_TEST_SUPABASE_SECRET_KEY || "";
 const ref = process.env.GO_RESUME_TEST_SUPABASE_PROJECT_REF || "";
 const productionRef = process.env.GO_RESUME_PRODUCTION_SUPABASE_PROJECT_REF || "";
-// This is the current GO RESUME production project. Keep it on the denylist
-// even if the workflow variable is accidentally missing or misconfigured.
-// Project refs are identifiers, NOT passwords or database access tokens.
+const localMode = process.env.GO_RESUME_TEST_LOCAL === localMarker;
+// Existing GO RESUME production project. Retain as an independent hard stop.
 const knownProductionRefs = new Set(["htavdqeldtcepumdxetf"]);
-if (process.env.GO_RESUME_TEST_ISOLATED !== marker || !urlText || !key || !ref) {
-  throw new Error("Dedicated test Supabase credentials, project ref, and explicit isolation confirmation are required.");
+
+if (localMode) {
+  // This opt-in cannot be used to contact a hosted or tunneled HTTP endpoint.
+  // It exists solely to test a fresh, disposable Supabase CLI Docker stack
+  // whose API gateway binds to the default loopback port in GitHub Actions.
+  if (process.env.GO_RESUME_TEST_ISOLATED !== marker || !key ||
+      urlText !== "http://127.0.0.1:54321") {
+    throw new Error("Local integration requires explicit isolation confirmation, loopback URL and local secret.");
+  }
+  if (process.env.SUPABASE_URL || process.env.SUPABASE_SECRET_KEY ||
+      process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    throw new Error("Local integration refuses inherited application database credentials.");
+  }
+} else {
+  if (process.env.GO_RESUME_TEST_ISOLATED !== marker || !urlText || !key || !ref) {
+    throw new Error("Dedicated test Supabase credentials, project ref, and explicit isolation confirmation are required.");
+  }
+  const target = new URL(urlText);
+  if (target.protocol !== "https:" ||
+      target.host !== ref + ".supabase.co" ||
+      ref.length < 10 ||
+      !/^[a-z0-9]+$/.test(ref)) {
+    throw new Error("Test URL must match the explicitly supplied dedicated Supabase project ref.");
+  }
+  // GitHub Actions does not inherit Vercel's SUPABASE_URL. Require a separate
+  // production ref so test credentials can never silently target production.
+  if (!/^[a-z0-9]{10,}$/.test(productionRef)) {
+    throw new Error("A valid production Supabase project ref must be provided for isolation verification.");
+  }
+  if (ref === productionRef || knownProductionRefs.has(ref)) {
+    throw new Error("Test Supabase project ref matches a production Supabase project; refusing to run.");
+  }
+  if (target.href !== target.origin + "/" ||
+      (urlText !== target.origin && urlText !== target.origin + "/")) {
+    throw new Error("Test Supabase URL must be an HTTPS project origin without a path or query.");
+  }
+  if (process.env.SUPABASE_URL && process.env.SUPABASE_URL.replace(/\/$/, "") === target.origin) {
+    throw new Error("Test Supabase URL matches the regular application Supabase URL; refusing to modify it.");
+  }
 }
-const target = new URL(urlText);
-if (target.protocol !== "https:" ||
-    target.host !== ref + ".supabase.co" ||
-    ref.length < 10 ||
-    !/^[a-z0-9]+$/.test(ref)) {
-  throw new Error("Test URL must match the explicitly supplied dedicated Supabase project ref.");
-}
-// An explicit, independently supplied production ref must be present before
-// *any* connection. The normal GitHub workflow does not inherit the Vercel
-// production SUPABASE_URL, so that earlier protection was insufficient.
-if (!/^[a-z0-9]{10,}$/.test(productionRef)) {
-  throw new Error("A valid production Supabase project ref must be provided for isolation verification.");
-}
-if (ref === productionRef || knownProductionRefs.has(ref)) {
-  throw new Error("Test Supabase project ref matches a production Supabase project; refusing to run.");
-}
-// Do not silently discard a trailing /rest/v1 path, search query, or port.
-if (target.href !== target.origin + "/" || urlText !== target.origin && urlText !== target.origin + "/") {
-  throw new Error("Test Supabase URL must be an HTTPS project origin without a path or query.");
-}
-if (process.env.SUPABASE_URL && process.env.SUPABASE_URL.replace(/\/$/, "") === target.origin) {
-  throw new Error("Test Supabase URL matches the regular application Supabase URL; refusing to modify it.");
-}
-process.env.SUPABASE_URL = target.origin;
+process.env.SUPABASE_URL = urlText.replace(/\/$/, "");
 process.env.SUPABASE_SECRET_KEY = key;
 delete process.env.SUPABASE_SERVICE_ROLE_KEY;
 process.env.GO_RESUME_RATE_LIMIT_ENABLED = "false";
