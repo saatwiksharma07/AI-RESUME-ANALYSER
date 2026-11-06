@@ -5,6 +5,9 @@ const { json, supabase, normalizeEmail, validCredentials, hashPassword, createSe
 
 module.exports = async function handler(req, res) {
   if (req.method !== "POST") return json(res, 405, { error: "Method not allowed" });
+  // Reject cross-origin and oversized requests *before* parsing action payloads.
+  if (!isSameOriginRequest(req)) return json(res, 403, { error: "Cross-origin authentication requests are not allowed." });
+  if (requestTooLarge(req, 32 * 1024)) return json(res, 413, { error: "Authentication request is too large." });
   // Shared /api/auth/register route for signup, resend and confirmation.
   // Reject unknown actions; do not accidentally create accounts for them.
   let action = "";
@@ -17,8 +20,7 @@ module.exports = async function handler(req, res) {
       return json(res, 400, { error: "Invalid authentication action." });
     return registerOtpAction(req, res, action);
   }
-  if (!isSameOriginRequest(req)) return json(res, 403, { error: "Cross-origin authentication requests are not allowed." });
-  if (requestTooLarge(req, 32 * 1024)) return json(res, 413, { error: "Authentication request is too large." });
+
   if (!await enforceRateLimits(req, res, [["auth-ip", trustedIp(req)]])) return;
   try {
     const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
