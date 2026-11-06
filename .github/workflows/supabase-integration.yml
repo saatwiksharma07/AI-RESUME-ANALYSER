@@ -39,3 +39,11 @@ jobs:
           GO_RESUME_PRODUCTION_SUPABASE_PROJECT_REF: htavdqeldtcepumdxetf
           GO_RESUME_TEST_ISOLATED: I_CONFIRM_THIS_SUPABASE_PROJECT_IS_DISPOSABLE
         run: node tests/supabase-integration.test.js
+      - name: Verify hosted staging HTTP 429, Retry-After and clean up counters
+        env:
+          GO_RESUME_TEST_SUPABASE_URL: https://ylltkxofujzhlnksiodv.supabase.co
+          GO_RESUME_TEST_SUPABASE_SECRET_KEY: ${{ secrets.GO_RESUME_TEST_SUPABASE_SECRET_KEY }}
+          GO_RESUME_TEST_SUPABASE_PROJECT_REF: ylltkxofujzhlnksiodv
+          GO_RESUME_PRODUCTION_SUPABASE_PROJECT_REF: htavdqeldtcepumdxetf
+          GO_RESUME_TEST_ISOLATED: I_CONFIRM_THIS_SUPABASE_PROJECT_IS_DISPOSABLE
+        run: node tests/supabase-hosted-rate-limit.test.js
