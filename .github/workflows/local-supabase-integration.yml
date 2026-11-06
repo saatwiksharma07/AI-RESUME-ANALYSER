@@ -48,6 +48,21 @@ jobs:
           # credentials in place of the legacy JWT-based role keys.
           server_key="${SERVICE_ROLE_KEY:-${SECRET_KEY:-}}"
           browser_key="${ANON_KEY:-${PUBLISHABLE_KEY:-}}"
+          # Diagnostics include only names; NEVER log status values/keys.
+          printf 'Local status fields: '
+          cut -d= -f1 "$RUNNER_TEMP/supabase-local.env" | tr '\n' ' '
+          printf '\n'
+          # Some CLI versions omit one or both legacy JWT credentials.
+          # Only the local Docker stack's JWT secret may be used for fallback.
+          if [ -z "$server_key" ] || [ -z "$browser_key" ]; then
+            test -n "${JWT_SECRET:-}"
+            if [ -z "$server_key" ]; then
+              server_key="$(node tests/local-supabase-key.js service_role)"
+            fi
+            if [ -z "$browser_key" ]; then
+              browser_key="$(node tests/local-supabase-key.js anon)"
+            fi
+          fi
           test -n "$server_key"
           test -n "$browser_key"
           echo "::add-mask::$server_key"
