@@ -1,4 +1,5 @@
 const { enforceRateLimits, trustedIp } = require("../_rate-limit");
+const { ENABLED: REQUIRE_EMAIL_VERIFICATION } = require("../_email-otp");
 const { json, supabase, normalizeEmail, validCredentials, verifyPassword, createSession, setSessionCookie, isSameOriginRequest, requestTooLarge } = require("../_auth");
 
 module.exports = async function handler(req, res) {
@@ -14,9 +15,13 @@ module.exports = async function handler(req, res) {
     const password = String(body.password || "");
     if (!validCredentials(email, password)) return json(res, 400, { error: "Enter a valid email and password of at least 8 characters." });
 
-    const rows = await supabase(`users?select=id,name,email,password_hash&email=eq.${encodeURIComponent(email)}&limit=1`);
+    const projection = REQUIRE_EMAIL_VERIFICATION ? "id,name,email,password_hash,email_verified_at" : "id,name,email,password_hash";
+    const rows = await supabase(`users?select=${projection}&email=eq.${encodeURIComponent(email)}&limit=1`);
     const user = Array.isArray(rows) ? rows[0] : null;
     if (!user || !(await verifyPassword(password, user.password_hash))) return json(res, 401, { error: "Incorrect email or password." });
+    if (REQUIRE_EMAIL_VERIFICATION && !user.email_verified_at) {
+      return json(res, 403, { code: "EMAIL_NOT_VERIFIED", error: "Verify your email address before signing in." });
+    }
 
     const session = await createSession(user.id);
     setSessionCookie(res, session.token);

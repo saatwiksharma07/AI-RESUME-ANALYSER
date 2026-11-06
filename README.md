@@ -84,6 +84,20 @@ See [`.env.example`](.env.example) for full comments and placeholders.
 
 Do not expose database secret keys, Gemini keys or OAuth secrets to frontend JavaScript.
 
+## Email-verified accounts and password recovery (opt-in)
+
+GO RESUME now supports six-digit email verification during signup, controlled resend, and email-OTP password recovery through the server-only Resend transactional email API. Until activated, the existing login/signup flow is unchanged. Existing accounts keep their saved history and sessions.
+
+**Activation order:** Do not activate in production yet.
+
+1. Run `database/email-verification.sql` **in a disposable test project first**, then apply to the target database only after reviewing the migration. It adds an `email_verified_at` column, marks existing accounts as legacy-verified, and creates a private challenge table with service-role-only SQL RPCs. The existing-user backfill is performed only when the column is initially added.
+2. Enable and verify the distributed rate-limiter RPC for the same database (`GO_RESUME_RATE_LIMIT_ENABLED=true`). **The email OTP feature fails closed unless this is enabled** so anonymous email requests have shared, durable throttling.
+3. Verify a sending domain with [Resend](https://resend.com), create a server-side API key, and set `RESEND_API_KEY`, `GO_RESUME_EMAIL_FROM`, and a long random `GO_RESUME_OTP_SECRET` (or use a strong `GO_RESUME_SESSION_SECRET`). Never put keys in frontend files or GitHub commits.
+4. Then set `GO_RESUME_EMAIL_VERIFICATION_ENABLED=true` in the desired Vercel environment and redeploy. Test actual inbox delivery with a permissioned email, OTP expiry (10 minutes), five incorrect attempts, resend limits (once/minute; up to five/hour), verification, session creation, reset and old-session revocation.
+5. Roll back by removing the flag and redeploying; legacy signup/login behavior resumes. Do not set this flag until the migration and delivery service are ready.
+
+When activated, **new** users stay unverified until they submit the emailed code, and **existing** accounts are preserved. Each OTP is HMAC-hashed server-side, single use, and consumed transactionally. Browser roles have no access to the challenge table or privileged RPCs. Sending emails requires an external provider with a verified sending domain; no live email is sent in CI.
+
 ## Distributed rate-limit activation
 
 Login, registration, Gemini Career Coach and Career Intelligence have **code-level distributed rate-limit guards**, but they are **disabled by default until the database migration is applied**. To activate without taking down the app:

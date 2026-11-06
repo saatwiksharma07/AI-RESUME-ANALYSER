@@ -30,6 +30,7 @@ jobs:
           mkdir -p supabase/migrations
           cp database/schema.sql supabase/migrations/20261106000100_go_resume_schema.sql
           cp database/rate-limits.sql supabase/migrations/20261106000200_go_resume_rate_limits.sql
+          cp database/email-verification.sql supabase/migrations/20261107000300_go_resume_email_verification.sql
       - name: Start local PostgreSQL and Supabase REST API
         run: |
           set -euo pipefail
@@ -77,6 +78,8 @@ jobs:
         run: node tests/supabase-integration.test.js
       - name: Verify real API rate limiting and browser-role permission denials
         run: node tests/supabase-local-rate-limit.test.js
+      - name: Verify email OTP signup, replay defense and password recovery
+        run: node tests/email-otp-integration.test.js
       - name: Dispose of Docker test services
         if: always()
         run: supabase stop --no-backup || true

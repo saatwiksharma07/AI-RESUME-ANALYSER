@@ -32,7 +32,7 @@ This roadmap separates completed code changes from features that still need test
 ## P1 — Secure and operate a public beta
 
 - [ ] Activate and verify the atomic Supabase rate limiting on Vercel production. Staging schema/RPC and local HTTP 429 tests have passed; the hosted GitHub Actions integration workflow now includes a *staging-only* HTTP 429 and Retry-After test using synthetic credentials, which still needs a successful manual workflow run. **Production Supabase SQL/table inspection timed out on 2026-11-06**; do not enable Vercel's `GO_RESUME_RATE_LIMIT_ENABLED` until the production RPC is installed and verified. Production config remains unchanged.
-- [ ] Implement password reset securely (verified mailbox, single-use expiring reset token, rate limiting) and email verification if public registration is enabled.
+- [ ] Activate the opt-in verified-signup/email-OTP recovery flow in hosted staging and then production after a verified email sender is configured. Six-digit OTP, single-use SQL challenge RPCs, atomic reset/session revocation and UI are implemented on a feature branch; production remains legacy until the migration, durable rate limiter and Resend API key are configured and acceptance tests pass.
 - [ ] Publish privacy/retention expectations: what is extracted, stored, sent to Gemini, shown from GitHub/LinkedIn, and how a user can delete their data.
 - [ ] Audit logs and provider requests for resume personal information; expand redaction beyond direct email/phone fields where needed.
 - [ ] Add provider timeout, retry and quota handling with clear UI states. Test signed-out and demo behavior for API-only features.
