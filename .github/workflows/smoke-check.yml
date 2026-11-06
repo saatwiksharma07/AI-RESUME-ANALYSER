@@ -80,6 +80,8 @@ jobs:
         run: node tests/supabase-guard.test.js
       - name: Run hosted rate-limit preflight safety guards
         run: node tests/supabase-hosted-guard.test.js
+      - name: Verify email OTP integration preflight guards
+        run: node tests/email-otp-guard.test.js
       - name: Run Job Match evidence browser regression
         run: node tests/job-match-evidence.test.js
       - name: Run PDF text-layer validation regressions
