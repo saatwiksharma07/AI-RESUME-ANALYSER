@@ -45,6 +45,16 @@
     return (ALIASES[skill] || [skill]).some(alias => normalized.includes(` ${norm(alias)} `));
   }
 
+  // Read formatted and inline requirement headings without turning ordinary
+  // responsibilities into mandatory skills. Required wins when a skill appears
+  // in both buckets so coverage is never double-counted.
+  function requirementMode(heading) {
+    if (/^(required|requirements|required qualifications|required skills|required experience|must have|mandatory|minimum qualifications)$/i.test(heading)) return "required";
+    if (/^(preferred|preferred qualifications|preferred skills|nice to have|nice-to-have|bonus|plus|optional|desired qualifications)$/i.test(heading)) return "preferred";
+    if (/^(responsibilities|responsibility|what you.?ll do|what you will do|key responsibilities|duties|role responsibilities)$/i.test(heading)) return "responsibility";
+    return null;
+  }
+
   function classifyJD(raw) {
     const required = [], preferred = [];
     let mode = "general";
@@ -56,26 +66,34 @@
         .replace(/^[\-•*\d.)\s]+/, "")
         .replace(/^\*+|\*+$/g, "")
         .replace(/^_+|_+$/g, "")
-        .replace(/[:：]\s*$/, "")
         .trim();
-      if (/^(required|requirements|required qualifications|required skills|required experience|must have|mandatory|minimum qualifications)$/i.test(heading)) {
-        mode = "required";
-        continue;
-      }
-      if (/^(preferred|preferred qualifications|preferred skills|nice to have|nice-to-have|bonus|plus|optional|desired qualifications)$/i.test(heading)) {
-        mode = "preferred";
-        continue;
-      }
-      if (/^(responsibilities|responsibility|what you.?ll do|what you will do|key responsibilities|duties|role responsibilities)$/i.test(heading)) {
-        mode = "responsibility";
-        continue;
-      }
-      if (mode !== "required" && mode !== "preferred") continue;
+      const plainHeading = heading.replace(/[:：]\s*$/, "").trim();
+      const sectionMode = requirementMode(plainHeading);
+      if (sectionMode) { mode = sectionMode; continue; }
+
+      // Examples: "Required Skills: Python, SQL", "Preferred: Docker".
+      const inline = /^([^:：]+)[:：]\s*(.+)$/.exec(heading);
+      const inlineMode = inline ? requirementMode(inline[1].trim()) : null;
+      if (inlineMode) mode = inlineMode;
+      const skillLine = inlineMode ? inline[2] : clean;
+
+      // Explicit statements also work without a heading:
+      // "Must have Python" or "Docker is preferred".
+      const saysRequired = /\b(?:required|must[\s-]+have|mandatory|minimum qualifications)\b/i.test(skillLine);
+      const saysPreferred = /\b(?:preferred|nice[\s-]+to[\s-]+have|bonus|optional)\b/i.test(skillLine);
+      const lineMode = inlineMode || (saysRequired !== saysPreferred
+        ? (saysRequired ? "required" : "preferred")
+        : mode);
+      if (lineMode !== "required" && lineMode !== "preferred") continue;
       for (const skill of KNOWN) {
-        if (contains(clean, skill)) (mode === "required" ? required : preferred).push(skill);
+        if (contains(skillLine, skill)) (lineMode === "required" ? required : preferred).push(skill);
       }
     }
-    return { required: [...new Set(required)], preferred: [...new Set(preferred)] };
+    const requiredUnique = [...new Set(required)];
+    return {
+      required: requiredUnique,
+      preferred: [...new Set(preferred)].filter(skill => !requiredUnique.includes(skill))
+    };
   }
 
   function resumeSource() {
@@ -124,17 +142,36 @@
     };
   }
 
+  // A new analysis replaces the evidence model object, even when the job text
+  // and engine version are unchanged. Track object identity (not resume text)
+  // so cached results cannot leak into the next analysis.
+  let lastEvidenceModel = null;
+  let evidenceRevision = 0;
+  let requiresJobRerun = false;
+
   function refresh() {
     const engine = window[ENGINE];
     const input = document.getElementById("jobDescriptionInput");
     const box = document.getElementById("jobMatchV2");
-    if (!engine?.model || !input || !input.value.trim() || !box) return false;
+    if (!engine?.model || !input || !input.value.trim() || !box || requiresJobRerun) return false;
+    if (lastEvidenceModel !== engine.model) {
+      if (lastEvidenceModel && box.dataset.matchSignature) {
+        // Intelligence Match was computed for the previous resume. A new
+        // Evidence Match must not be presented beside that stale value.
+        const oldIntelligence = box.querySelector(".jv-score strong");
+        const oldLabel = box.querySelector(".jv-score span");
+        if (oldIntelligence) oldIntelligence.textContent = "—";
+        if (oldLabel) oldLabel.textContent = "Recalculate Intelligence Match";
+      }
+      lastEvidenceModel = engine.model;
+      evidenceRevision += 1;
+    }
 
     const raw = input.value;
     const parsed = classifyJD(raw);
     const parsedHasRequirements = parsed.required.length > 0 || parsed.preferred.length > 0;
     // Shared by both the scorable and insufficient-signals branches.
-    const signature = JSON.stringify({ version: engine.model.version, raw, required: parsed.required, preferred: parsed.preferred });
+    const signature = JSON.stringify({ evidenceRevision, version: engine.model.version, raw, required: parsed.required, preferred: parsed.preferred });
 
     // Do not turn an empty/unrecognized requirements list into 100% coverage.
     // Clear numeric match state and finalize the panel with an explicit N/A.
@@ -306,8 +343,10 @@
       const currentBox = document.getElementById("jobMatchV2");
       const currentStatus = document.getElementById("jobMatchStatus");
       const detail = event && event.detail ? event.detail : {};
-      const evidenceScore = Number(detail.evidenceMatchScore ?? currentBox?.dataset?.evidenceMatchScore);
-      const intelligence = Number(detail.intelligenceMatchScore);
+      const scoreValue = detail.evidenceMatchScore ?? currentBox?.dataset?.evidenceMatchScore;
+      const intelligenceValue = detail.intelligenceMatchScore;
+      const evidenceScore = scoreValue == null || scoreValue === "" ? NaN : Number(scoreValue);
+      const intelligence = intelligenceValue == null || intelligenceValue === "" ? NaN : Number(intelligenceValue);
       if (currentStatus && Number.isFinite(evidenceScore)) {
         currentStatus.textContent = Number.isFinite(intelligence)
           ? "Job Match finalized: " + evidenceScore + "/100 evidence · " + intelligence + "/100 intelligence."
@@ -323,7 +362,26 @@
     const input = document.getElementById("jobDescriptionInput");
     if (input && input.dataset.evidenceBridgeBound !== "true") {
       input.dataset.evidenceBridgeBound = "true";
-      input.addEventListener("input", rerender);
+      input.addEventListener("input", () => {
+        // The old Intelligence Match belongs to the previous JD. Do not
+        // replace only its Evidence Match while keeping a misleading score.
+        requiresJobRerun = true;
+        const currentBox = document.getElementById("jobMatchV2");
+        if (currentBox) {
+          delete currentBox.dataset.matchSignature;
+          delete currentBox.dataset.evidenceMatchScore;
+          delete currentBox.dataset.evidenceSource;
+          const score = currentBox.querySelector(".jv-score strong");
+          const label = currentBox.querySelector(".jv-score span");
+          const badge = currentBox.querySelector(".jv-evidence-score");
+          if (score) score.textContent = "—";
+          if (label) label.textContent = "Job description changed";
+          if (badge) badge.textContent = "Evidence Match: recalculate";
+        }
+        window.latestJobMatchResult = null;
+        const status = document.getElementById("jobMatchStatus");
+        if (status) status.textContent = "Job description changed. Click Analyze Job Match to recalculate.";
+      });
     }
     if (document.body && !document.body.dataset.jobMatchEvidenceObserver) {
       document.body.dataset.jobMatchEvidenceObserver = "true";
@@ -334,7 +392,15 @@
   }
 
   window.addEventListener("goResume:evidence-ready", watch);
-  window.addEventListener("goResume:job-match-rendered", () => { watch(); refresh(); });
+  window.addEventListener("goResume:job-match-rendered", () => {
+    requiresJobRerun = false;
+    // The renderer can produce a fresh Intelligence Match for the same JD.
+    // Always reconcile the new result with canonical evidence.
+    const box = document.getElementById("jobMatchV2");
+    if (box) delete box.dataset.matchSignature;
+    watch();
+    refresh();
+  });
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", watch);
   else setTimeout(watch, 300);
 })();

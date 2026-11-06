@@ -24,7 +24,7 @@ This roadmap separates completed code changes from features that still need test
 - [ ] Extend the existing parser golden regression suite to quantify per-field precision/recall for skills, dates, experience, projects and education on unseen, permissioned resumes.
 - [x] Detect image-only/scanned PDFs without extractable text and show a clear message instead of scoring empty content ([PR #21](../../pull/21)). OCR remains optional future work.
 - [ ] Run the dedicated manual `GO RESUME Isolated Supabase Integration` workflow against a test project to verify real registration, login/logout and history separation using disposable users; test harness is implemented, but dedicated test Supabase credentials and a successful run are still required. Job Match and provider integration remain separate E2E work.
-- [ ] Test all Job Match edge cases: required-only/preferred-only skills, ambiguous acronyms, missing degrees, empty or unsupported job descriptions, duplicate requirements, stale results after edits, and evidence weighting.
+- [ ] Finish Job Match edge-case evaluation on real, permissioned job descriptions (ambiguous acronyms, missing degrees, unsupported wording and evidence weighting). Automated browser regressions now cover required-only/preferred-only and inline skills, duplicated requirements, fresh results after rerender, resume changes and edited JD invalidation. These synthetic checks are not a full real-JD benchmark.
 - [ ] Validate a full deployed session with representative test accounts; verify unavailable GitHub/LinkedIn/Gemini providers degrade gracefully.
 
 **Exit criteria:** CI catches parser regressions; no stale or fabricated match score; no history leakage between test accounts; core browser journeys pass.

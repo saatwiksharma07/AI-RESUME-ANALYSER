@@ -20,7 +20,7 @@
             await load("../job/job-match-fixes.js?v=8", "goResumeJobMatchFixes");
             await load("../job/job-match-intelligence-v2-fixed.js?v=13", "goResumeJobMatchIntelligenceV26");
             await load("../job/job-match-ui-cleanup.js?v=5", "goResumeJobMatchUICleanup");
-            await load("../job/job-match-evidence-v11.js?v=8", "goResumeJobMatchEvidenceV11");
+            await load("../job/job-match-evidence-v11.js?v=9", "goResumeJobMatchEvidenceV11");
             console.info("GO RESUME Job Match V18 loaded: V2.6 renderer + Unified Evidence Engine bridge.");
         } catch (error) {
             console.error("GO RESUME Job Match could not be loaded.", error);
