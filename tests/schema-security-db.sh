@@ -30,6 +30,10 @@ begin
     then
       raise exception 'SECURITY FAILURE: RLS not enabled on public.%', table_name;
     end if;
+    if not has_table_privilege('service_role', format('public.%I', table_name), 'SELECT,INSERT,UPDATE,DELETE')
+    then
+      raise exception 'SECURITY FAILURE: service role is missing required table access on public.%', table_name;
+    end if;
     if has_table_privilege('anon', format('public.%I', table_name), 'SELECT,INSERT,UPDATE,DELETE')
       or has_table_privilege('authenticated', format('public.%I', table_name), 'SELECT,INSERT,UPDATE,DELETE')
     then
