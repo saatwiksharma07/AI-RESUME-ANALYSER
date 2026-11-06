@@ -109,17 +109,17 @@ These checks verify the actual locally running Supabase Data API and SQL schema,
 
 A separate **GO RESUME - INTEGRATION TEST** Supabase project was created on 2026-11-06 in the GO RESUME organization (region `ap-northeast-2`), quoted at $0/month. Its project ref is `ylltkxofujzhlnksiodv`; its public API origin is `https://ylltkxofujzhlnksiodv.supabase.co`. The separate production project is `htavdqeldtcepumdxetf`.
 
-The staging project already has `database/schema.sql` and `database/rate-limits.sql` installed. A SQL audit verified five tables have RLS enabled and no browser-role table access, the limiter RPC is service-role-only, and a synthetic rate-limit test allowed two requests and rejected a third. **These checks are not a successful hosted HTTP registration/history integration run.**
+The staging project has `database/schema.sql` and `database/rate-limits.sql` installed. A SQL audit verified five tables have RLS enabled and no browser-role table access, the limiter RPC is service-role-only, and a synthetic SQL limiter test allowed two requests and rejected a third. **Hosted account/session/history integration passed on 2026-11-06:** [GitHub Actions run 42267244976](https://github.com/saatwiksharma07/AI-RESUME-ANALYSER/actions/runs/42267244976).
 
 To run the real staging integration workflow, one credential needs configuring **in GitHub, not in the source code or this README**:
 
 1. Open [Supabase staging project API keys](https://supabase.com/dashboard/project/ylltkxofujzhlnksiodv/settings/api-keys), and copy a **server-only secret key from that project**, never from production.
 2. In the GitHub repository, open **Settings → Environments**. Create/select the `supabase-integration-test` environment, and add its **environment secret** named `GO_RESUME_TEST_SUPABASE_SECRET_KEY` with the *staging* secret key.
-3. Run **Actions → GO RESUME Isolated Supabase Integration → Run workflow** on `main`. Confirm the job's registration, session revocation and two-account history separation tests pass.
+3. Run **Actions → GO RESUME Isolated Supabase Integration → Run workflow** on `main`. Confirm both the registration/session/history job step and the **hosted rate-limit HTTP 429 + Retry-After** step pass. The latter sends 13 invalid-login attempts against a randomized synthetic staging identity, verifies responses (401 for the first 12; 429 for the 13th), and cleans only its own hashed rate counters. It never creates production users or changes the Vercel rate-limit flag.
 
 The workflow pins the staging **URL** and the production/test **project refs** in source; those values are nonsecret identifiers. No GitHub variables or URL secret are required. Its runner still rejects production refs, any mismatched URL, or missing test-only credentials; accounts created by the test use random addresses and are removed during cleanup. Keep the `supabase-integration-test` environment limited to this workflow and never add the production service-role key.
 
-Normal pull-request CI already tests the equivalent real API flows and HTTP 429 enforcement against a disposable **local Supabase stack**; the manual workflow separately verifies the hosted staging deployment. Leave `GO_RESUME_RATE_LIMIT_ENABLED` unset in Vercel production until this hosted integration and runtime checks pass.
+Normal pull-request CI already tests equivalent API flows and HTTP 429 enforcement against a disposable **local Supabase stack**; the manual workflow separately verifies the hosted staging project. As of 2026-11-06, production Supabase inspection calls repeatedly timed out, so the rate-limit RPC cannot yet be confirmed in that database. **Do not set `GO_RESUME_RATE_LIMIT_ENABLED=true` on Vercel production until production installation/permissions, hashing secret strength, and rollback path are verified.**
 
 ## Tests and evaluation
 
