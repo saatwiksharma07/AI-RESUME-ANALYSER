@@ -63,16 +63,20 @@ const document = {
 };
 const listeners = new Map();
 const events = [];
+let matchCalls = 0;
+const inputListeners = new Map();
+input.addEventListener = (name, fn) => inputListeners.set(name, fn);
 const window = {
   latestJobMatchResult: null,
   goResumeEvidence: {
     model: { version: "test" },
     buildJobEvidence() { return {}; },
     matchJob(job) {
+      matchCalls += 1;
       const req = job.requiredSkills;
       const pref = job.preferredSkills;
       return {
-        score: req.length ? 100 : 50,
+        score: this.model.testScore ?? (req.length ? 100 : 50),
         required: { total: req.length, matched: req.length, percentage: req.length ? 100 : null },
         preferred: { total: pref.length, matched: pref.length, percentage: pref.length ? 50 : null },
         matchedSkills: req.concat(pref),
@@ -101,6 +105,7 @@ vm.runInNewContext(fs.readFileSync("job/job-match-evidence-v11.js", "utf8"), {
 function renderJob(jd, intelligenceScore) {
   input.value = jd;
   scoreValue.textContent = intelligenceScore + "%";
+  scoreLabel.textContent = "Intelligence Match";
   window.latestJobMatchResult = { score: intelligenceScore, jobTitle: "Test role" };
   window.dispatchEvent(new CustomEvent("goResume:job-match-rendered"));
 }
@@ -144,4 +149,53 @@ assert.equal(box.dataset.evidenceMatchScore, undefined);
 assert.equal(box.dataset.evidenceSource, undefined);
 assert.equal(badge.textContent, "Evidence Match: unavailable");
 assert.equal(scoreValue.textContent, "—");
+
+// Same JD, fresh Intelligence Match: the bridge must not reuse the old result.
+renderJob("Required Skills:\n- Python", 64);
+assert.equal(window.latestJobMatchResult.intelligenceMatchScore, 64);
+renderJob("Required Skills:\n- Python", 93);
+assert.equal(window.latestJobMatchResult.intelligenceMatchScore, 93,
+  "fresh renderer output must override the prior cached match");
+
+// One-line headings, explicit phrases, duplicate skills and priority conflicts.
+renderJob("Required Skills: Python, SQL\nPreferred: Docker", 82);
+assert.equal(requiredValue.textContent, "100%");
+assert.equal(preferredValue.textContent, "50%");
+assert.equal(window.latestJobMatchResult.requiredSkills.length, 2);
+assert.equal(window.latestJobMatchResult.preferredSkills.length, 1);
+
+renderJob("Must have Python\nNice to have Docker", 75);
+assert.equal(window.latestJobMatchResult.requiredSkills.length, 1);
+assert.equal(window.latestJobMatchResult.preferredSkills.length, 1);
+
+renderJob("Required:\n- Python\n- Python\nPreferred:\n- Python\n- Docker", 68);
+assert.equal(window.latestJobMatchResult.requiredSkills.length, 1,
+  "duplicate required requirements must not be double-counted");
+assert.equal(window.latestJobMatchResult.preferredSkills.length, 1,
+  "required skills must take precedence when also listed as preferred");
+
+// Rebuilding evidence for a new resume must invalidate the old match cache.
+const beforeRebuild = matchCalls;
+window.goResumeEvidence.model = { version: "test", testScore: 23 };
+window.dispatchEvent(new CustomEvent("goResume:evidence-ready"));
+assert.ok(matchCalls > beforeRebuild, "new resume model must trigger a new evidence calculation");
+assert.equal(box.dataset.evidenceMatchScore, "23");
+assert.equal(scoreValue.textContent, "—", "old resume Intelligence Match must be invalidated");
+
+// Editing JD invalidates both score sources until the Analyze button is used.
+const inputHandler = inputListeners.get("input");
+assert.equal(typeof inputHandler, "function");
+input.value = "Required Skills:\n- React";
+inputHandler();
+assert.equal(window.latestJobMatchResult, null);
+assert.equal(box.dataset.evidenceMatchScore, undefined);
+assert.equal(scoreValue.textContent, "—");
+assert.match(status.textContent, /Click Analyze Job Match/);
+const beforePending = matchCalls;
+window.dispatchEvent(new CustomEvent("goResume:evidence-ready"));
+assert.equal(matchCalls, beforePending, "evidence updates must not recompute an unsubmitted edited JD");
+renderJob(input.value, 71);
+assert.equal(window.latestJobMatchResult.intelligenceMatchScore, 71);
+assert.equal(box.dataset.evidenceMatchScore, "23");
+
 console.log("GO RESUME Job Match evidence browser regression: PASS");
