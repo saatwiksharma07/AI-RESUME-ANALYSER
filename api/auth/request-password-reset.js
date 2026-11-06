@@ -10,6 +10,6 @@ module.exports = async (req, res) => {
     if (user?.email_verified_at) await issue(input.email, user.id, "reset");
     return json(res, 200, { message: "If that email has an account, a reset code may have been sent." });
   } catch (_) {
-    return json(res, 503, { error: "Unable to send a reset code right now." });
+    return json(res, 200, { message: "If that email has an account, a reset code may have been sent." });
   }
 };
