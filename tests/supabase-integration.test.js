@@ -8,6 +8,11 @@ const marker = "I_CONFIRM_THIS_SUPABASE_PROJECT_IS_DISPOSABLE";
 const urlText = process.env.GO_RESUME_TEST_SUPABASE_URL || "";
 const key = process.env.GO_RESUME_TEST_SUPABASE_SECRET_KEY || "";
 const ref = process.env.GO_RESUME_TEST_SUPABASE_PROJECT_REF || "";
+const productionRef = process.env.GO_RESUME_PRODUCTION_SUPABASE_PROJECT_REF || "";
+// This is the current GO RESUME production project. Keep it on the denylist
+// even if the workflow variable is accidentally missing or misconfigured.
+// Project refs are identifiers, NOT passwords or database access tokens.
+const knownProductionRefs = new Set(["htavdqeldtcepumdxetf"]);
 if (process.env.GO_RESUME_TEST_ISOLATED !== marker || !urlText || !key || !ref) {
   throw new Error("Dedicated test Supabase credentials, project ref, and explicit isolation confirmation are required.");
 }
@@ -17,6 +22,19 @@ if (target.protocol !== "https:" ||
     ref.length < 10 ||
     !/^[a-z0-9]+$/.test(ref)) {
   throw new Error("Test URL must match the explicitly supplied dedicated Supabase project ref.");
+}
+// An explicit, independently supplied production ref must be present before
+// *any* connection. The normal GitHub workflow does not inherit the Vercel
+// production SUPABASE_URL, so that earlier protection was insufficient.
+if (!/^[a-z0-9]{10,}$/.test(productionRef)) {
+  throw new Error("A valid production Supabase project ref must be provided for isolation verification.");
+}
+if (ref === productionRef || knownProductionRefs.has(ref)) {
+  throw new Error("Test Supabase project ref matches a production Supabase project; refusing to run.");
+}
+// Do not silently discard a trailing /rest/v1 path, search query, or port.
+if (target.href !== target.origin + "/" || urlText !== target.origin && urlText !== target.origin + "/") {
+  throw new Error("Test Supabase URL must be an HTTPS project origin without a path or query.");
 }
 if (process.env.SUPABASE_URL && process.env.SUPABASE_URL.replace(/\/$/, "") === target.origin) {
   throw new Error("Test Supabase URL matches the regular application Supabase URL; refusing to modify it.");
@@ -121,15 +139,54 @@ async function run() {
     assert.equal(res.body.analyses.length, 1, "account B must not delete A's report");
     assert.equal(res.body.analyses[0].id, analysisId);
 
+    // Reverse direction: B has an independent history entry, and A must
+    // neither list nor mutate it, even while both sessions are valid.
+    res = await invoke(history, "POST", bCookie, {
+      fileName: "test-b.pdf", resumeScore: 92, careerProfileScore: 88,
+      report: { feedback: ["Independent synthetic B record"] }
+    });
+    assert.equal(res.statusCode, 201);
+    const bAnalysisId = res.body.analysis.id;
+    assert.notEqual(bAnalysisId, analysisId);
+
+    res = await invoke(history, "GET", refreshedA);
+    assert.equal(res.statusCode, 200);
+    assert.deepEqual(res.body.analyses.map(item => item.id), [analysisId],
+      "account A must never list B's report");
+
+    res = await invoke(history, "POST", refreshedA, {
+      historyId: bAnalysisId, fileName: "a-should-not-edit.pdf",
+      resumeScore: 1, careerProfileScore: 1
+    });
+    assert.equal(res.statusCode, 404, "account A must not edit B's report");
+
+    res = await invoke(history, "DELETE", refreshedA, {}, { id: bAnalysisId });
+    assert.equal(res.statusCode, 200);
+    res = await invoke(history, "GET", bCookie);
+    assert.equal(res.statusCode, 200);
+    assert.deepEqual(res.body.analyses.map(item => item.id), [bAnalysisId],
+      "account A must not delete B's report");
+
     res = await invoke(history, "DELETE", refreshedA, {}, { id: analysisId });
     assert.equal(res.statusCode, 200);
     res = await invoke(history, "GET", refreshedA);
     assert.equal(res.body.analyses.length, 0);
 
+    res = await invoke(history, "GET", bCookie);
+    assert.deepEqual(res.body.analyses.map(item => item.id), [bAnalysisId],
+      "deleting A's report must not delete B's report");
+    res = await invoke(history, "DELETE", bCookie, {}, { id: bAnalysisId });
+    assert.equal(res.statusCode, 200);
+
     res = await invoke(logout, "POST", refreshedA);
     assert.equal(res.statusCode, 200);
     res = await invoke(me, "GET", refreshedA);
     assert.equal(res.statusCode, 401, "logout invalidates the old session");
+
+    res = await invoke(logout, "POST", bCookie);
+    assert.equal(res.statusCode, 200);
+    res = await invoke(me, "GET", bCookie);
+    assert.equal(res.statusCode, 401, "account B logout invalidates its own session");
 
     res = await invoke(history, "GET");
     assert.equal(res.statusCode, 401, "anonymous history denied");

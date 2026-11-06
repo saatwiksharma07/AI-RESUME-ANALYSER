@@ -104,10 +104,13 @@ Use a **separate disposable Supabase project**, never your GO RESUME production 
 - Environment secret `GO_RESUME_TEST_SUPABASE_URL` — the test project's `https://<project-ref>.supabase.co` origin.
 - Environment secret `GO_RESUME_TEST_SUPABASE_SECRET_KEY` — that **test project's** server secret key. Never copy the production key here.
 - Environment variable `GO_RESUME_TEST_SUPABASE_PROJECT_REF` — the matching test-project subdomain/ref.
+- Environment variable `GO_RESUME_PRODUCTION_SUPABASE_PROJECT_REF` — the **actual GO RESUME production project ref**; the test runner requires it and refuses to run if the refs match. Configure this separately from the test ref, even if the deployment currently works. Keep it updated if production moves.
 
-Manually run **Actions → GO RESUME Isolated Supabase Integration → Run workflow** on `main`. The runner refuses to start without all three values and an explicit disposable-project confirmation. It uses real registration/login/session/history handlers and the actual Supabase REST API, creates only two randomly named test accounts, checks that neither account can access or modify the other's saved analysis, and deletes its own accounts and cascaded history in a `finally` block.
+**Safety:** The runner also blocks the production GO RESUME project ref known at the time of this update. It fails closed if the production ref is missing or malformed, or if the test URL includes paths or query strings. Use only credentials from a dedicated disposable test project. The supplied production ref is a project identifier, not a production database key.
 
-The normal pull-request CI uses only mocks; **this manually triggered job will not run until you configure a dedicated test project**. Do not configure these test secrets from the live Vercel project.
+Manually run **Actions → GO RESUME Isolated Supabase Integration → Run workflow** on `main`. The runner refuses to start without all three values and an explicit disposable-project confirmation. It uses real registration/login/session/history handlers and the actual Supabase REST API, creates two randomized test accounts, verifies **bidirectional** history isolation and logout/session revocation, and deletes only its own accounts and cascaded history in a `finally` block.
+
+Normal pull-request CI also checks the base SQL schema in disposable PostgreSQL 16 (RLS enabled, no browser-role table access), as well as handler mocks; **this manually triggered job will not run until you configure a dedicated test project and production/test refs**. Do not configure these test secrets from the live Vercel project.
 
 ## Tests and evaluation
 
