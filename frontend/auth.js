@@ -171,7 +171,7 @@ if (demoLogin) {
 
 async function otpFeaturesEnabled() {
     try {
-        const result = await fetch("/api/auth/features", {
+        const result = await fetch("/api/app-url", {
             credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" }
         });
         return result.ok && (await result.json()).emailVerificationEnabled === true;
@@ -201,7 +201,7 @@ if (resetRequestForm) {
         const button = resetRequestForm.querySelector('button[type="submit"]');
         button.disabled = true;
         try {
-            await callAuth("/api/auth/request-password-reset", { email });
+            await callAuth("/api/auth/login", { action: "request-password-reset", email });
             message.textContent = "If the address is registered, a reset code has been sent.";
             message.style.color = "#5eead4";
             resetRequestForm.hidden = true;
@@ -227,8 +227,8 @@ if (resetCompleteForm) {
         const button = resetCompleteForm.querySelector('button[type="submit"]');
         button.disabled = true;
         try {
-            await callAuth("/api/auth/reset-password", {
-                email: normalizeEmail(document.getElementById("resetEmail").value),
+            await callAuth("/api/auth/login", {
+                action: "reset-password", email: normalizeEmail(document.getElementById("resetEmail").value),
                 code: document.getElementById("resetCode").value.trim(), password
             });
             resetCompleteForm.hidden = true;
@@ -328,8 +328,8 @@ if (emailVerificationForm) {
         button.disabled = true;
         try {
             if (!(await ensureCanonicalOrigin())) return;
-            const data = await callAuth("/api/auth/verify-email", {
-                email: pendingVerificationEmail,
+            const data = await callAuth("/api/auth/register", {
+                action: "verify-email", email: pendingVerificationEmail,
                 code: document.getElementById("verificationCode").value.trim()
             });
             const check = await fetch("/api/auth/me", {
@@ -357,7 +357,7 @@ if (resendVerification) {
         const message = document.getElementById("verificationMessage");
         resendVerification.disabled = true;
         try {
-            await callAuth("/api/auth/resend-verification", { email: pendingVerificationEmail });
+            await callAuth("/api/auth/register", { action: "resend-verification", email: pendingVerificationEmail });
             message.style.color = "#5eead4";
             message.textContent = "If verification is pending, a new code may have been sent.";
         } catch (error) {

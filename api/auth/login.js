@@ -1,11 +1,24 @@
 const { enforceRateLimits, trustedIp } = require("../_rate-limit");
 const { ENABLED: REQUIRE_EMAIL_VERIFICATION } = require("../_email-otp");
+const { loginOtpAction } = require("../_otp-actions");
 const { json, supabase, normalizeEmail, validCredentials, verifyPassword, createSession, setSessionCookie, isSameOriginRequest, requestTooLarge } = require("../_auth");
 
 module.exports = async function handler(req, res) {
   if (req.method !== "POST") return json(res, 405, { error: "Method not allowed" });
+  // Reject cross-origin and oversized requests *before* parsing action payloads.
   if (!isSameOriginRequest(req)) return json(res, 403, { error: "Cross-origin authentication requests are not allowed." });
   if (requestTooLarge(req, 32 * 1024)) return json(res, 413, { error: "Authentication request is too large." });
+  let action = "";
+  try {
+    const payload = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body;
+    action = String(payload?.action || "");
+  } catch (_) { return json(res, 400, { error: "Invalid request body." }); }
+  if (action) {
+    if (!["request-password-reset", "reset-password"].includes(action))
+      return json(res, 400, { error: "Invalid authentication action." });
+    return loginOtpAction(req, res, action);
+  }
+
   if (!await enforceRateLimits(req, res, [["auth-ip", trustedIp(req)]])) return;
   try {
     const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
