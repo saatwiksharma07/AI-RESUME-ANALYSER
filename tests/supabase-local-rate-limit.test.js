@@ -66,9 +66,13 @@ async function test() {
   });
   const anonHeaders = {
     "apikey": anonKey,
-    "Authorization": "Bearer " + anonKey,
     "Content-Type": "application/json"
   };
+  // New sb_publishable_ keys are gateway API keys, not bearer JWTs.
+  // Legacy anon keys are JWTs and can also be sent as Authorization.
+  if (!anonKey.startsWith("sb_publishable_")) {
+    anonHeaders.Authorization = "Bearer " + anonKey;
+  }
   const forbiddenRpc = await fetch(apiUrl + "/rest/v1/rpc/consume_go_resume_rate_limit", {
     method: "POST", headers: anonHeaders, body: forbiddenBody
   });

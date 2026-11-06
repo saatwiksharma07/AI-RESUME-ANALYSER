@@ -44,13 +44,17 @@ jobs:
           source "$RUNNER_TEMP/supabase-local.env"
           set +a
           test "$API_URL" = "http://127.0.0.1:54321"
-          test -n "$SERVICE_ROLE_KEY"
-          test -n "$ANON_KEY"
-          echo "::add-mask::$SERVICE_ROLE_KEY"
-          echo "::add-mask::$ANON_KEY"
+          # Newer Supabase CLI versions emit sb_secret_/sb_publishable_
+          # credentials in place of the legacy JWT-based role keys.
+          server_key="${SERVICE_ROLE_KEY:-${SECRET_KEY:-}}"
+          browser_key="${ANON_KEY:-${PUBLISHABLE_KEY:-}}"
+          test -n "$server_key"
+          test -n "$browser_key"
+          echo "::add-mask::$server_key"
+          echo "::add-mask::$browser_key"
           echo "GO_RESUME_TEST_SUPABASE_URL=$API_URL" >> "$GITHUB_ENV"
-          echo "GO_RESUME_TEST_SUPABASE_SECRET_KEY=$SERVICE_ROLE_KEY" >> "$GITHUB_ENV"
-          echo "GO_RESUME_TEST_SUPABASE_ANON_KEY=$ANON_KEY" >> "$GITHUB_ENV"
+          echo "GO_RESUME_TEST_SUPABASE_SECRET_KEY=$server_key" >> "$GITHUB_ENV"
+          echo "GO_RESUME_TEST_SUPABASE_ANON_KEY=$browser_key" >> "$GITHUB_ENV"
           echo "GO_RESUME_TEST_ISOLATED=I_CONFIRM_THIS_SUPABASE_PROJECT_IS_DISPOSABLE" >> "$GITHUB_ENV"
           echo "GO_RESUME_TEST_LOCAL=I_CONFIRM_THIS_IS_A_LOCAL_SUPABASE_STACK" >> "$GITHUB_ENV"
       - name: Exercise actual registration, sessions and two-account history isolation
