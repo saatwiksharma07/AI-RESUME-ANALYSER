@@ -107,18 +107,19 @@ These checks verify the actual locally running Supabase Data API and SQL schema,
 
 ## Real Supabase integration test (manual, isolated)
 
-Use a **separate disposable Supabase project**, never your GO RESUME production project. After running the normal `database/schema.sql` in that project, configure the GitHub Actions environment `supabase-integration-test`:
+A separate **GO RESUME - INTEGRATION TEST** Supabase project was created on 2026-11-06 in the GO RESUME organization (region `ap-northeast-2`), quoted at $0/month. Its project ref is `ylltkxofujzhlnksiodv`; its public API origin is `https://ylltkxofujzhlnksiodv.supabase.co`. The separate production project is `htavdqeldtcepumdxetf`.
 
-- Environment secret `GO_RESUME_TEST_SUPABASE_URL` — the test project's `https://<project-ref>.supabase.co` origin.
-- Environment secret `GO_RESUME_TEST_SUPABASE_SECRET_KEY` — that **test project's** server secret key. Never copy the production key here.
-- Environment variable `GO_RESUME_TEST_SUPABASE_PROJECT_REF` — the matching test-project subdomain/ref.
-- Environment variable `GO_RESUME_PRODUCTION_SUPABASE_PROJECT_REF` — the **actual GO RESUME production project ref**; the test runner requires it and refuses to run if the refs match. Configure this separately from the test ref, even if the deployment currently works. Keep it updated if production moves.
+The staging project already has `database/schema.sql` and `database/rate-limits.sql` installed. A SQL audit verified five tables have RLS enabled and no browser-role table access, the limiter RPC is service-role-only, and a synthetic rate-limit test allowed two requests and rejected a third. **These checks are not a successful hosted HTTP registration/history integration run.**
 
-**Safety:** The runner also blocks the production GO RESUME project ref known at the time of this update. It fails closed if the production ref is missing or malformed, or if the test URL includes paths or query strings. Use only credentials from a dedicated disposable test project. The supplied production ref is a project identifier, not a production database key.
+To run the real staging integration workflow, one credential needs configuring **in GitHub, not in the source code or this README**:
 
-Manually run **Actions → GO RESUME Isolated Supabase Integration → Run workflow** on `main`. The runner refuses to start without all three values and an explicit disposable-project confirmation. It uses real registration/login/session/history handlers and the actual Supabase REST API, creates two randomized test accounts, verifies **bidirectional** history isolation and logout/session revocation, and deletes only its own accounts and cascaded history in a `finally` block.
+1. Open [Supabase staging project API keys](https://supabase.com/dashboard/project/ylltkxofujzhlnksiodv/settings/api-keys), and copy a **server-only secret key from that project**, never from production.
+2. In the GitHub repository, open **Settings → Environments**. Create/select the `supabase-integration-test` environment, and add its **environment secret** named `GO_RESUME_TEST_SUPABASE_SECRET_KEY` with the *staging* secret key.
+3. Run **Actions → GO RESUME Isolated Supabase Integration → Run workflow** on `main`. Confirm the job's registration, session revocation and two-account history separation tests pass.
 
-Normal pull-request CI also checks the base SQL schema in disposable PostgreSQL 16 (RLS enabled, no browser-role table access), as well as handler mocks; **this manually triggered job will not run until you configure a dedicated test project and production/test refs**. Do not configure these test secrets from the live Vercel project.
+The workflow pins the staging **URL** and the production/test **project refs** in source; those values are nonsecret identifiers. No GitHub variables or URL secret are required. Its runner still rejects production refs, any mismatched URL, or missing test-only credentials; accounts created by the test use random addresses and are removed during cleanup. Keep the `supabase-integration-test` environment limited to this workflow and never add the production service-role key.
+
+Normal pull-request CI already tests the equivalent real API flows and HTTP 429 enforcement against a disposable **local Supabase stack**; the manual workflow separately verifies the hosted staging deployment. Leave `GO_RESUME_RATE_LIMIT_ENABLED` unset in Vercel production until this hosted integration and runtime checks pass.
 
 ## Tests and evaluation
 
