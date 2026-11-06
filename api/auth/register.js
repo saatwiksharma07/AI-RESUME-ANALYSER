@@ -1,9 +1,22 @@
 const { enforceRateLimits, trustedIp } = require("../_rate-limit");
 const { ENABLED: REQUIRE_EMAIL_VERIFICATION, assertReady, issue } = require("../_email-otp");
+const { registerOtpAction } = require("../_otp-actions");
 const { json, supabase, normalizeEmail, validCredentials, hashPassword, createSession, setSessionCookie, isSameOriginRequest, requestTooLarge } = require("../_auth");
 
 module.exports = async function handler(req, res) {
   if (req.method !== "POST") return json(res, 405, { error: "Method not allowed" });
+  // Shared /api/auth/register route for signup, resend and confirmation.
+  // Reject unknown actions; do not accidentally create accounts for them.
+  let action = "";
+  try {
+    const payload = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body;
+    action = String(payload?.action || "");
+  } catch (_) { return json(res, 400, { error: "Invalid request body." }); }
+  if (action) {
+    if (!["resend-verification", "verify-email"].includes(action))
+      return json(res, 400, { error: "Invalid authentication action." });
+    return registerOtpAction(req, res, action);
+  }
   if (!isSameOriginRequest(req)) return json(res, 403, { error: "Cross-origin authentication requests are not allowed." });
   if (requestTooLarge(req, 32 * 1024)) return json(res, 413, { error: "Authentication request is too large." });
   if (!await enforceRateLimits(req, res, [["auth-ip", trustedIp(req)]])) return;

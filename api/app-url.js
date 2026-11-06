@@ -6,7 +6,17 @@
 export default function handler(req, res) {
     const origin = getCanonicalOrigin(req);
     res.setHeader("Cache-Control", "no-store");
-    return res.status(200).json({ origin });
+    // Report feature readiness without another serverless function.
+    // Never expose the email provider key or OTP hashing secret.
+    const otpSecret = process.env.GO_RESUME_OTP_SECRET || process.env.GO_RESUME_SESSION_SECRET || "";
+    const from = process.env.GO_RESUME_EMAIL_FROM || "";
+    const emailVerificationEnabled =
+        process.env.GO_RESUME_EMAIL_VERIFICATION_ENABLED === "true" &&
+        process.env.GO_RESUME_RATE_LIMIT_ENABLED === "true" &&
+        otpSecret.trim().length >= 32 &&
+        Boolean(process.env.RESEND_API_KEY?.trim()) &&
+        /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(from);
+    return res.status(200).json({ origin, emailVerificationEnabled });
 }
 
 function getCanonicalOrigin(req) {
