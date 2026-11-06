@@ -11,6 +11,6 @@ module.exports = async (req, res) => {
     // No email enumeration; cooldown failures use same generic acknowledgement.
     return json(res, 200, { message: "If verification is pending, a new code may have been sent. Check your inbox." });
   } catch (_) {
-    return json(res, 503, { error: "Unable to send a verification code right now." });
+    return json(res, 200, { message: "If verification is pending, a new code may have been sent. Check your inbox." });
   }
 };
