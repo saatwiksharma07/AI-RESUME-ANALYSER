@@ -33,8 +33,9 @@ jobs:
       - name: Start local PostgreSQL and Supabase REST API
         run: |
           set -euo pipefail
-          # Only Postgres, PostgREST and the API gateway are needed.
-          supabase start -x gotrue,realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor,mailpit
+          # Auth is required to initialize and expose local API role keys.
+          # Keep all other nonessential services off to reduce CI overhead.
+          supabase start -x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor,mailpit
       - name: Restrict integration credentials to the local Docker API
         run: |
           set -euo pipefail
