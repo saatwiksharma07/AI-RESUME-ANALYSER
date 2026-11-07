@@ -145,10 +145,11 @@ assert(evidenceBridge.includes("fallbackEvidence"),"Evidence bridge must recover
 assert(evidenceBridge.includes('box.dataset.evidenceSource'),"Evidence bridge must expose the source of the evidence score");
 
 const job=read("job/job-match.js");
-assert(job.includes("job-match-evidence-v11.js?v=9"),"Job Match must load the current evidence bridge");
-assert(job.includes("job-match-intelligence-v2-fixed.js?v=13"),"V2.6 must load the current Markdown-safe parser");
+assert(job.includes("job-match-evidence-v11.js?v=10"),"Job Match must load the current evidence bridge");
+assert(job.includes("job-match-intelligence-v2-fixed.js?v=14"),"V2.6 must load the current Markdown-safe parser");
 assert(job.includes("job-match-intelligence-v2-fixed.js"),"V2.6 intelligence matcher must be loaded");
 assert(job.includes("job-match-evidence-v11.js"),"Unified evidence bridge must be loaded");
+assert(job.includes("job-match-requirements.js?v=1"),"Canonical JD requirements parser must load before Job Match scoring");
 
 const controller=read("js/script-v2.js");
 assert(controller.includes("MAX_PDF_PAGES = 25"),"PDF analysis must enforce a page-count safety limit");
