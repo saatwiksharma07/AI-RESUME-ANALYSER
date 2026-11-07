@@ -36,11 +36,22 @@ async function main() {
   assert.equal(info.data.emailVerificationEnabled, false,
     "Requested regular login must remain active (OTP rollout disabled)");
 
+  // Counters use aligned 10-minute windows. A test started seconds before a
+  // window boundary would incorrectly expect the thirteenth request to be 429
+  // after the window resets. Keep a 90-second budget for the 13 requests.
+  const secondsUntilReset = 600 - Math.floor(Date.now() / 1000) % 600;
+  if (secondsUntilReset < 90) {
+    await new Promise(resolve => setTimeout(resolve, (secondsUntilReset + 2) * 1000));
+  }
+  const expectedWindow = Math.floor(Date.now() / 600000);
+
   for (let attempt = 1; attempt <= 13; attempt++) {
     const { response, data } = await request("POST", "/api/auth/login", {
       email: EMAIL, password: PASSWORD
     });
     const code = response.status;
+    assert.equal(Math.floor(Date.now() / 600000), expectedWindow,
+      "The rate-limit fixed window changed mid-test; rerun against a fresh window");
     if (attempt <= 12) {
       assert.equal(code, 401, "A fresh synthetic invalid login should return 401 on attempt " + attempt);
       assert.equal(response.headers.get("set-cookie"), null, "Invalid sign-in must not set a session");
