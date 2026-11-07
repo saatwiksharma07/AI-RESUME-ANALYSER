@@ -218,7 +218,7 @@ assert.deepEqual(Array.from(window.latestJobMatchResult.requiredSkills), ["pytho
 assert.deepEqual(Array.from(window.latestJobMatchResult.preferredSkills), ["docker"]);
 
 renderJob("Required Skills: RESTful APIs, GCP\nNice to have: Kubernetes", 76);
-assert.deepEqual(Array.from(window.latestJobMatchResult.requiredSkills), ["rest api", "gcp"]);
+assert.deepEqual(Array.from(window.latestJobMatchResult.requiredSkills), ["gcp", "rest api"]);
 assert.deepEqual(Array.from(window.latestJobMatchResult.preferredSkills), ["kubernetes"]);
 
 renderJob("Docker preferred but not required", 67);
