@@ -90,8 +90,11 @@ function getHeadingMatch(line, headings = ALL_SECTION_HEADINGS){
     for(const heading of ordered){
         const h = normalizeHeading(heading);
         if(normalized===h) return heading;
-        const sameLine = new RegExp(`^${escapeRegex(h)}\\s*[:|\\-–—]\\s*`, "i");
-        if(sameLine.test(raw)) return heading;
+        // Match only an explicit heading separator and compare its normalized
+        // prefix. Raw "Skills & Expertise" differs from normalized "skills and
+        // expertise"; comparing normalized components fixes that variant.
+        const inlineHeading = raw.replace(/^[\s•●▪◦]+/, "").match(/^(.+?)\s*[:|–—-]\s*(.+)$/);
+        if(inlineHeading && normalizeHeading(inlineHeading[1]) === h) return heading;
     }
     return null;
 }
@@ -132,8 +135,12 @@ function getSectionLines(text,sectionName){
     // characters following inline headings such as "Skills: C++, Python".
     // normalizeHeading() removes punctuation, which previously turned an
     // inline comma-separated skill list into a single unusable skill.
-    const inline=headingLine.match(/^.*?[:|–—-]\s*(.+)$/);
-    if(inline&&inline[1].trim())sectionLines.push(inline[1].trim());
+    const inline=headingLine.replace(/^[\s•●▪◦]+/, "").match(/^(.+?)\s*[:|–—-]\s*(.+)$/);
+    // Preserve the exact inline value, but only for the matched section
+    // heading, never for punctuation elsewhere in the line.
+    if(inline && matchedHeading &&
+       normalizeHeading(inline[1]) === normalizeHeading(matchedHeading) &&
+       inline[2].trim()) sectionLines.push(inline[2].trim());
 
     for(let i=startIndex+1;i<lines.length;i++){
         const currentLine=lines[i].trim();
@@ -145,7 +152,7 @@ function getSectionLines(text,sectionName){
 
         // Skills often contain category labels that look like headings but
         // are part of the same Skills section.
-        if(sectionName==="skills"&&/^(languages|frameworks\s*&\s*backend|frameworks\s+and\s+backend|ai\s*&\s*machine\s+learning|ai\s+and\s+machine\s+learning|libraries|databases\s*&\s*deployment|databases\s+and\s+deployment|relevant\s+coursework|coursework|tools|technologies|software)\s*:/i.test(currentLine)){
+        if(sectionName==="skills"&&/^(?:[•●▪◦*]|[-–—])?\s*(?:languages|programming languages|frameworks(?:\s*(?:&|and)\s*backend)?|ai\s*(?:&|and)\s*machine learning|machine learning|libraries|databases(?:\s*(?:&|and)\s*deployment)?|relevant coursework|coursework|tools|technologies|software|platforms|cloud platforms)\s*:/i.test(currentLine)){
             sectionLines.push(currentLine);
             continue;
         }
