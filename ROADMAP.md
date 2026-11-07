@@ -1,6 +1,6 @@
 # GO RESUME — Development Roadmap
 
-Last reviewed: 2026-10-29.
+Last reviewed: 2026-11-07.
 
 This roadmap separates completed code changes from features that still need testing. It is not a declaration that the deployed product is production-ready. Prioritize reliability and data safety over new AI features.
 
@@ -31,8 +31,8 @@ This roadmap separates completed code changes from features that still need test
 
 ## P1 — Secure and operate a public beta
 
-- [ ] Activate and verify the atomic Supabase rate limiting on Vercel production. Staging schema/RPC and local HTTP 429 tests have passed; the hosted GitHub Actions integration workflow now includes a *staging-only* HTTP 429 and Retry-After test using synthetic credentials, which still needs a successful manual workflow run. **Production Supabase SQL/table inspection timed out on 2026-11-06**; do not enable Vercel's `GO_RESUME_RATE_LIMIT_ENABLED` until the production RPC is installed and verified. Production config remains unchanged.
-- [ ] Activate the opt-in verified-signup/email-OTP recovery flow in hosted staging and then production after a verified email sender is configured. Six-digit OTP, single-use SQL challenge RPCs, atomic reset/session revocation and UI are implemented on a feature branch; production remains legacy until the migration, durable rate limiter and Resend API key are configured and acceptance tests pass.
+- [x] **2026-11-07 — Production rate limiting enabled and verified.** The previously unreachable database became available; the atomic RPC and counter table were installed, privileges and RLS audited, and a synthetic SQL test verified excess requests are denied. Vercel production has a dedicated strong hashing salt and the active flag. Redeployment was READY and a bounded live GitHub Actions HTTP test observed twelve 401s followed by 429 and a positive Retry-After header. The hosted staging 429 test also passed (run 42272169939). No user accounts or saved analyses changed.
+- [ ] **Deferred by product choice:** email-OTP verified-signup/password recovery activation. Code is merged and staging database schema is installed and tested, but production retains the requested normal email/password login with OTP disabled. A new product decision, production migration, verified email sender and end-to-end delivery verification would be needed before activation.
 - [ ] Publish privacy/retention expectations: what is extracted, stored, sent to Gemini, shown from GitHub/LinkedIn, and how a user can delete their data.
 - [ ] Audit logs and provider requests for resume personal information; expand redaction beyond direct email/phone fields where needed.
 - [ ] Add provider timeout, retry and quota handling with clear UI states. Test signed-out and demo behavior for API-only features.

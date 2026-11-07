@@ -1,0 +1,30 @@
+name: GO RESUME Production Rate Limit Smoke
+
+# A deliberate live check. The PR trigger is restricted to changes in this
+# test/workflow itself; normal repository commits never hammer production.
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - "tests/production-rate-limit-smoke.js"
+      - ".github/workflows/production-rate-limit-smoke.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: go-resume-prod-rate-limit-smoke
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout reviewed test script
+        uses: actions/checkout@v4
+      - name: Check public production rate limiting with a synthetic invalid email
+        env:
+          GO_RESUME_PRODUCTION_RATE_LIMIT_SMOKE: I_ACKNOWLEDGE_THIS_CALLS_LIVE_PRODUCTION
+        run: node tests/production-rate-limit-smoke.js
