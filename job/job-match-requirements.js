@@ -44,6 +44,11 @@
     const normalized = " " + normalize(raw) + " ";
     const aliases = ALIASES[skill] || [skill];
     return aliases.some(alias => {
+      if (alias === "js") {
+        // JS is a standalone abbreviation, not the .js suffix of Node.js,
+        // Next.js, or a JavaScript filename.
+        return /(^|[^a-z0-9.])js([^a-z0-9]|$)/i.test(raw);
+      }
       if (alias === "go") {
         // "go live" and "go to" are ordinary verbs, not the Go language.
         return /(?:^|[\s,;:/])go(?:\s*(?:,|;|\/|$)|\s+(?:and|developer|engineer|language|programmer|backend|microservices|applications|services|experience|skills|projects))/i.test(raw);
