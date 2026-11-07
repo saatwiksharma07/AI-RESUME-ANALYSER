@@ -96,6 +96,7 @@ const window = {
 class CustomEvent {
   constructor(type, options = {}) { this.type = type; this.detail = options.detail; }
 }
+vm.runInNewContext(fs.readFileSync("job/job-match-requirements.js", "utf8"), { window, console }, { filename: "job/job-match-requirements.js" });
 vm.runInNewContext(fs.readFileSync("job/job-match-evidence-v11.js", "utf8"), {
   window, document, CustomEvent, console,
   setTimeout() { return 1; },
@@ -200,5 +201,28 @@ assert.equal(matchCalls, beforePending, "evidence updates must not recompute an 
 renderJob(input.value, 71);
 assert.equal(window.latestJobMatchResult.intelligenceMatchScore, 71);
 assert.equal(box.dataset.evidenceMatchScore, "23");
+
+
+// Negated requirements must never become mandatory skills.
+renderJob("Required Skills:\n- Python\n- Docker is not required", 88);
+assert.deepEqual(Array.from(window.latestJobMatchResult.requiredSkills), ["python"]);
+assert.equal(window.latestJobMatchResult.preferredSkills.length, 0);
+assert.equal(requiredValue.textContent, "100%");
+
+renderJob("Required Skills:\nPython is not required\nEducation\nBachelors degree preferred", 96);
+assert.equal(window.latestJobMatchResult, null, "Negated-only JD cannot produce a skill match");
+assert.equal(scoreValue.textContent, "—");
+
+renderJob("Preferred: Docker\nRequired Skills: Python\nBenefits:\n- Free Kubernetes workshops", 79);
+assert.deepEqual(Array.from(window.latestJobMatchResult.requiredSkills), ["python"]);
+assert.deepEqual(Array.from(window.latestJobMatchResult.preferredSkills), ["docker"]);
+
+renderJob("Required Skills: RESTful APIs, GCP\nNice to have: Kubernetes", 76);
+assert.deepEqual(Array.from(window.latestJobMatchResult.requiredSkills), ["rest api", "gcp"]);
+assert.deepEqual(Array.from(window.latestJobMatchResult.preferredSkills), ["kubernetes"]);
+
+renderJob("Docker preferred but not required", 67);
+assert.equal(window.latestJobMatchResult.requiredSkills.length, 0);
+assert.deepEqual(Array.from(window.latestJobMatchResult.preferredSkills), ["docker"]);
 
 console.log("GO RESUME Job Match evidence browser regression: PASS");

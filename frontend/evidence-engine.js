@@ -264,7 +264,7 @@
   function aliasesFor(skill) {
     const key = normalize(skill);
     const aliases = {
-      "rest api": ["rest", "rest api", "api"],
+      "rest api": ["rest api", "rest apis", "restful api", "restful apis"],
       "data structures": ["data structures", "dsa"],
       "algorithms": ["algorithms", "dsa"],
       "next.js": ["next.js", "nextjs"],
@@ -272,7 +272,13 @@
       "scikit-learn": ["scikit-learn", "sklearn"],
       "javascript": ["javascript", "js", "ecmascript"],
       "typescript": ["typescript", "ts"],
-      "machine learning": ["machine learning", "ml"],
+      "machine learning": ["machine learning", "machine-learning", "ml"],
+      "gcp": ["gcp", "google cloud", "google cloud platform"],
+      "aws": ["aws", "amazon web services"],
+      "azure": ["azure", "microsoft azure"],
+      "postgresql": ["postgresql", "postgres"],
+      "kubernetes": ["kubernetes", "k8s"],
+      "mongodb": ["mongodb", "mongo db"],
       "generative ai": ["generative ai", "generative artificial intelligence"],
       "large language model": ["llm", "large language model", "large language models"]
     };

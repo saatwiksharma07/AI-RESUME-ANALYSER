@@ -51,7 +51,8 @@
 
         let changed = false;
         result.technologies.forEach(item => {
-            const corrected = classify(input.value, item.name);
+            const parsed = window.goResumeJobRequirements?.parse?.(input.value);
+            const corrected = parsed ? (parsed.required.includes(item.name) ? "required" : parsed.preferred.includes(item.name) ? "preferred" : "neutral") : classify(input.value, item.name);
             if (corrected && item.priority !== corrected) {
                 item.priority = corrected;
                 changed = true;
