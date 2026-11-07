@@ -184,3 +184,65 @@ test("an image-only PDF never receives an ATS score", async ({ page }) => {
   await expect(page.locator("#goResumeAnalysisReport.visible")).toHaveCount(0);
   await expect(page.locator("#analyzeBtn")).toBeEnabled();
 });
+
+
+test("Job Match separates required/preferred, ignores negation, and invalidates on edit", async ({ page }) => {
+  await mockLocalApis(page, true);
+  await page.goto("/frontend/login.html");
+  await page.locator("#demoLogin").click();
+  await expect(page).toHaveURL(/frontend\/home\.html/);
+  await page.waitForFunction(() => Boolean(window.goResumeJobRequirements &&
+    window.goResumeEvidence && window.pdfjsLib &&
+    window.calculateFullATSScoreAsync && document.getElementById("jobMatchBtn")));
+
+  // The report is synthetic and local. The real parser, Job Match controller,
+  // Intelligence Match renderer, and Evidence Bridge remain unmocked.
+  await page.evaluate(() => {
+    window.calculateFullATSScoreAsync = async () => ({
+      resumeScore: 80,
+      careerProfileScore: 76,
+      resumeScoreResult: { total: 80, sections: {}, sectionMax: {}, feedback: [] },
+      careerProfileResult: { total: 76, sections: {}, sectionMax: {}, grade: "B" },
+      feedback: [],
+      githubAnalysis: { available: false, applicable: false }
+    });
+  });
+  await page.locator("#resumeInput").setInputFiles({
+    name: "job-match-synthetic.pdf", mimeType: "application/pdf",
+    buffer: makePdf([
+      "Synthetic Test Candidate",
+      "Summary",
+      "Software engineer implementing services",
+      "Skills: Python, SQL",
+      "Projects",
+      "Synthetic Data Platform",
+      "Built Python services and reporting tools",
+      "Education",
+      "B.Tech",
+      "Example University"
+    ])
+  });
+  await page.locator("#analyzeBtn").click();
+  await expect(page.locator("#goResumeAnalysisReport.visible")).toBeVisible();
+
+  await page.locator("#jobDescriptionInput").fill(
+    "Required Skills:\n- Python\n- Docker is not required\n" +
+    "Preferred Skills:\n- SQL\nBenefits:\n- Free Kubernetes training"
+  );
+  await page.locator("#jobMatchBtn").click();
+  await expect.poll(async () => page.evaluate(() => {
+    const result = window.latestJobMatchResult;
+    return result ? { required: result.requiredSkills, preferred: result.preferredSkills } : null;
+  })).toEqual({ required: ["python"], preferred: ["sql"] });
+  await expect(page.locator("#jobMatchV2 .jv-score span")).toHaveText("Intelligence Match");
+  await expect(page.locator("#jobMatchV2 .jv-evidence-score")).toContainText("Evidence Match:");
+
+  // Editing must clear both scores. A negated-only JD stays unscorable even
+  // after pressing Analyze again, rather than showing a fabricated percentage.
+  await page.locator("#jobDescriptionInput").fill("Required Skills:\n- Docker is not required");
+  await expect.poll(async () => page.evaluate(() => window.latestJobMatchResult)).toBeNull();
+  await page.locator("#jobMatchBtn").click();
+  await expect(page.locator("#jobMatchV2 .jv-score strong")).toHaveText("—");
+  await expect(page.locator("#jobMatchV2 .jv-evidence-score")).toHaveText("Evidence Match: unavailable");
+  expect(await page.evaluate(() => window.latestJobMatchResult)).toBeNull();
+});
