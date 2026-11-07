@@ -21,7 +21,7 @@ function extractSkills(text) {
 
     skillsSection.forEach(line => {
 
-        let currentLine = line.trim();
+        let currentLine = line.trim().replace(/^(?:[•●▪◦*]|[-–—])\s+/, "");
 
         if (!currentLine) {
             return;
@@ -30,10 +30,9 @@ function extractSkills(text) {
 
         // Remove category labels
         currentLine = currentLine.replace(
-            /^(languages|frameworks\s*&\s*backend|frameworks\s+and\s+backend|ai\s*&\s*machine\s+learning|ai\s+and\s+machine\s+learning|libraries|databases\s*&\s*deployment|databases\s+and\s+deployment|relevant\s+coursework|coursework)\s*:\s*/i,
+            /^(?:languages|programming languages|frameworks(?:\s*(?:&|and)\s*backend)?|ai\s*(?:&|and)\s*machine learning|machine learning|libraries|databases(?:\s*(?:&|and)\s*deployment)?|relevant coursework|coursework|tools|technologies|software|platforms|cloud platforms)\s*:\s*/i,
             ""
         );
-
 
         if (!currentLine) {
             return;
