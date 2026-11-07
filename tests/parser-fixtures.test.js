@@ -88,6 +88,30 @@ const cases = [
     skills: ["Team Management", "Communication", "Client Relations"]
   },
   {
+    label: "ampersand alias with inline technical skills",
+    text: "Skills & Expertise: Python, C++, SQL\nEducation\nB.Tech",
+    section: "skills", expected: ["Python, C++, SQL"], skills: ["Python", "C++", "SQL"]
+  },
+  {
+    label: "inline technologies heading uses an em dash",
+    text: "Tools & Technologies — Git, Docker, Kubernetes\nProjects\nExample Service",
+    section: "skills", expected: ["Git, Docker, Kubernetes"],
+    skills: ["Git", "Docker", "Kubernetes"]
+  },
+  {
+    label: "bulleted section heading keeps the inline value",
+    text: "• Technical Skills: JavaScript, TypeScript\nEducation\nB.Sc",
+    section: "skills", expected: ["JavaScript, TypeScript"],
+    skills: ["JavaScript", "TypeScript"]
+  },
+  {
+    label: "bulleted skill category names are stripped, not counted as skills",
+    text: "Skills\n• Languages: Python, C++\nTools: Git, Docker\n– Cloud Platforms: AWS, Azure\nEducation\nB.Tech",
+    section: "skills",
+    expected: ["• Languages: Python, C++", "Tools: Git, Docker", "– Cloud Platforms: AWS, Azure"],
+    skills: ["Python", "C++", "Git", "Docker", "AWS", "Azure"]
+  },
+  {
     label: "same-line heading doesn't swallow next section",
     text: "Education: B.Tech\nSkills: Python, SQL\nProjects: Backend API\nSummary: Developer",
     section: "skills", expected: ["Python, SQL"], skills: ["Python", "SQL"]
@@ -115,6 +139,29 @@ assert.equal(projects[0].highlights.length, 2);
 const experience = call("extractExperience", "Work Experience\nExample Inc - Engineer 2024\nBuilt dashboards\nEducation\nB.Tech");
 assert.equal(experience.length, 1);
 assert.match(experience[0].description, /Built dashboards/);
+
+// A dated achievement bullet is evidence about the same job, not another job.
+const datedBullet = call("extractExperience",
+  "Work Experience\nExample Inc - Engineer Jun 2022 – Present\n• Improved reliability in 2024\n• Deployed a 2025 release\nOther Co – Analyst [2020 – 2022]\nMaintained dashboards in 2021.\nEducation\nB.Tech");
+assert.equal(datedBullet.length, 2, "years in bullets do not create fake employers");
+assert.equal(datedBullet[0].company, "Example Inc");
+assert.equal(datedBullet[0].role, "Engineer");
+assert.equal(datedBullet[0].duration, "Jun 2022 – Present");
+assert.match(datedBullet[0].description, /Improved reliability in 2024/);
+assert.match(datedBullet[0].description, /Deployed a 2025 release/);
+assert.equal(datedBullet[1].company, "Other Co");
+assert.equal(datedBullet[1].role, "Analyst");
+assert.equal(datedBullet[1].duration, "2020 – 2022");
+assert.match(datedBullet[1].description, /2021/);
+const hyphenatedCompany = call("extractExperience",
+  "Employment History\nNew-Age Tech - Data Engineer 2023\nBuilt reliable systems\nSkills\nPython");
+assert.equal(hyphenatedCompany[0].company, "New-Age Tech", "hyphenated company is not split");
+assert.equal(hyphenatedCompany[0].role, "Data Engineer");
+assert.equal(hyphenatedCompany[0].duration, "2023");
+const yearInSentence = call("extractExperience",
+  "Experience\nExample Co - Analyst 2023\nImproved the 2024 dashboard rollout\nEducation\nB.Sc");
+assert.equal(yearInSentence.length, 1, "dates in prose do not create new jobs");
+assert.match(yearInSentence[0].description, /2024 dashboard/);
 
 // Geometric PDF.js text items should be ordered by descending Y, then X.
 const positioned = [

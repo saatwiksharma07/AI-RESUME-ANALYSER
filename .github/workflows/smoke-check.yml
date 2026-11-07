@@ -88,6 +88,8 @@ jobs:
         run: node tests/pdf-extraction.test.js
       - name: Run synthetic parser golden fixtures
         run: node tests/parser-fixtures.test.js
+      - name: Run labeled synthetic field-accuracy benchmark
+        run: node tests/parser-field-benchmark.test.js
       - name: Run report print/save-as-PDF regression
         run: node tests/report-export.test.js
       - name: Run history API security tests
