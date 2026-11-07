@@ -265,6 +265,10 @@
     const foot = box.querySelector(".jv-foot");
     if (foot) foot.textContent = "Evidence Match is calculated from the Unified Evidence Engine. The separate Intelligence Match may use broader JD language, experience and project signals.";
 
+    // Finalization must not require the legacy V8 handler to have run first.
+    // The modern renderer owns canonical data even with no legacy result.
+    if (!window.latestJobMatchResult || typeof window.latestJobMatchResult !== "object")
+      window.latestJobMatchResult = {};
     if (window.latestJobMatchResult && typeof window.latestJobMatchResult === "object") {
       if (typeof window.latestJobMatchResult.baseScore !== "number") window.latestJobMatchResult.baseScore = Number(window.latestJobMatchResult.score) || 0;
       window.latestJobMatchResult.score = score;

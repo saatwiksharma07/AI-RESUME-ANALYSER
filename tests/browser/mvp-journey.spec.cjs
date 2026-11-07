@@ -230,17 +230,6 @@ test("Job Match separates required/preferred, ignores negation, and invalidates 
     "Preferred Skills:\n- SQL\nBenefits:\n- Free Kubernetes training"
   );
   await page.locator("#jobMatchBtn").click();
-  await page.waitForTimeout(800);
-  console.log("Synthetic Job Match diagnostic:", JSON.stringify(await page.evaluate(() => ({
-    bridgePresent: Boolean(document.querySelector('script[src*="job-match-evidence-v11.js"]')),
-    bridgeReady: Boolean(window.goResumeJobMatchBridgeReady),
-    evidenceModel: Boolean(window.goResumeEvidence?.model),
-    parsed: window.goResumeJobRequirements?.parse(document.getElementById("jobDescriptionInput")?.value),
-    resultKeys: Object.keys(window.latestJobMatchResult || {}),
-    panel: Boolean(document.getElementById("jobMatchV2")),
-    panelSignature: document.getElementById("jobMatchV2")?.dataset.matchSignature,
-    status: document.getElementById("jobMatchStatus")?.textContent
-  }))));
   await expect.poll(async () => page.evaluate(() => {
     const result = window.latestJobMatchResult;
     return result ? { required: result.requiredSkills, preferred: result.preferredSkills } : null;

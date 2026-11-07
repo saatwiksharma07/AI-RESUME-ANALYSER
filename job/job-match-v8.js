@@ -219,6 +219,12 @@
     status.textContent = "Job match calculated: " + result.score + "/100 from resume/JD evidence.";
   }
 
-  document.addEventListener("click", e => { if (e.target && e.target.id === "jobMatchBtn") run(); });
+  // The modern Intelligence renderer and Evidence Bridge own finalized match
+  // state. This legacy document listener runs after the modern button handler,
+  // so it must never overwrite a modern result with obsolete requirement data.
+  // Keep V8 as fallback only when the modern panel is not available.
+  document.addEventListener("click", e => {
+    if (e.target && e.target.id === "jobMatchBtn" && !document.getElementById("jobMatchV2")) run();
+  });
   window.calculateJobMatchV8 = calculate;
 })();
