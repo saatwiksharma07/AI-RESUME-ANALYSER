@@ -100,7 +100,9 @@ When activated, **new** users stay unverified until they submit the emailed code
 
 ## Distributed rate-limit activation
 
-Login, registration, Gemini Career Coach and Career Intelligence have **code-level distributed rate-limit guards**, but they are **disabled by default until the database migration is applied**. To activate without taking down the app:
+**Production status (2026-11-07): active and verified.** The production Supabase RPC and counter table are installed; RLS is enabled and browser roles cannot access either. Vercel production has GO_RESUME_RATE_LIMIT_ENABLED=true and a separate secret salt. The live HTTP test received twelve 401s and then 429 with Retry-After for a unique nonexistent synthetic email; the test used no real accounts. The normal login remains unchanged and email OTP is disabled.
+
+For other environments, activate cautiously:
 
 1. In your intended Supabase SQL editor, run `database/rate-limits.sql` **once**. It creates an atomic PostgreSQL RPC and grants execution exclusively to the service-role database key. Test in a non-production project first.
 2. Confirm the Vercel project uses the matching Supabase URL/secret and a sufficiently strong `GO_RESUME_SESSION_SECRET` (or supply `GO_RESUME_RATE_LIMIT_SALT`).
@@ -109,7 +111,7 @@ Login, registration, Gemini Career Coach and Career Intelligence have **code-lev
 
 Limits: 60 auth requests/IP/10 min, 12 auth requests/email/10 min, 30 Gemini requests/user/hour, 100 Gemini requests/IP/hour and 120 career predictions/user/hour. Counting buckets are SHA-256 HMAC values, not plaintext identifiers. Shared-IP NAT users may be affected by group limits. No raw resume data is stored in rate-limit records.
 
-`tests/rate-limits.test.js` mocks the RPC and `GO RESUME Rate Limit Database Checks` launches a disposable PostgreSQL instance to verify atomic concurrent rate limiting and SQL permissions. Neither alone establishes the live Supabase function is installed.
+`tests/rate-limits.test.js` mocks the RPC and `GO RESUME Rate Limit Database Checks` launches a disposable PostgreSQL instance to verify atomic concurrent rate limiting and SQL permissions. A new dedicated GitHub Actions workflow, `GO RESUME Production Rate Limit Smoke`, now verifies the production endpoint using only a synthetic invalid email. It runs only on deliberate test/workflow changes in a pull request or manual dispatch. Counters automatically expire. Live Gemini and ML rate-limit behavior and successful user sign-ins should be verified separately with authorized test accounts.
 
 ## Local Supabase integration tests (automatic, isolated)
 
