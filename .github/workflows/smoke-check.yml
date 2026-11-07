@@ -84,6 +84,8 @@ jobs:
         run: node tests/email-otp-guard.test.js
       - name: Run Job Match evidence browser regression
         run: node tests/job-match-evidence.test.js
+      - name: Run canonical JD requirement and evidence accuracy regressions
+        run: node tests/job-match-accuracy.test.js
       - name: Run PDF text-layer validation regressions
         run: node tests/pdf-extraction.test.js
       - name: Run synthetic parser golden fixtures

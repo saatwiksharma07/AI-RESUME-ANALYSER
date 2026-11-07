@@ -12,7 +12,7 @@
 | Resume parsing | Contact, summary, skills, education, experience, projects, certifications, achievements, leadership and languages |
 | ATS review | Adaptive rule-based resume score and separate career profile score |
 | Career Intelligence | Multinomial Naive Bayes role classifier with required/preferred skill evidence |
-| Job Match | Job-description skills, separate Evidence Match and Intelligence Match |
+| Job Match | Shared conservative JD parser for explicit required/preferred skills, separate Evidence Match and Intelligence Match; omits scores when requirements are insufficient |
 | GitHub | Public repository/profile evidence and resume project matching |
 | LinkedIn | OAuth/OpenID profile identity connection, not skills or employment verification |
 | AI coaching | On-demand server-side Gemini feedback, bullet rewrites and action plans |

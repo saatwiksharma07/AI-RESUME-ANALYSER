@@ -56,44 +56,12 @@
   }
 
   function classifyJD(raw) {
-    const required = [], preferred = [];
-    let mode = "general";
-    for (const line of String(raw || "").split(/\r?\n/)) {
-      const clean = line.trim();
-      if (!clean) continue;
-      const heading = clean
-        .replace(/^\s*#{1,6}\s*/, "")
-        .replace(/^[\-•*\d.)\s]+/, "")
-        .replace(/^\*+|\*+$/g, "")
-        .replace(/^_+|_+$/g, "")
-        .trim();
-      const plainHeading = heading.replace(/[:：]\s*$/, "").trim();
-      const sectionMode = requirementMode(plainHeading);
-      if (sectionMode) { mode = sectionMode; continue; }
-
-      // Examples: "Required Skills: Python, SQL", "Preferred: Docker".
-      const inline = /^([^:：]+)[:：]\s*(.+)$/.exec(heading);
-      const inlineMode = inline ? requirementMode(inline[1].trim()) : null;
-      if (inlineMode) mode = inlineMode;
-      const skillLine = inlineMode ? inline[2] : clean;
-
-      // Explicit statements also work without a heading:
-      // "Must have Python" or "Docker is preferred".
-      const saysRequired = /\b(?:required|must[\s-]+have|mandatory|minimum qualifications)\b/i.test(skillLine);
-      const saysPreferred = /\b(?:preferred|nice[\s-]+to[\s-]+have|bonus|optional)\b/i.test(skillLine);
-      const lineMode = inlineMode || (saysRequired !== saysPreferred
-        ? (saysRequired ? "required" : "preferred")
-        : mode);
-      if (lineMode !== "required" && lineMode !== "preferred") continue;
-      for (const skill of KNOWN) {
-        if (contains(skillLine, skill)) (lineMode === "required" ? required : preferred).push(skill);
-      }
-    }
-    const requiredUnique = [...new Set(required)];
-    return {
-      required: requiredUnique,
-      preferred: [...new Set(preferred)].filter(skill => !requiredUnique.includes(skill))
-    };
+    // One source of truth for both Evidence and Intelligence Match. If it
+    // fails to load, fail closed rather than manufacture job-skill coverage.
+    const parser = window.goResumeJobRequirements;
+    return parser && typeof parser.parse === "function"
+      ? parser.parse(raw)
+      : { required: [], preferred: [] };
   }
 
   function resumeSource() {
@@ -297,6 +265,10 @@
     const foot = box.querySelector(".jv-foot");
     if (foot) foot.textContent = "Evidence Match is calculated from the Unified Evidence Engine. The separate Intelligence Match may use broader JD language, experience and project signals.";
 
+    // Finalization must not require the legacy V8 handler to have run first.
+    // The modern renderer owns canonical data even with no legacy result.
+    if (!window.latestJobMatchResult || typeof window.latestJobMatchResult !== "object")
+      window.latestJobMatchResult = {};
     if (window.latestJobMatchResult && typeof window.latestJobMatchResult === "object") {
       if (typeof window.latestJobMatchResult.baseScore !== "number") window.latestJobMatchResult.baseScore = Number(window.latestJobMatchResult.score) || 0;
       window.latestJobMatchResult.score = score;

@@ -1,0 +1,142 @@
+// Fully synthetic JD fixtures and actual Unified Evidence Engine checks.
+// Prevent incorrect required/preferred priorities, negation false positives,
+// and over-crediting generic "API" mentions for REST-specific skills.
+// Not a benchmark of real-world job description accuracy.
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const vm = require("node:vm");
+
+const events = [];
+const window = {
+  addEventListener() {},
+  dispatchEvent(event) { events.push(event.type); },
+  resumeData: {}, latestATSResult: {}
+};
+class CustomEvent {
+  constructor(type, options = {}) { this.type = type; this.detail = options.detail; }
+}
+const ctx = vm.createContext({ window, console, CustomEvent, Date });
+for (const file of ["job/job-match-requirements.js", "frontend/evidence-engine.js"]) {
+  vm.runInContext(fs.readFileSync(file, "utf8"), ctx, { filename: file });
+}
+const clean = value => JSON.parse(JSON.stringify(value));
+const parse = raw => clean(window.goResumeJobRequirements.parse(raw));
+
+const jds = [
+  {
+    name: "basic required and preferred headings",
+    text: "Required Skills:\n- Python\n- SQL\nPreferred Skills:\n- Docker",
+    required: ["python","sql"], preferred: ["docker"]
+  },
+  {
+    name: "inline requirement headings",
+    text: "Required Skills: RESTful APIs, Google Cloud Platform\nPreferred: K8s",
+    required: ["gcp","rest api"], preferred: ["kubernetes"]
+  },
+  {
+    name: "negated requirement inside required block",
+    text: "Requirements:\nPython\nDocker is not required",
+    required: ["python"], preferred: []
+  },
+  {
+    name: "contrasting clauses on the same line",
+    text: "Python is required but Docker is not required",
+    required: ["python"], preferred: []
+  },
+  {
+    name: "negated mandatory wording with explicit preference",
+    text: "Docker is preferred but not required\nKubernetes is optional",
+    required: [], preferred: ["docker","kubernetes"]
+  },
+  {
+    name: "not required or needed skills must not be invented",
+    text: "Python is not mandatory\nNo SQL experience required\nYou do not need Docker",
+    required: [], preferred: []
+  },
+  {
+    name: "markdown heading aliases and duplicated requirements",
+    text: "### **Required Skills:**\n- Node.js\n- Node.js\n### Preferred:\n- Next.js\n- Node.js",
+    required: ["node.js"], preferred: ["next.js"]
+  },
+  {
+    name: "other sections stop inherited required classification",
+    text: "Required:\n- Python\nBenefits:\n- Free Docker and Kubernetes workshops\nResponsibilities:\n- Maintain AWS deployments",
+    required: ["python"], preferred: []
+  },
+  {
+    name: "unlabeled skills do not create a made-up score",
+    text: "We use Python, SQL, and JavaScript to build reliable APIs.",
+    required: [], preferred: []
+  },
+  {
+    name: "degree wording alone is not a recognized technical skill",
+    text: "Minimum qualifications:\nBachelor degree required\n3+ years experience",
+    required: [], preferred: []
+  },
+  {
+    name: "JavaScript should not imply Java",
+    text: "Must have JavaScript, no Java required",
+    required: ["javascript"], preferred: []
+  },
+  {
+    name: "Go live is not the Go language",
+    text: "Required:\nWe go live every Friday\nPython",
+    required: ["python"], preferred: []
+  },
+  {
+    name: "Go programming language counts when explicitly demanded",
+    text: "Required Skills:\nGo language, Python",
+    required: ["python","go"], preferred: []
+  },
+  {
+    name: "priority conflicts are de-duplicated with required wins",
+    text: "Preferred: Python, Docker\nRequired: Python",
+    required: ["python"], preferred: ["docker"]
+  },
+  {
+    name: "acronym and canonical technology aliases",
+    text: "Mandatory: AWS, PostgreSQL, GCP\nNice-to-have: Kubernetes",
+    required: ["postgresql","aws","gcp"], preferred: ["kubernetes"]
+  }
+];
+
+let fixtureCount = 0;
+for (const fixture of jds) {
+  const result = parse(fixture.text);
+  assert.deepEqual(result.required, fixture.required, fixture.name + " / required");
+  assert.deepEqual(result.preferred, fixture.preferred, fixture.name + " / preferred");
+  fixtureCount++;
+}
+
+function match(resume, requiredSkills, preferredSkills = []) {
+  window.resumeData = resume;
+  window.goResumeEvidence.build();
+  return clean(window.goResumeEvidence.matchJob({requiredSkills, preferredSkills}));
+}
+
+let result = match({
+  skills: ["API design"],
+  projects: [{title:"Gateway", description:"Built a generic API service"}]
+}, ["rest api"]);
+assert.equal(result.required.percentage, 0, "Generic API is not evidence for REST API");
+assert.deepEqual(result.missingSkills, ["rest api"]);
+
+result = match({
+  skills: ["Python"],
+  projects: [{title:"Gateway", description:"Designed RESTful APIs and automated tests"}]
+}, ["rest api", "python"]);
+assert.equal(result.required.percentage, 75,
+  "RESTful APIs in a project is demonstrated, Python only listed is mentioned (50%)");
+assert.equal(result.required.demonstrated, 1);
+assert.equal(result.required.mentioned, 1);
+
+result = match({
+  projects: [{title:"Pipeline", description:"Deployed services on Google Cloud Platform and K8s"}]
+}, ["gcp", "kubernetes"]);
+assert.equal(result.required.percentage, 100, "Provider aliases get credit only from actual evidence");
+
+result = match({summary:"Worked on cloud platforms", skills:["Cloud"]}, ["gcp"]);
+assert.equal(result.required.percentage, 0, "Generic cloud experience is not proof of GCP");
+
+assert.ok(events.includes("goResume:evidence-ready"));
+console.log("GO RESUME Job Match: " + fixtureCount + " synthetic JD edge cases + 4 real evidence-engine scoring cases PASS");
