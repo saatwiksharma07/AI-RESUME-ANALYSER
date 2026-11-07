@@ -86,7 +86,7 @@ const jds = [
   {
     name: "Go programming language counts when explicitly demanded",
     text: "Required Skills:\nGo language, Python",
-    required: ["go","python"], preferred: []
+    required: ["python","go"], preferred: []
   },
   {
     name: "priority conflicts are de-duplicated with required wins",

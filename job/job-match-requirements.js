@@ -89,7 +89,7 @@
 
       // Handle contrasting clauses individually: "Python is required but
       // Docker is not required" must not classify both as required.
-      for (const clause of line.split(/\s+(?:but|whereas|however)\s+/i)) {
+      for (const clause of line.split(/\s+(?:but|whereas|however)\s+|,\s*(?=no\b|[^,]{1,50}\b(?:required|preferred|optional|mandatory)\b)/i)) {
         const negativeRequired = /\b(?:not|never)\s+(?:strictly\s+)?(?:required|mandatory|necessary|needed)\b|\bno\b.{0,45}\b(?:required|needed|necessary)\b|\b(?:do not|don't)\s+need\b/i.test(clause);
         const negativePreferred = /\bnot\s+(?:preferred|optional|a bonus)\b/i.test(clause);
         const requiredCue = /\b(?:required|must[\s-]+have|mandatory|essential|minimum qualifications|requires?|must know)\b/i.test(clause);
