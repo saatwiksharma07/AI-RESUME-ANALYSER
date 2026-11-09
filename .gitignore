@@ -41,3 +41,8 @@ tmp/
 # Browser-test artifacts
 playwright-report/
 test-results/
+
+# Local permissioned evaluation inputs are never source-controlled
+/tests/fixtures/private/
+/tests/fixtures/*.local.json
+/tests/fixtures/*.real.json
