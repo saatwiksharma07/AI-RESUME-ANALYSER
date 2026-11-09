@@ -97,6 +97,31 @@ const jds = [
     name: "acronym and canonical technology aliases",
     text: "Mandatory: AWS, PostgreSQL, GCP\nNice-to-have: Kubernetes",
     required: ["postgresql","aws","gcp"], preferred: ["kubernetes"]
+  },
+  {
+    name: "semicolon switches priority on one line",
+    text: "Required: Python; Preferred: Docker",
+    required: ["python"], preferred: ["docker"]
+  },
+  {
+    name: "explicit cues following semicolon",
+    text: "Python is required; Docker is optional",
+    required: ["python"], preferred: ["docker"]
+  },
+  {
+    name: "neutral section after semicolon ends requirement scope",
+    text: "Required: Python; Benefits: Free Docker workshops",
+    required: ["python"], preferred: []
+  },
+  {
+    name: "comma-separated exclusions are not inherited requirements",
+    text: "Required Skills: Python, not Docker; Preferred: SQL",
+    required: ["python"], preferred: ["sql"]
+  },
+  {
+    name: "mandatory after optional inline heading",
+    text: "Preferred: Docker; Required: Python",
+    required: ["python"], preferred: ["docker"]
   }
 ];
 
