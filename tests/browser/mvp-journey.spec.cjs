@@ -237,6 +237,25 @@ test("Job Match separates required/preferred, ignores negation, and invalidates 
   await expect(page.locator("#jobMatchV2 .jv-score span")).toHaveText("Intelligence Match");
   await expect(page.locator("#jobMatchV2 .jv-evidence-score")).toContainText("Evidence Match:");
 
+  // A complete synthetic JD may contain educational coursework following
+  // preferred skills. That content must not inflate preferred-skill counts.
+  await page.locator("#jobDescriptionInput").fill(
+    "## Required Skills\n- JavaScript\n- Python\n- React\n- Node.js\n- HTML\n- CSS\n- SQL\n- Git\n- REST API\n" +
+    "## Preferred Skills\n- TypeScript\n- PostgreSQL\n- MongoDB\n- Docker\n- AWS\n- CI/CD\n- Next.js\n" +
+    "## Education and Experience\n- Understanding of data structures and algorithms\n" +
+    "## Additional Information\n- Kubernetes is not required"
+  );
+  await page.locator("#jobMatchBtn").click();
+  await expect.poll(async () => page.evaluate(() => {
+    const result = window.latestJobMatchResult;
+    return result ? {
+      requiredCount: result.requiredSkills?.length,
+      preferredCount: result.preferredSkills?.length
+    } : null;
+  })).toEqual({ requiredCount:9, preferredCount:7 });
+  await expect(page.locator("#jobMatchV2 .jv-grid .jv-card").first().locator("small"))
+    .toContainText("demonstrated");
+
   // Editing must clear both scores. A negated-only JD stays unscorable even
   // after pressing Analyze again, rather than showing a fabricated percentage.
   await page.locator("#jobDescriptionInput").fill("Required Skills:\n- Docker is not required");
