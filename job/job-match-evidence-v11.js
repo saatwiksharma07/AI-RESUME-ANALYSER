@@ -239,13 +239,13 @@
       const value = cards[0].querySelector("strong");
       const meta = cards[0].querySelector("small");
       if (value) value.textContent = reqPct === null ? "—" : `${reqPct}%`;
-      if (meta) meta.textContent = reqPct === null ? "No required skills identified" : `${required.matched || 0}/${required.total || 0} covered`;
+      if (meta) meta.textContent = reqPct === null ? "No required skills identified" : `${required.matched || 0}/${required.total || 0} recognized · ${required.demonstrated || 0} demonstrated`;
     }
     if (cards[1]) {
       const value = cards[1].querySelector("strong");
       const meta = cards[1].querySelector("small");
       if (value) value.textContent = prefPct === null ? "—" : `${prefPct}%`;
-      if (meta) meta.textContent = prefPct === null ? "No preferred skills identified" : `${preferred.matched || 0}/${preferred.total || 0} covered`;
+      if (meta) meta.textContent = prefPct === null ? "No preferred skills identified" : `${preferred.matched || 0}/${preferred.total || 0} recognized · ${preferred.demonstrated || 0} demonstrated`;
     }
 
     const panels = box.querySelectorAll(".jv-columns .jv-panel");
@@ -263,7 +263,7 @@
     }
 
     const foot = box.querySelector(".jv-foot");
-    if (foot) foot.textContent = "Evidence Match is calculated from the Unified Evidence Engine. The separate Intelligence Match may use broader JD language, experience and project signals.";
+    if (foot) foot.textContent = "Evidence Match gives full credit to skills demonstrated in projects or experience and half credit to listed-only skills. Intelligence Match separately considers broader JD language and experience signals. Neither is a hiring probability.";
 
     // Finalization must not require the legacy V8 handler to have run first.
     // The modern renderer owns canonical data even with no legacy result.
