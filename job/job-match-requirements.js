@@ -68,7 +68,7 @@
       return "required";
     if (/^(?:preferred|preferred qualifications|preferred skills|nice to have|nice-to-have|bonus|bonus skills|plus|optional|desired qualifications|desirable skills)$/i.test(heading))
       return "preferred";
-    if (/^(?:responsibilities|responsibility|what you.?ll do|what you will do|key responsibilities|duties|role responsibilities|about the role|job description|about us|about the company|company overview|benefits|what we offer|perks|our culture|overview)$/i.test(heading))
+    if (/^(?:responsibilities|responsibility|what you.?ll do|what you will do|key responsibilities|duties|role responsibilities|about the role|job description|about us|about the company|company overview|benefits|what we offer|perks|our culture|overview|education(?:\s*(?:and|&|\/)\s*experience)?|education(?:al)?\s+(?:background|qualifications)|additional information|other information|other requirements|eligibility|compensation|salary|job type|location)$/i.test(heading))
       return "neutral";
     return null;
   }
