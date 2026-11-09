@@ -163,6 +163,37 @@ const yearInSentence = call("extractExperience",
 assert.equal(yearInSentence.length, 1, "dates in prose do not create new jobs");
 assert.match(yearInSentence[0].description, /2024 dashboard/);
 
+// Synthetic role-first layouts that previously disappeared from Work Experience.
+// Source text is wholly invented; no real person's resume is in this repository.
+const roleFirstExperience = call("extractExperience",
+  "Professional Experience\nFreelance Platform Engineer 2025 – Present\nIndependent Practice\n" +
+  "• Delivered five cloud tools in 2026\n" +
+  "AI Research Intern Mar 2026 – Jun 2026 Example Labs\n" +
+  "• Designed search pipelines for internal users\n" +
+  "Education\nB.Tech");
+assert.equal(roleFirstExperience.length, 2, "both roles are extracted, not discarded");
+assert.deepEqual(roleFirstExperience.map(({company,role,duration}) => ({company,role,duration})), [
+  {company:"Independent Practice",role:"Freelance Platform Engineer",duration:"2025 – Present"},
+  {company:"Example Labs",role:"AI Research Intern",duration:"Mar 2026 – Jun 2026"}
+]);
+assert.match(roleFirstExperience[0].description, /cloud tools in 2026/);
+assert.match(roleFirstExperience[1].description, /search pipelines/);
+
+const atCompany = call("extractExperience",
+  "Employment History\nSoftware Developer at Example Studio 2023 – 2025\n• Built apps\n" +
+  "QA Engineer - Sample Corp 2025 – Present\n• Wrote checks\nEducation\nB.Sc");
+assert.equal(atCompany.length, 2);
+assert.equal(atCompany[0].company, "Example Studio");
+assert.equal(atCompany[0].role, "Software Developer");
+assert.equal(atCompany[1].company, "Sample Corp");
+assert.equal(atCompany[1].role, "QA Engineer");
+assert.deepEqual(call("extractExperience",
+  "Experience\nSoftware Engineer 2025 – Present\n• Built applications\nEducation\nB.Sc"), [],
+  "a role with no named employer is not assigned a made-up company");
+assert.deepEqual(call("extractExperience",
+  "Experience\nTraining and projects in 2024\nEducation\nB.Sc"), [],
+  "narrative dates must not be treated as job headers");
+
 // Geometric PDF.js text items should be ordered by descending Y, then X.
 const positioned = [
   { str: "Python, SQL", transform: [1,0,0,1,120,650] },
