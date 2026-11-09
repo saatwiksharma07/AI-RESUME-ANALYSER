@@ -126,13 +126,13 @@ const jds = [
   {
     name: "education block ends preferred classification",
     text: "### Preferred Skills\n- Docker\n- AWS\n\n## Education and Experience\n- Understanding of data structures and algorithms\n- Bachelor's degree in CS\n\n## Additional Information\n- Kubernetes is not required",
-    required: [], preferred: ["aws", "docker"]
+    required: [], preferred: ["docker", "aws"]
   },
   {
     name: "complete junior full stack requirements with education and extras",
     text: "## Required Skills\n- JavaScript\n- Python\n- React\n- Node.js\n- HTML\n- CSS\n- SQL\n- Git\n- REST API\n\n## Preferred Skills\n- TypeScript\n- PostgreSQL\n- MongoDB\n- Docker\n- AWS\n- CI/CD\n- Next.js\n\n## Education and Experience\n- Understanding of data structures and algorithms\n- Bachelor's degree in Computer Science\n\n## Additional Information\n- Kubernetes is not required\n\n## What We Offer\n- Free AI and machine learning mentoring",
     required: ["javascript","python","react","node.js","sql","git","rest api","html","css"],
-    preferred: ["typescript","next.js","mongodb","postgresql","aws","docker","ci/cd"]
+    preferred: ["typescript","postgresql","mongodb","docker","aws","ci/cd","next.js"]
   },
   {
     name: "neutral JD sections do not carry earlier required classification",
