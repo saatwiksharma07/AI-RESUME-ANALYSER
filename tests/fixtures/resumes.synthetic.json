@@ -1,0 +1,58 @@
+{
+  "dataset_type": "synthetic",
+  "cases": [
+    {
+      "text": "Synthetic Candidate\nProfessional Summary: Backend engineer building reliable software.\nSkills & Expertise: Python, C++, SQL\nWork Experience\nExample Inc - Engineer 2024\n• Built software in 2024\nEducation\nB.Tech\nExample College\n2022\nProjects\nResume Scanner\n• Built a structured parser",
+      "expected": {
+        "summary": [
+          "Backend engineer building reliable software."
+        ],
+        "skills": [
+          "Python",
+          "C++",
+          "SQL"
+        ],
+        "companies": [
+          "Example Inc"
+        ],
+        "roles": [
+          "Engineer"
+        ],
+        "durations": [
+          "2024"
+        ],
+        "degrees": [
+          "B.Tech"
+        ],
+        "educationYears": [
+          "2022"
+        ],
+        "projects": [
+          "Resume Scanner"
+        ]
+      }
+    },
+    {
+      "text": "Profile | Engineering student who builds API services.\nTechnical Skills\n• Languages: Python, C++\nTools: Git, Docker\nProjects\nSynthetic API\n• Designed request validation",
+      "expected": {
+        "summary": [
+          "Engineering student who builds API services."
+        ],
+        "skills": [
+          "Python",
+          "C++",
+          "Git",
+          "Docker"
+        ],
+        "companies": [],
+        "roles": [],
+        "durations": [],
+        "degrees": [],
+        "educationYears": [],
+        "projects": [
+          "Synthetic API"
+        ]
+      }
+    }
+  ]
+}

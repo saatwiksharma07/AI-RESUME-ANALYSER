@@ -135,7 +135,7 @@ To run the real staging integration workflow, one credential needs configuring *
 
 The workflow pins the staging **URL** and the production/test **project refs** in source; those values are nonsecret identifiers. No GitHub variables or URL secret are required. Its runner still rejects production refs, any mismatched URL, or missing test-only credentials; accounts created by the test use random addresses and are removed during cleanup. Keep the `supabase-integration-test` environment limited to this workflow and never add the production service-role key.
 
-Normal pull-request CI already tests equivalent API flows and HTTP 429 enforcement against a disposable **local Supabase stack**; the manual workflow separately verifies the hosted staging project. As of 2026-11-06, production Supabase inspection calls repeatedly timed out, so the rate-limit RPC cannot yet be confirmed in that database. **Do not set `GO_RESUME_RATE_LIMIT_ENABLED=true` on Vercel production until production installation/permissions, hashing secret strength, and rollback path are verified.**
+Normal pull-request CI already tests equivalent API flows and HTTP 429 enforcement against a disposable **local Supabase stack**; the manual workflow separately verifies the hosted staging project. **Status update (2026-11-07):** the earlier production database timeouts were resolved. Production RPC permissions, counter-table RLS and the dedicated HMAC salt were verified; Vercel has `GO_RESUME_RATE_LIMIT_ENABLED=true`, and an isolated live HTTP test observed 429 plus `Retry-After`. See **Distributed rate-limit activation** above. Continue to verify authenticated AI endpoints separately using permissioned test accounts.
 
 ## Tests and evaluation
 
@@ -146,6 +146,8 @@ node tests/regression-smoke.js
 node tests/job-match-evidence.test.js
 node tests/pdf-extraction.test.js
 node tests/parser-fixtures.test.js
+node tests/evaluate-accuracy.js job tests/fixtures/job-descriptions.synthetic.json --strict
+node tests/evaluate-accuracy.js resume tests/fixtures/resumes.synthetic.json --strict
 node tests/history-api.test.js
 node tests/request-size.test.js
 node tests/auth-body-size.test.js
@@ -166,6 +168,8 @@ npm run test:browser
 ```
 
 Browser tests use a local static file server, synthetic PDFs and mocked API responses. A separate dual-account test runs actual auth/history API handlers against an isolated fake PostgREST store; it tests isolation behavior but **not** live Supabase RLS, account lifecycle or actual provider responses. Production database verification still requires a dedicated test Supabase project and suitable test credentials.
+
+For independent Job Match and parser evaluation, see [Accuracy Evaluation](docs/ACCURACY-EVALUATION.md). The CLI reads labeled, permissioned local JSON and prints aggregate metrics only. Synthetic CI fixtures do **not** establish real-world accuracy.
 
 The Career Intelligence model has 180 curated bootstrap examples across 16 roles. Its evaluation numbers reflect this small constructed dataset, **not real-world accuracy**. Validate using permissioned anonymized examples and an untouched test set before making performance claims.
 

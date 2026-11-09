@@ -92,6 +92,12 @@ jobs:
         run: node tests/parser-fixtures.test.js
       - name: Run labeled synthetic field-accuracy benchmark
         run: node tests/parser-field-benchmark.test.js
+      - name: Evaluate labeled synthetic JDs with the independent benchmark CLI
+        run: node tests/evaluate-accuracy.js job tests/fixtures/job-descriptions.synthetic.json --strict
+      - name: Evaluate labeled synthetic resume fields with the independent benchmark CLI
+        run: node tests/evaluate-accuracy.js resume tests/fixtures/resumes.synthetic.json --strict
+      - name: Verify accuracy evaluator zero-score and privacy behavior
+        run: node tests/evaluate-accuracy.test.js
       - name: Run report print/save-as-PDF regression
         run: node tests/report-export.test.js
       - name: Run history API security tests

@@ -1,0 +1,85 @@
+{
+  "dataset_type": "synthetic",
+  "cases": [
+    {
+      "text": "Required Skills:\n- Python\nPreferred Skills:\n- Docker",
+      "expected": {
+        "required": [
+          "python"
+        ],
+        "preferred": [
+          "docker"
+        ]
+      }
+    },
+    {
+      "text": "Required: Python; Preferred: Docker",
+      "expected": {
+        "required": [
+          "python"
+        ],
+        "preferred": [
+          "docker"
+        ]
+      }
+    },
+    {
+      "text": "Python is required; Docker is optional",
+      "expected": {
+        "required": [
+          "python"
+        ],
+        "preferred": [
+          "docker"
+        ]
+      }
+    },
+    {
+      "text": "Required: Python; Benefits: Free Docker workshops",
+      "expected": {
+        "required": [
+          "python"
+        ],
+        "preferred": []
+      }
+    },
+    {
+      "text": "Required Skills: Python, not Docker; Preferred: SQL",
+      "expected": {
+        "required": [
+          "python"
+        ],
+        "preferred": [
+          "sql"
+        ]
+      }
+    },
+    {
+      "text": "Preferred: Docker; Required: Python",
+      "expected": {
+        "required": [
+          "python"
+        ],
+        "preferred": [
+          "docker"
+        ]
+      }
+    },
+    {
+      "text": "Responsibilities:\nBuild Docker systems\nRequired:\nPython\nDocker is not required",
+      "expected": {
+        "required": [
+          "python"
+        ],
+        "preferred": []
+      }
+    },
+    {
+      "text": "We use JavaScript and Node.js services",
+      "expected": {
+        "required": [],
+        "preferred": []
+      }
+    }
+  ]
+}
