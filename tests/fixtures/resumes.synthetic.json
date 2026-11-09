@@ -53,6 +53,30 @@
           "Synthetic API"
         ]
       }
+    },
+    {
+      "text": "Work Experience\nFreelance Platform Engineer 2025 – Present\nIndependent Practice\n• Created service integrations in 2026\nAI Research Intern Mar 2026 – Jun 2026 Example Labs\n• Developed backend pipelines\nProjects\nSynthetic Portal\n• Built a demo portal",
+      "expected": {
+        "summary": [],
+        "skills": [],
+        "companies": [
+          "Independent Practice",
+          "Example Labs"
+        ],
+        "roles": [
+          "Freelance Platform Engineer",
+          "AI Research Intern"
+        ],
+        "durations": [
+          "2025 – Present",
+          "Mar 2026 – Jun 2026"
+        ],
+        "degrees": [],
+        "educationYears": [],
+        "projects": [
+          "Synthetic Portal"
+        ]
+      }
     }
   ]
 }
