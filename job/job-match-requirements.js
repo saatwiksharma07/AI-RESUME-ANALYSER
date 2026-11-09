@@ -92,21 +92,36 @@
         if (mode === "neutral") continue;
       }
 
-      // Handle contrasting clauses individually: "Python is required but
-      // Docker is not required" must not classify both as required.
-      for (const clause of line.split(/\s+(?:but|whereas|however)\s+|,\s*(?=no\b|[^,]{1,50}\b(?:required|preferred|optional|mandatory)\b)/i)) {
-        const negativeRequired = /\b(?:not|never)\s+(?:strictly\s+)?(?:required|mandatory|necessary|needed)\b|\bno\b.{0,45}\b(?:required|needed|necessary)\b|\b(?:do not|don't)\s+need\b/i.test(clause);
-        const negativePreferred = /\bnot\s+(?:preferred|optional|a bonus)\b/i.test(clause);
-        const requiredCue = /\b(?:required|must[\s-]+have|mandatory|essential|minimum qualifications|requires?|must know)\b/i.test(clause);
-        const preferredCue = /\b(?:preferred|nice[\s-]+to[\s-]+have|bonus|optional|desirable|would be a plus)\b/i.test(clause);
-        const chosen = negativeRequired
-          ? (preferredCue && !negativePreferred ? "preferred" : "neutral")
-          : requiredCue ? "required"
-          : preferredCue && !negativePreferred ? "preferred"
-          : mode;
-        if (chosen !== "required" && chosen !== "preferred") continue;
-        const destination = chosen === "required" ? required : preferred;
-        for (const skill of KNOWN) if (contains(clause,skill)) destination.push(skill);
+      // A semicolon may introduce a different inline priority:
+      // "Required: Python; Preferred: Docker". Apply headings per segment,
+      // rather than assigning the whole line its first priority.
+      for (const segment of line.split(/\s*;\s*/)) {
+        let piece = segment.trim();
+        if (!piece) continue;
+        const nested = piece.match(/^([^:：]{1,65})[:：]\s*(.+)$/);
+        const nestedMode = nested && headingMode(nested[1]);
+        if (nestedMode) {
+          mode = nestedMode;
+          piece = nested[2];
+          if (mode === "neutral") continue;
+        }
+        // A negated exception after a comma cannot inherit "required".
+        // A bare "not Docker" is not a Docker requirement.
+        for (const clause of piece.split(/\s+(?:but|whereas|however)\s+|,\s*(?=(?:no|not|except|excluding|without)\b|[^,]{1,50}\b(?:required|preferred|optional|mandatory)\b)/i)) {
+          if (/^\s*(?:not|except|excluding|without)\b/i.test(clause)) continue;
+          const negativeRequired = /\b(?:not|never)\s+(?:strictly\s+)?(?:required|mandatory|necessary|needed)\b|\bno\b.{0,45}\b(?:required|needed|necessary)\b|\b(?:do not|don't)\s+need\b/i.test(clause);
+          const negativePreferred = /\bnot\s+(?:preferred|optional|a bonus)\b/i.test(clause);
+          const requiredCue = /\b(?:required|must[\s-]+have|mandatory|essential|minimum qualifications|requires?|must know)\b/i.test(clause);
+          const preferredCue = /\b(?:preferred|nice[\s-]+to[\s-]+have|bonus|optional|desirable|would be a plus)\b/i.test(clause);
+          const chosen = negativeRequired
+            ? (preferredCue && !negativePreferred ? "preferred" : "neutral")
+            : requiredCue ? "required"
+            : preferredCue && !negativePreferred ? "preferred"
+            : mode;
+          if (chosen !== "required" && chosen !== "preferred") continue;
+          const destination = chosen === "required" ? required : preferred;
+          for (const skill of KNOWN) if (contains(clause,skill)) destination.push(skill);
+        }
       }
     }
     const uniqueRequired = [...new Set(required)];
