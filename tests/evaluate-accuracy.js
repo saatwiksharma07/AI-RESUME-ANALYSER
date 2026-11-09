@@ -52,7 +52,8 @@ function measures(counts) {
   const { tp, fp, fn } = counts;
   const p = tp + fp ? tp / (tp + fp) : null;
   const r = tp + fn ? tp / (tp + fn) : null;
-  const f1 = p !== null && r !== null && p + r ? 2 * p * r / (p + r) : null;
+  // Zero true positives with nonempty labels/predictions is F1=0, not N/A.
+  const f1 = 2 * tp + fp + fn ? (2 * tp) / (2 * tp + fp + fn) : null;
   const format = n => n === null ? "N/A" : n.toFixed(3);
   return "P=" + format(p) + " R=" + format(r) + " F1=" + format(f1) +
     " TP=" + tp + " FP=" + fp + " FN=" + fn;
