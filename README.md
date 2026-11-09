@@ -137,6 +137,14 @@ The workflow pins the staging **URL** and the production/test **project refs** i
 
 Normal pull-request CI already tests equivalent API flows and HTTP 429 enforcement against a disposable **local Supabase stack**; the manual workflow separately verifies the hosted staging project. **Status update (2026-11-07):** the earlier production database timeouts were resolved. Production RPC permissions, counter-table RLS and the dedicated HMAC salt were verified; Vercel has `GO_RESUME_RATE_LIMIT_ENABLED=true`, and an isolated live HTTP test observed 429 plus `Retry-After`. See **Distributed rate-limit activation** above. Continue to verify authenticated AI endpoints separately using permissioned test accounts.
 
+## How to interpret experience, Job Match and GitHub signals
+
+- Experience extraction supports employer–role–date and role–date–employer layouts, including employers on the following line. Missing employers are not invented; some unusual PDF layouts may still require manual confirmation.
+- Job Match separates **recognized** (mentioned in the resume) from **demonstrated** (shown in experience/projects) skills. A recognized skill is not automatically fully demonstrated. Required and preferred technical skills are read only from explicit JD requirement sections; education/background and benefits text do not silently extend the previous category.
+- Gemini coaching removes direct email and phone values before sending evidence to the provider, but retains booleans indicating whether the fields exist. The server guards against AI advice that wrongly treats existing details as absent.
+- Public GitHub repository matches are based on repository identity and metadata. Even a high identity-similarity percentage does **not** verify every project claim or code behavior; private projects are not penalized.
+- ATS, career fit, Intelligence Match and Evidence Match are distinct rubric-based estimates, **not** hiring probabilities or an employer ATS acceptance test.
+
 ## Tests and evaluation
 
 From the repository root, run:
