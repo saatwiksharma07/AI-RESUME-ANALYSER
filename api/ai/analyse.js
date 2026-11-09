@@ -230,6 +230,35 @@ function validateResult(result) {
   };
 }
 
+// Email/phone values are intentionally redacted before sending evidence to
+// Gemini. Presence flags remain; never turn that privacy redaction into a
+// false "missing contact details" recommendation.
+function reconcileContactAdvice(coaching, evidence) {
+  const signals = evidence?.derivedSignals || {};
+  const hasEmail = signals.hasContactEmail === true;
+  const hasPhone = signals.hasContactPhone === true;
+  if (!hasEmail && !hasPhone) return coaching;
+
+  function contradictsPresence(item) {
+    const value = String(item || "");
+    if (!/\b(?:missing|absent|lack(?:s|ing)?|add|include|provide|populate|fill|ensure|verify|audit|check|confirm|complete)\b/i.test(value))
+      return false;
+    const email = /\b(?:e-?mail|email address)\b/i.test(value);
+    const phone = /\b(?:phone|mobile number|telephone|contact number)\b/i.test(value);
+    const general = /\bcontact\s+(?:details|information|section)\b/i.test(value);
+    if (email || phone) return (!email || hasEmail) && (!phone || hasPhone);
+    return general && hasEmail && hasPhone;
+  }
+
+  return {
+    ...coaching,
+    priorityFixes: coaching.priorityFixes.filter(item => !contradictsPresence(item)),
+    thirtyDayPlan: coaching.thirtyDayPlan.map(item => contradictsPresence(item)
+      ? "Review your existing resume for clarity and keep all claims accurate and supported by evidence."
+      : item)
+  };
+}
+
 const RESPONSE_SCHEMA = {
   type: "object",
   properties: {
@@ -278,7 +307,7 @@ module.exports = async function handler(req, res) {
 
 Temporal reasoning rule: the reference date is ${referenceDate}. Do not label a resume date as future-dated, expired, inconsistent, or otherwise problematic unless the supplied evidence explicitly supports that conclusion. A date range such as Mar 2026 - June 2026 must be treated as a stated resume fact, not a reason for a warning by itself. If the resume does not provide enough information to assess date consistency, do not flag it.
 
-Job Match rule: if Job Match data is supplied, distinguish Evidence Match from Intelligence Match. Do not replace one score with the other and do not infer a hiring probability from either score.
+Contact presence rule: the literal email and phone values are deliberately redacted for privacy, but derivedSignals.hasContactEmail and derivedSignals.hasContactPhone indicate whether each detail exists. When these flags are true, NEVER tell the candidate to add, populate, or verify inclusion of already-present contact details. You may recommend keeping existing links current, but do not imply the fields are missing.\n\nJob Match rule: if Job Match data is supplied, distinguish Evidence Match from Intelligence Match. Do not replace one score with the other and do not infer a hiring probability from either score.
 
 Return the requested structured JSON only. Keep the response concise: 3 strengths, 3 priority fixes, up to 3 bullet rewrites, up to 4 skill gaps, and four short steps for the 30-day plan. Ground every suggestion in the supplied evidence.
 
@@ -350,7 +379,7 @@ ${JSON.stringify(scores)}`;
     try { parsed = JSON.parse(raw); }
     catch (_) { return json(res, 502, { error: "AI returned an invalid structured response.", model: successfulModel }); }
 
-    return json(res, 200, { model: successfulModel, fallbackUsed: successfulModel !== MODEL, evidenceVersion: evidence.version, coaching: validateResult(parsed) });
+    return json(res, 200, { model: successfulModel, fallbackUsed: successfulModel !== MODEL, evidenceVersion: evidence.version, coaching: reconcileContactAdvice(validateResult(parsed), evidence) });
   } catch (error) {
     if (error?.name === "AbortError") return json(res, 504, { error: "AI coaching timed out. Please try again." });
     console.error("GO RESUME AI coaching error", error);
