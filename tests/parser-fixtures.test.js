@@ -132,6 +132,27 @@ assert.equal(call("extractSummary", "Summary: Engineer building Python, C++ and 
 const education = call("extractEducation", "Education\nBachelor of Technology\nExample University\n2024\nSkills: Python");
 assert.equal(education.length, 1);
 assert.equal(education[0].degree, "Bachelor of Technology");
+
+assert.equal(call("findDegree", "Mumbai University"), "",
+  "MBA is not a substring match inside Mumbai");
+assert.equal(call("findDegree", "Bangalore College"), "",
+  "BA is not a substring match inside Bangalore");
+assert.equal(call("findDegree", "Diplomacy and Public Policy"), "",
+  "Diploma is not a substring match inside diplomacy");
+assert.equal(call("findDegree", "MBA (Finance)"), "MBA",
+  "standalone MBA remains recognized");
+assert.equal(call("findDegree", "B.Tech - Mumbai University"), "B.Tech",
+  "punctuated full degree names remain recognized");
+const namedUniversity = call("extractEducation",
+  "Education\\nB.Tech\\nMumbai University\\n2024\\nProjects\\nTest Dashboard".replace(/\\n/g, "\n"));
+assert.equal(namedUniversity.length, 1,
+  "institution name must not fabricate a second MBA record");
+assert.equal(namedUniversity[0].degree, "B.Tech");
+assert.equal(namedUniversity[0].university, "Mumbai University");
+assert.deepEqual(call("extractEducation",
+  "Education\\nMumbai University\\nBangalore College\\nProjects\\nTest Dashboard".replace(/\\n/g, "\n")), [],
+  "institution names alone must not create education entries");
+
 const projects = call("extractProjects", "Projects\nResume Scanner\n• Parsed structured resume headings\n• Verified projects against GitHub\nSkills: Python");
 assert.equal(projects.length, 1);
 assert.equal(projects[0].title, "Resume Scanner");
