@@ -171,6 +171,9 @@ test("production signed-in user can upload, match, review history and delete acc
     const callback = new URL(location.searchParams.get("redirect_uri"));
     expect(callback.protocol).toBe("https:");
     expect(callback.pathname).toBe("/api/linkedin/callback");
+    // Our authenticated session cookie is host-only. Returning on a
+    // different Vercel alias would lose the session and break OAuth.
+    expect(callback.origin, "LinkedIn callback must use the signed-in app origin").toBe(ORIGIN);
     console.log("PASS LinkedIn OAuth start configuration (no external consent)");
 
     // Give the asynchronous history bridge time to persist the generated
