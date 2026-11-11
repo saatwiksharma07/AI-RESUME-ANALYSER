@@ -1,0 +1,28 @@
+name: GO RESUME Live Gemini Provider Smoke
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tests/production-gemini-smoke.cjs'
+      - '.github/workflows/production-gemini-smoke.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: go-resume-live-gemini-probe
+  cancel-in-progress: false
+
+jobs:
+  provider-probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Request real Gemini coaching with disposable synthetic evidence
+        run: node tests/production-gemini-smoke.cjs
