@@ -1,0 +1,28 @@
+name: GO RESUME Production Synthetic Account Acceptance
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tests/production-auth-acceptance.cjs'
+      - '.github/workflows/production-auth-acceptance.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: go-resume-live-acceptance
+  cancel-in-progress: false
+
+jobs:
+  live-synthetic-account:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify production account lifecycle with a disposable identity
+        run: node tests/production-auth-acceptance.cjs
