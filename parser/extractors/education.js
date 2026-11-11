@@ -3,9 +3,17 @@
 // ============================
 
 function findDegree(text) {
+    const source = String(text || "");
     return [...degreeDatabase]
         .sort((first, second) => second.length - first.length)
-        .find(degree => new RegExp(degree.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i").test(text)) || "";
+        .find(degree => {
+            const escaped = degree.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            // An abbreviation such as MBA must be a complete term, not
+            // letters inside a university or city name (e.g. Mumbai).
+            // Unicode letter/number boundaries also protect non-ASCII names.
+            return new RegExp("(^|[^\\p{L}\\p{N}])" + escaped +
+                "(?=$|[^\\p{L}\\p{N}])", "iu").test(source);
+        }) || "";
 }
 
 function extractYear(text) {

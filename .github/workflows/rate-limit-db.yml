@@ -29,10 +29,24 @@ jobs:
           --health-retries 12
     steps:
       - uses: actions/checkout@v4
-      - name: Install PostgreSQL client
+      - name: Use PostgreSQL client from the existing service container
+        shell: bash
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y postgresql-client
+          set -euo pipefail
+          client_dir="$RUNNER_TEMP/go-resume-pg-client"
+          mkdir -p "$client_dir"
+          cat > "$client_dir/psql" <<'BASH'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          container="$(docker ps --filter ancestor=postgres:16 --format '{{.ID}}' | head -n 1)"
+          if [[ -z "$container" ]]; then
+            echo "PostgreSQL 16 service container not found" >&2
+            exit 1
+          fi
+          exec docker exec -i -e PGPASSWORD="${PGPASSWORD:-rate-limit-local-test}" "$container" psql "$@"
+          BASH
+          chmod +x "$client_dir/psql"
+          echo "$client_dir" >> "$GITHUB_PATH"
       - name: Verify base database schema, RLS and access boundaries
         run: bash tests/schema-security-db.sh
         env:
