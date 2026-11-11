@@ -1,0 +1,33 @@
+name: GO RESUME Live Production Browser Acceptance
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tests/production-browser/**'
+      - 'playwright.production.config.cjs'
+      - '.github/workflows/production-browser-acceptance.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: go-resume-live-browser-acceptance
+  cancel-in-progress: false
+
+jobs:
+  production-chromium:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install pinned Playwright test dependencies
+        run: npm install --no-audit --no-fund
+      - name: Install Chromium
+        run: npx playwright install chromium
+      - name: Exercise real production with a disposable synthetic account
+        run: npx playwright test --config playwright.production.config.cjs
