@@ -157,6 +157,21 @@ const projects = call("extractProjects", "Projects\nResume Scanner\n• Parsed s
 assert.equal(projects.length, 1);
 assert.equal(projects[0].title, "Resume Scanner");
 assert.equal(projects[0].highlights.length, 2);
+const lowercaseProject = call("extractProjects",
+  "Projects\nonline voting system\n• Built secure ballots\nSkills\nPython");
+assert.equal(lowercaseProject.length, 1, "lowercase o-prefixed project titles are not hollow-circle bullets");
+assert.equal(lowercaseProject[0].title, "online voting system");
+assert.match(lowercaseProject[0].description, /Built secure ballots/);
+const numberedProjects = call("extractProjects",
+  "Projects\n1. Budget Tracker\n• Designed reports\n2. Online Interview Coach\n" +
+  "• Built a practice app\nProject 3: API Monitor\n• Added alerts\nEducation\nB.Tech");
+assert.deepEqual(numberedProjects.map(project => project.title),
+  ["Budget Tracker", "Online Interview Coach", "API Monitor"],
+  "explicit project numbering starts new entries after bullets");
+assert.equal(numberedProjects[0].highlights.length, 1);
+assert.match(numberedProjects[1].description, /practice app/);
+assert.match(numberedProjects[2].description, /alerts/);
+
 const experience = call("extractExperience", "Work Experience\nExample Inc - Engineer 2024\nBuilt dashboards\nEducation\nB.Tech");
 assert.equal(experience.length, 1);
 assert.match(experience[0].description, /Built dashboards/);
