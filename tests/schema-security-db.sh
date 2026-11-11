@@ -14,9 +14,9 @@ end
 $$;
 SQL
 
-"${CONNECT[@]}" -f database/schema.sql > /dev/null
+"${CONNECT[@]}" < database/schema.sql > /dev/null
 # Running the schema twice must not break an existing deployment.
-"${CONNECT[@]}" -f database/schema.sql > /dev/null
+"${CONNECT[@]}" < database/schema.sql > /dev/null
 
 "${CONNECT[@]}" <<'SQL'
 do $$
