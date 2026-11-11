@@ -13,14 +13,19 @@ function extractProjects(text) {
 
     function cleanProjectTitle(line) {
         return String(line || "")
+            // Explicit project numbering is layout, not part of a project name.
+            .replace(/^(?:project(?:\s*#?\d+)?\s*[:–—-]\s*|\d+[.)]\s+)(?=\S)/i, "")
             .replace(/\s*(?:[-–—|]\s*)?github\s*$/i, "")
             .replace(/\s*(?:[-–—|]\s*)?live\s*demo\s*$/i, "")
             .replace(/\s{2,}/g, " ")
             .trim();
     }
 
-    function isBullet(line) { return /^[•●▪◦o*−-]\s*/.test(line); }
-    function removeBullet(line) { return line.replace(/^[•●▪◦o*−-]\s*/, "").trim(); }
+    // Some PDF extractors render a hollow-circle bullet as "o " instead
+    // of "• ". Do not mistake ordinary words such as "online" for bullets.
+    const BULLET = /^(?:[•●▪◦*−-]\s*|o\s+)/;
+    function isBullet(line) { return BULLET.test(line); }
+    function removeBullet(line) { return line.replace(BULLET, "").trim(); }
     function isDateLine(line) { return /\b(?:19|20)\d{2}\b/.test(line) && line.length < 60; }
 
     function isTechnologyLine(line) {
@@ -34,8 +39,12 @@ function extractProjects(text) {
         return /^(?:live\s+demo\s*(?:[-–—|]\s*)?github|github\s*(?:[-–—|]\s*)?live\s+demo|github|live\s+demo)$/i.test(line.trim());
     }
 
+    function isExplicitProjectTitle(line) {
+        return /^(?:project(?:\s*#?\d+)?\s*[:–—-]\s*|\d+[.)]\s+)\S/i.test(line);
+    }
     function isLikelyProjectTitle(line) {
         if (!line || isBullet(line) || isDateLine(line) || isTechnologyLine(line)) return false;
+        if (isExplicitProjectTitle(line)) return true;
         if (/^https?:\/\//i.test(line)) return false;
         if (isProjectLinkLabel(line)) return false;
         if (/[|—–]/.test(line)) return true;
@@ -94,6 +103,13 @@ function extractProjects(text) {
                     projectHasBullets = true;
                 }
             }
+            return;
+        }
+
+        // A clearly labeled next project is a new record even when the
+        // previous project ended in a bullet; do not absorb its title.
+        if (isExplicitProjectTitle(raw)) {
+            startProject(raw);
             return;
         }
 

@@ -111,6 +111,44 @@
           "Sample Dashboard"
         ]
       }
+    },
+    {
+      "text": "Projects\nonline voting system\n• Built secure ballots\nSkills: Python",
+      "expected": {
+        "summary": [],
+        "skills": [
+          "Python"
+        ],
+        "companies": [],
+        "roles": [],
+        "durations": [],
+        "degrees": [],
+        "educationYears": [],
+        "projects": [
+          "online voting system"
+        ]
+      }
+    },
+    {
+      "text": "Projects\n1. Budget Tracker\n• Created monthly charts\n2. Online Interview Coach\n• Developed practice questions\nProject 3: API Monitor\n• Added alerts\nEducation\nB.Tech\nExample University\n2023",
+      "expected": {
+        "summary": [],
+        "skills": [],
+        "companies": [],
+        "roles": [],
+        "durations": [],
+        "degrees": [
+          "B.Tech"
+        ],
+        "educationYears": [
+          "2023"
+        ],
+        "projects": [
+          "Budget Tracker",
+          "Online Interview Coach",
+          "API Monitor"
+        ]
+      }
     }
   ]
 }
