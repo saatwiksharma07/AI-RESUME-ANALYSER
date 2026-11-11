@@ -26,7 +26,7 @@ jobs:
       - name: Install pinned browser test dependencies
         run: npm install --no-audit --no-fund
       - name: Install Chromium
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install chromium
       - name: Run synthetic browser journeys
         run: npm run test:browser
       - name: Upload failed test traces
