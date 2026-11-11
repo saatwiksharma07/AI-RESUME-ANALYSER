@@ -85,7 +85,13 @@ test("saved history controls, password confirmation and account deletion work en
 
   await page.locator("#clearHistoryBtn").click();
   await expect(page.locator("#historyModal")).toBeVisible();
+  await expect(page.locator("#historyCancelBtn")).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(page.locator("#historyConfirmBtn")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.locator("#historyCancelBtn")).toBeFocused();
   await page.locator("#historyCancelBtn").click();
+  await expect(page.locator("#clearHistoryBtn")).toBeFocused();
   await expect(page.locator("#historyModal")).toBeHidden();
   expect(state.records.length).toBe(1);
   await page.locator("#clearHistoryBtn").click();
@@ -97,8 +103,14 @@ test("saved history controls, password confirmation and account deletion work en
 
   await page.locator("#deleteAccountBtn").click();
   await expect(page.getByRole("dialog",{name:"Permanently delete your account?"})).toBeVisible();
+  await expect(page.locator("#accountDeletionPassword")).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(page.locator("#confirmDeleteAccountBtn")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.locator("#accountDeletionPassword")).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.locator("#accountDeletionModal")).toBeHidden();
+  await expect(page.locator("#deleteAccountBtn")).toBeFocused();
 
   await page.locator("#deleteAccountBtn").click();
   await page.locator("#accountDeletionPassword").fill("synthetic-secret-password");
