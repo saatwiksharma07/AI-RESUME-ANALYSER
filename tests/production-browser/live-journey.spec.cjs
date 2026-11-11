@@ -126,6 +126,53 @@ test("production signed-in user can upload, match, review history and delete acc
     await expect(page.locator("#jobMatchV2 .jv-evidence-score")).toContainText("Evidence Match:");
     console.log("PASS actual production Job Match");
 
+    // Capture a real A4 print rendition and verify its text layer in memory.
+    // This uses the built-in Chromium print renderer, not a mocked PDF.
+    await page.evaluate(() => { window.print = () => {}; });
+    await page.locator(".go-resume-print-btn").click();
+    await expect(page.locator("#goResumePrintRoot")).toContainText("Target Job Match");
+    await page.emulateMedia({ media:"print" });
+    const pdfBytes = await page.pdf({ format:"A4", printBackground:true });
+    expect(pdfBytes.subarray(0,5).toString()).toBe("%PDF-");
+    expect(pdfBytes.length).toBeGreaterThan(2000);
+    const printed = await page.evaluate(async base64 => {
+      const documentBytes = Uint8Array.from(atob(base64), character => character.charCodeAt(0));
+      const pdf = await window.pdfjsLib.getDocument({data:documentBytes}).promise;
+      const lines = [];
+      for (let index=1; index<=pdf.numPages; index++) {
+        const content = await (await pdf.getPage(index)).getTextContent();
+        lines.push(content.items.map(item=>item.str).join(" "));
+      }
+      const count=pdf.numPages;
+      await pdf.destroy();
+      return { count, text:lines.join(" ") };
+    }, pdfBytes.toString("base64"));
+    expect(printed.count).toBeGreaterThanOrEqual(1);
+    expect(printed.count).toBeLessThanOrEqual(8);
+    expect(printed.text).toContain("Analysis Report");
+    expect(printed.text).toContain("Target Job Match");
+    expect(printed.text).toContain("Intelligence Match");
+    await page.emulateMedia({media:"screen"});
+    console.log("PASS actual production A4 PDF export content and layout bounds");
+
+    // Verify LinkedIn OAuth initiates using a signed state and a valid
+    // callback without consenting to a third-party account connection.
+    // Do not follow the 302 to LinkedIn or exchange any authorization codes.
+    const linkedinStart = await api.get(ORIGIN+"/api/linkedin/login", {
+      headers, maxRedirects:0, timeout:20000
+    });
+    expect(linkedinStart.status(),"LinkedIn start should redirect to OAuth").toBe(302);
+    const location = new URL(linkedinStart.headers()["location"]);
+    expect(location.origin).toBe("https://www.linkedin.com");
+    expect(location.pathname).toBe("/oauth/v2/authorization");
+    expect(location.searchParams.get("response_type")).toBe("code");
+    expect(location.searchParams.get("scope")).toBe("openid profile email");
+    expect(location.searchParams.get("state")?.length).toBeGreaterThan(40);
+    const callback = new URL(location.searchParams.get("redirect_uri"));
+    expect(callback.protocol).toBe("https:");
+    expect(callback.pathname).toBe("/api/linkedin/callback");
+    console.log("PASS LinkedIn OAuth start configuration (no external consent)");
+
     // Give the asynchronous history bridge time to persist the generated
     // synthetic analysis before changing pages.
     await expect.poll(async () => {
