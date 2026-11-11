@@ -12,9 +12,9 @@ begin
 end
 $$;
 SQL
-"${CONNECT[@]}" -f database/rate-limits.sql > /dev/null
+"${CONNECT[@]}" < database/rate-limits.sql > /dev/null
 # Idempotent migration check.
-"${CONNECT[@]}" -f database/rate-limits.sql > /dev/null
+"${CONNECT[@]}" < database/rate-limits.sql > /dev/null
 
 hash="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 call_rpc() {
