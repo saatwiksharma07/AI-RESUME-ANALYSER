@@ -1,0 +1,29 @@
+name: GO RESUME Production Read-Only Smoke
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: go-resume-production-readonly-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  prod-get:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify public production pages and anonymous API boundaries
+        run: node tests/production-readonly-smoke.cjs
+        env:
+          GO_RESUME_PRODUCTION_BASE_URL: https://ai-resume-analyser-two-drab.vercel.app
