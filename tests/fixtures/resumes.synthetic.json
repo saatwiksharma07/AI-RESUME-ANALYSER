@@ -77,6 +77,40 @@
           "Synthetic Portal"
         ]
       }
+    },
+    {
+      "text": "Education\nB.Tech\nMumbai University\n2024\nProjects\nSample Dashboard\n• Designed accessible charts",
+      "expected": {
+        "summary": [],
+        "skills": [],
+        "companies": [],
+        "roles": [],
+        "durations": [],
+        "degrees": [
+          "B.Tech"
+        ],
+        "educationYears": [
+          "2024"
+        ],
+        "projects": [
+          "Sample Dashboard"
+        ]
+      }
+    },
+    {
+      "text": "Education\nMumbai University\nBangalore College\nProjects\nSample Dashboard\n• Built a prototype",
+      "expected": {
+        "summary": [],
+        "skills": [],
+        "companies": [],
+        "roles": [],
+        "durations": [],
+        "degrees": [],
+        "educationYears": [],
+        "projects": [
+          "Sample Dashboard"
+        ]
+      }
     }
   ]
 }
