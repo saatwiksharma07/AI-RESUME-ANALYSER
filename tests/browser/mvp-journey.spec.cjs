@@ -241,6 +241,38 @@ test("Job Match separates required/preferred, ignores negation, and invalidates 
   await expect(page.locator("#jobMatchV2 .jv-score span")).toHaveText("Intelligence Match");
   await expect(page.locator("#jobMatchV2 .jv-evidence-score")).toContainText("Evidence Match:");
 
+  // Generate an actual in-memory A4 PDF in Chromium, rather than merely
+  // checking that the Print button was clicked. All contents are invented.
+  await page.evaluate(() => { window.print = () => {}; });
+  await page.locator(".go-resume-print-btn").click();
+  await expect(page.locator("#goResumePrintRoot")).toContainText("Target Job Match");
+  await expect(page.locator("#goResumePrintRoot")).toContainText("ATS Resume Score");
+  await page.emulateMedia({ media: "print" });
+  expect(await page.locator("#goResumePrintRoot").evaluate(node =>
+    getComputedStyle(node).display)).toBe("block");
+  const rendered = await page.pdf({ format: "A4", printBackground: true });
+  expect(rendered.subarray(0, 5).toString()).toBe("%PDF-");
+  expect(rendered.length).toBeGreaterThan(2000);
+  const decoded = await page.evaluate(async encoded => {
+    const binary = atob(encoded);
+    const doc = await window.pdfjsLib.getDocument({
+      data: Uint8Array.from(binary, character => character.charCodeAt(0))
+    }).promise;
+    const pages = [];
+    for (let pageNo = 1; pageNo <= doc.numPages; pageNo++) {
+      const content = await (await doc.getPage(pageNo)).getTextContent();
+      pages.push(content.items.map(item => item.str).join(" "));
+    }
+    await doc.destroy();
+    return { count: pages.length, text: pages.join(" ") };
+  }, rendered.toString("base64"));
+  expect(decoded.count).toBeGreaterThanOrEqual(1);
+  expect(decoded.count).toBeLessThanOrEqual(8);
+  expect(decoded.text).toContain("Analysis Report");
+  expect(decoded.text).toContain("Target Job Match");
+  expect(decoded.text).toContain("Intelligence Match");
+  await page.emulateMedia({ media: "screen" });
+
   // A complete synthetic JD may contain educational coursework following
   // preferred skills. That content must not inflate preferred-skill counts.
   await page.locator("#jobDescriptionInput").fill(
