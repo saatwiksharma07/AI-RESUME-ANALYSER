@@ -93,10 +93,12 @@ test("demo user can analyse a text-based PDF and print the report", async ({ pag
       "Technical Skills: Python, C++, SQL",
       "Education",
       "Bachelor of Technology",
-      "Example University",
+      "Mumbai University",
       "Projects",
-      "Resume Parser",
-      "Built a synthetic document parser for tests"
+      "1. Resume Parser",
+      "Built a synthetic document parser for tests",
+      "2. Online Voting Portal",
+      "Built a synthetic voting proof of concept"
     ])
   });
   await page.locator("#analyzeBtn").click();
@@ -105,6 +107,8 @@ test("demo user can analyse a text-based PDF and print the report", async ({ pag
   const extracted = await page.evaluate(() => window.__syntheticExtractedResume);
   expect(extracted.skills).toEqual(["Python", "C++", "SQL"]);
   expect(extracted.summary).toContain("Backend engineer");
+  expect(extracted.education.map(item => item.degree)).toEqual(["Bachelor of Technology"]);
+  expect(extracted.projects.map(item => item.title)).toEqual(["Resume Parser", "Online Voting Portal"]);
 
   await page.evaluate(() => { window.__printCalledForTest = false; window.print = () => { window.__printCalledForTest = true; }; });
   await page.locator(".go-resume-print-btn").click();
