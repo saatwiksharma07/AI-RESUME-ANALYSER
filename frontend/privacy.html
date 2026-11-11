@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="GO RESUME — data handling and account privacy controls">
+  <title>GO RESUME | Privacy &amp; data controls</title>
+  <style>
+    :root{color-scheme:dark;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#070d18;color:#eef3ff}
+    *{box-sizing:border-box}body{margin:0;line-height:1.65}
+    a{color:#afbfff;text-underline-offset:3px}a:focus-visible,button:focus-visible{outline:2px solid #abbfff;outline-offset:4px}
+    header{border-bottom:1px solid #243047;padding:16px max(22px,calc((100% - 860px)/2))}
+    header a{text-decoration:none;font-weight:800;letter-spacing:.06em}
+    main{max-width:860px;margin:0 auto;padding:48px 22px 80px}
+    .eyebrow{color:#afbcff;font-size:12px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}
+    h1{font-size:clamp(2rem,4vw,3rem);line-height:1.1;margin:9px 0 20px}
+    h2{font-size:1.2rem;color:#f2f5ff;margin:31px 0 9px}
+    p,li{color:#cad4e8;font-size:.98rem}ul{padding-left:20px}
+    .intro{font-size:1.06rem;color:#e3e9f8}
+    .panel{border:1px solid #303b51;background:#101a2b;border-radius:18px;padding:20px;margin:22px 0}
+    .actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}
+    .actions a{border:1px solid #556a96;border-radius:12px;padding:11px 15px;text-decoration:none;font-weight:650}
+    footer{border-top:1px solid #243047;padding:25px 22px;text-align:center;color:#aab9d6;font-size:13px}
+  </style>
+</head>
+<body>
+  <header><a href="home.html">GO RESUME</a></header>
+  <main>
+    <div class="eyebrow">Your information, your choices</div>
+    <h1>Privacy &amp; data controls</h1>
+    <p class="intro">This page explains the information GO RESUME currently processes and the controls available for your account. It describes product behavior rather than claiming an employer ATS certification or independent privacy audit.</p>
+    <section>
+      <h2>PDF upload and resume analysis</h2>
+      <p>PDF text is extracted and parsed in your browser for ordinary resume analysis. The application does not store uploaded PDF files in its analysis-history database. Avoid uploading documents you do not have permission to use.</p>
+      <h2>Saved analysis history</h2>
+      <p>When signed in, GO RESUME can save the resume file name, scoring results, feedback, job-matching details and compact report metadata to Supabase. These records are associated with your account. The app does not currently promise automatic deletion after a fixed retention period.</p>
+      <h2>AI Career Coach</h2>
+      <p>If you request Gemini coaching, selected structured resume evidence and career signals are sent to Google's Gemini service to generate feedback. Direct email and phone values are removed from this request, but free-text summaries, experience and projects may still contain identifying information. Do not use the AI coaching feature with information you are not comfortable sharing with that provider.</p>
+      <h2>External connections</h2>
+      <p>GitHub analysis uses available public repository/profile information. LinkedIn connection uses OAuth identity information, and does not independently verify your skills or work history. LinkedIn connection details may be stored with your account.</p>
+      <h2>Account and sessions</h2>
+      <p>Account records contain the registration name, email address and a salted password hash rather than a plaintext password. Sessions use an HttpOnly cookie and expire after up to 30 days. Server-side services use restricted credentials; these are not embedded in the website's JavaScript.</p>
+    </section>
+    <div class="panel">
+      <h2>Delete your data</h2>
+      <p>On the <a href="history.html">Analysis History page</a>, you can delete a single saved analysis or clear all analysis history. You can also permanently delete your account by confirming your current password and typing DELETE. Account deletion removes the related GO RESUME account, session, history and linked-identity records from the application database. This cannot be undone.</p>
+      <p>Copies retained by infrastructure providers in their backups or logs, or data processed by external services, may be subject to those providers' separate retention arrangements. GO RESUME does not control all such external copies.</p>
+      <div class="actions"><a href="history.html">Manage history &amp; account</a><a href="home.html">Return to GO RESUME</a></div>
+    </div>
+    <p>Product data handling information last updated: 11 November 2026. For a third-party service's privacy practices, consult that service's published policy.</p>
+  </main>
+  <footer>GO RESUME — Data handling and account controls</footer>
+</body>
+</html>

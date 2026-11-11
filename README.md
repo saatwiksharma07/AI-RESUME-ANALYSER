@@ -17,6 +17,7 @@
 | LinkedIn | OAuth/OpenID profile identity connection, not skills or employment verification |
 | AI coaching | On-demand server-side Gemini feedback, bullet rewrites and action plans |
 | Accounts/history | Authenticated sessions and compact Supabase report snapshots |
+| Data controls | Individual and bulk history deletion, password-confirmed account deletion and [public data-handling page](frontend/privacy.html) |
 | PDF report export | Print / Save as PDF, including available Job Match and generated AI plan |
 | CI | JavaScript, parser and API regressions, Python evaluation, plus real Chromium synthetic-PDF browser journeys |
 
@@ -83,6 +84,14 @@ See [`.env.example`](.env.example) for full comments and placeholders.
 | `GEMINI_FALLBACK_MODEL` | Optional model used after transient Gemini 5xx errors or timeouts; defaults to `gemini-3.1-flash-lite` |
 
 Do not expose database secret keys, Gemini keys or OAuth secrets to frontend JavaScript.
+
+## Data privacy and account deletion
+
+A public [Privacy & data controls](frontend/privacy.html) page explains browser-side PDF analysis, compact stored report snapshots, optional Gemini evidence sharing, LinkedIn identity data and user actions. History records can be removed individually or all at once on the History page.
+
+Signed-in users can also delete their account from that page by re-entering their current password and typing `DELETE`. The existing `DELETE /api/auth/me` endpoint verifies the active session, enforces same-origin and request-size checks, applies the distributed auth rate limiter when enabled, re-verifies the password, and deletes **only that authenticated account**. The database's existing `ON DELETE CASCADE` constraints remove session, report-history and linked-identity rows. No additional Vercel function, schema migration or secret is required.
+
+Deleting GO RESUME records does not guarantee deletion of third-party provider logs or historical backups. Password verification and account deletion are never exposed to unauthenticated or demo sessions. Do not test this destructive action on a real user account.
 
 ## Email-verified accounts and password recovery (opt-in)
 

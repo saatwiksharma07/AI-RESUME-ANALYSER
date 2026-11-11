@@ -5,6 +5,7 @@
   const list = document.getElementById("historyList");
   const count = document.getElementById("historyCount");
   const modal = document.getElementById("historyModal");
+  const accountModal = document.getElementById("accountDeletionModal");
   const toast = document.getElementById("historyToast");
   let analyses = [];
 
@@ -103,7 +104,56 @@
   async function clearAll(){
     const button=document.getElementById("historyConfirmBtn"); if(button) {button.disabled=true;button.textContent="Clearing...";}
     try{ await api("",{method:"DELETE"}); analyses=[]; closeModal(); render(); showToast("All analysis history has been cleared."); }
-    catch(error){ if(button){button.disabled=false;button.textContent="Yes, clear everything";} showToast(error.message); }
+    catch(error){ showToast(error.message); }
+    finally { if(button){button.disabled=false;button.textContent="Yes, clear everything";} }
+  }
+
+
+  function openAccountModal() {
+    if (!accountModal) return;
+    document.getElementById("accountDeletionPassword").value = "";
+    document.getElementById("accountDeletionPhrase").value = "";
+    accountModal.hidden = false;
+    document.body.style.overflow = "hidden";
+    document.getElementById("accountDeletionPassword").focus();
+  }
+  function closeAccountModal() {
+    if (!accountModal) return;
+    accountModal.hidden = true;
+    document.body.style.overflow = "";
+    document.getElementById("accountDeletionPassword").value = "";
+    document.getElementById("accountDeletionPhrase").value = "";
+  }
+  async function deleteAccount() {
+    const password = document.getElementById("accountDeletionPassword");
+    const phrase = document.getElementById("accountDeletionPhrase");
+    const button = document.getElementById("confirmDeleteAccountBtn");
+    if (!password || !phrase || !button) return;
+    if (password.value.length < 8 || phrase.value !== "DELETE") {
+      showToast("Enter your current password and type DELETE exactly.");
+      return;
+    }
+    button.disabled = true;
+    button.textContent = "Deleting...";
+    try {
+      const response = await fetch("/api/auth/me", {
+        method: "DELETE", credentials: "same-origin", cache: "no-store",
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify({ password: password.value, confirmation: phrase.value })
+      });
+      let data = {};
+      try { data = await response.json(); } catch (_) {}
+      if (!response.ok || !data.deleted)
+        throw new Error(data.error || "Account deletion failed.");
+      closeAccountModal();
+      window.location.assign("register.html");
+    } catch (error) {
+      password.value = "";
+      showToast(error.message || "Account deletion failed.");
+    } finally {
+      button.disabled = false;
+      button.textContent = "Delete my account";
+    }
   }
 
   document.getElementById("refreshHistoryBtn")?.addEventListener("click",load);
@@ -111,7 +161,15 @@
   document.getElementById("historyCancelBtn")?.addEventListener("click",closeModal);
   document.getElementById("historyConfirmBtn")?.addEventListener("click",clearAll);
   modal?.querySelectorAll("[data-close-history-modal]").forEach(el=>el.addEventListener("click",closeModal));
-  document.addEventListener("keydown",event=>{if(event.key==="Escape"&&!modal.hidden)closeModal();});
+  document.getElementById("deleteAccountBtn")?.addEventListener("click", openAccountModal);
+  document.getElementById("cancelDeleteAccountBtn")?.addEventListener("click", closeAccountModal);
+  document.getElementById("confirmDeleteAccountBtn")?.addEventListener("click", deleteAccount);
+  accountModal?.querySelectorAll("[data-close-account-modal]").forEach(el => el.addEventListener("click", closeAccountModal));
+  document.addEventListener("keydown", event => {
+    if (event.key !== "Escape") return;
+    if (accountModal && !accountModal.hidden) closeAccountModal();
+    else if (modal && !modal.hidden) closeModal();
+  });
 
   load();
 })();
