@@ -85,8 +85,26 @@
   }
 
   function showToast(message){ toast.textContent=message; toast.classList.add("show"); clearTimeout(showToast.timer); showToast.timer=setTimeout(()=>toast.classList.remove("show"),3200); }
-  function openModal(){modal.hidden=false;document.body.style.overflow="hidden";}
-  function closeModal(){modal.hidden=true;document.body.style.overflow="";}
+  // Modal dialogs must own keyboard focus while open, then restore the
+  // user's original trigger after dismissal (including Escape/backdrop).
+  let previousFocus = null;
+  const focusableSelector = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  function showDialog(root, initialFocus) {
+    if (!root) return;
+    previousFocus = document.activeElement;
+    root.hidden = false;
+    document.body.style.overflow = "hidden";
+    (initialFocus || root.querySelector('[role="dialog"]'))?.focus();
+  }
+  function hideDialog(root) {
+    if (!root) return;
+    root.hidden = true;
+    document.body.style.overflow = "";
+    if (previousFocus?.isConnected && typeof previousFocus.focus === "function") previousFocus.focus();
+    previousFocus = null;
+  }
+  function openModal(){ showDialog(modal, document.getElementById("historyCancelBtn")); }
+  function closeModal(){ hideDialog(modal); }
 
   async function load(){
     count.textContent="Loading your analyses...";
@@ -113,14 +131,11 @@
     if (!accountModal) return;
     document.getElementById("accountDeletionPassword").value = "";
     document.getElementById("accountDeletionPhrase").value = "";
-    accountModal.hidden = false;
-    document.body.style.overflow = "hidden";
-    document.getElementById("accountDeletionPassword").focus();
+    showDialog(accountModal, document.getElementById("accountDeletionPassword"));
   }
   function closeAccountModal() {
     if (!accountModal) return;
-    accountModal.hidden = true;
-    document.body.style.overflow = "";
+    hideDialog(accountModal);
     document.getElementById("accountDeletionPassword").value = "";
     document.getElementById("accountDeletionPhrase").value = "";
   }
@@ -166,9 +181,30 @@
   document.getElementById("confirmDeleteAccountBtn")?.addEventListener("click", deleteAccount);
   accountModal?.querySelectorAll("[data-close-account-modal]").forEach(el => el.addEventListener("click", closeAccountModal));
   document.addEventListener("keydown", event => {
-    if (event.key !== "Escape") return;
-    if (accountModal && !accountModal.hidden) closeAccountModal();
-    else if (modal && !modal.hidden) closeModal();
+    const activeModal = accountModal && !accountModal.hidden ? accountModal :
+      modal && !modal.hidden ? modal : null;
+    if (!activeModal) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      if (activeModal === accountModal) closeAccountModal(); else closeModal();
+      return;
+    }
+    if (event.key !== "Tab") return;
+    const focusables = [...activeModal.querySelectorAll(focusableSelector)]
+      .filter(element => element.getClientRects().length > 0);
+    if (!focusables.length) {
+      event.preventDefault();
+      activeModal.querySelector('[role="dialog"]')?.focus();
+      return;
+    }
+    const first = focusables[0], last = focusables[focusables.length - 1];
+    if (event.shiftKey && (document.activeElement === first || !activeModal.contains(document.activeElement))) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && (document.activeElement === last || !activeModal.contains(document.activeElement))) {
+      event.preventDefault();
+      first.focus();
+    }
   });
 
   load();
