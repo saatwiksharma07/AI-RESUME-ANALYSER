@@ -205,7 +205,29 @@ async function run() {
     res = await invoke(history, "GET");
     assert.equal(res.statusCode, 401, "anonymous history denied");
 
-    console.log("GO RESUME dedicated Supabase two-account integration: PASS");
+    // Exercise the actual account deletion endpoint with disposable account A.
+    // A's history and sessions must cascade, while B stays untouched.
+    res = await invoke(login, "POST", "", { email: emailA, password });
+    assert.equal(res.statusCode, 200, "re-login A for explicit account deletion");
+    const deletionCookie = cookieFrom(res);
+    res = await invoke(me, "DELETE", deletionCookie, { password: "incorrect-password", confirmation: "DELETE" });
+    assert.equal(res.statusCode, 403, "wrong password never deletes the account");
+    res = await invoke(me, "GET", deletionCookie);
+    assert.equal(res.statusCode, 200, "failed deletion retains the session");
+    res = await invoke(me, "DELETE", deletionCookie, { password, confirmation: "DELETE" });
+    assert.equal(res.statusCode, 200, "password-confirmed deletion succeeds");
+    assert.equal(res.body.deleted, true);
+    res = await invoke(me, "GET", deletionCookie);
+    assert.equal(res.statusCode, 401, "account deletion invalidates all A sessions");
+    res = await invoke(login, "POST", "", { email: emailA, password });
+    assert.equal(res.statusCode, 401, "deleted account can no longer sign in");
+    res = await invoke(login, "POST", "", { email: emailB, password });
+    assert.equal(res.statusCode, 200, "deleting account A must not delete B");
+    const remainingCookie = cookieFrom(res);
+    res = await invoke(me, "GET", remainingCookie);
+    assert.equal(res.statusCode, 200, "other account remains healthy");
+
+    console.log("GO RESUME dedicated Supabase two-account + account deletion integration: PASS");
   } finally {
     // Remove both test accounts; ON DELETE CASCADE removes sessions/history.
     // If cleanup fails, mark the test failed so the operator can investigate.
