@@ -112,3 +112,5 @@ jobs:
         run: node tests/ai-contact-claims.test.js
       - name: Verify LinkedIn OAuth error redaction without provider credentials
         run: node tests/linkedin-oauth-safety.test.js
+      - name: Test LinkedIn synthetic full lifecycle without consent or credentials
+        run: node tests/linkedin-oauth-lifecycle.test.js
