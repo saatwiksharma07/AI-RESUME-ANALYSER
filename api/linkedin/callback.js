@@ -123,7 +123,11 @@ export default async function handler(req, res) {
         res.setHeader("Cache-Control", "no-store");
         return res.redirect(302, `${returnHome}?linkedin=connected`);
     } catch (err) {
-        console.error("LinkedIn callback error", err);
+        // Do not log upstream error objects: they can contain account or OAuth data.
+        console.error("LinkedIn callback error", {
+            category: String(err?.name || "Error").slice(0, 40),
+            status: Number.isInteger(err?.status) ? err.status : undefined
+        });
         const message = err?.name === "AbortError"
             ? "LinkedIn took too long to respond. Please try connecting again."
             : "LinkedIn connection failed on the server. Please try again.";
@@ -150,12 +154,15 @@ function explainTokenError(data, status) {
     if (normalized.includes("client authentication failed") || normalized.includes("invalid_client")) return "LinkedIn rejected the client credentials. Check LINKEDIN_CLIENT_ID and LINKEDIN_CLIENT_SECRET in Vercel.";
     if (normalized.includes("redirect uri") || normalized.includes("invalid_redirect_uri")) return "The redirect URI does not match the LinkedIn app settings.";
     if (normalized.includes("authorization code") || normalized.includes("code verifier") || normalized.includes("code not found")) return "The LinkedIn authorization code expired or was already used. Please start the connection again.";
-    return raw ? raw.slice(0, 220) : `LinkedIn could not exchange the authorization code (HTTP ${status || "error"}).`;
+    // Never reflect arbitrary provider responses into a redirect URL or history.
+    return `LinkedIn could not exchange the authorization code (HTTP ${Number.isInteger(status) ? status : "error"}).`;
 }
 
 function friendlyError(message) {
-    const text = String(message || "LinkedIn authorization was cancelled.").trim();
-    return /cancel/i.test(text) ? "LinkedIn authorization was cancelled." : text.slice(0, 220);
+    const text = String(message || "").trim();
+    return /cancel|denied|access_denied/i.test(text)
+        ? "LinkedIn authorization was cancelled."
+        : "LinkedIn authorization could not be completed. Please try again.";
 }
 
 function verifyState(value, secret) {
@@ -181,14 +188,14 @@ function timingSafeEqual(a, b) {
     return crypto.timingSafeEqual(a, b);
 }
 
-function getFallbackHome(req, redirectUri) {
+function getFallbackHome(_req, redirectUri) {
+    // Do not trust Host or X-Forwarded-Host on unauthenticated OAuth errors.
+    // Always return to the configured HTTPS callback origin.
     try {
-        const host = String(req.headers["x-forwarded-host"] || req.headers.host || "").split(",")[0].trim();
-        const proto = String(req.headers["x-forwarded-proto"] || "https").split(",")[0].trim();
-        if (host) return `${new URL(`${proto}://${host}`).origin}${HOME_PATH}`;
+        const callback = new URL(String(redirectUri || ""));
+        if (callback.protocol === "https:") return `${callback.origin}${HOME_PATH}`;
     } catch (_) {}
-    try { return `${new URL(String(redirectUri || "")).origin}${HOME_PATH}`; }
-    catch (_) { return HOME_PATH; }
+    return HOME_PATH;
 }
 
 function redirectWithError(res, message, returnHome) {

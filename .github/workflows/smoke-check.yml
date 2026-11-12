@@ -110,3 +110,5 @@ jobs:
         run: node tests/ai-provider.test.js
       - name: Check redacted contact-presence Gemini coaching guards
         run: node tests/ai-contact-claims.test.js
+      - name: Verify LinkedIn OAuth error redaction without provider credentials
+        run: node tests/linkedin-oauth-safety.test.js
