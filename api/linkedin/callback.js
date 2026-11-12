@@ -123,7 +123,11 @@ export default async function handler(req, res) {
         res.setHeader("Cache-Control", "no-store");
         return res.redirect(302, `${returnHome}?linkedin=connected`);
     } catch (err) {
-        console.error("LinkedIn callback error", err);
+        // Do not log upstream error objects: they can contain account or OAuth data.
+        console.error("LinkedIn callback error", {
+            category: String(err?.name || "Error").slice(0, 40),
+            status: Number.isInteger(err?.status) ? err.status : undefined
+        });
         const message = err?.name === "AbortError"
             ? "LinkedIn took too long to respond. Please try connecting again."
             : "LinkedIn connection failed on the server. Please try again.";
@@ -150,12 +154,15 @@ function explainTokenError(data, status) {
     if (normalized.includes("client authentication failed") || normalized.includes("invalid_client")) return "LinkedIn rejected the client credentials. Check LINKEDIN_CLIENT_ID and LINKEDIN_CLIENT_SECRET in Vercel.";
     if (normalized.includes("redirect uri") || normalized.includes("invalid_redirect_uri")) return "The redirect URI does not match the LinkedIn app settings.";
     if (normalized.includes("authorization code") || normalized.includes("code verifier") || normalized.includes("code not found")) return "The LinkedIn authorization code expired or was already used. Please start the connection again.";
-    return raw ? raw.slice(0, 220) : `LinkedIn could not exchange the authorization code (HTTP ${status || "error"}).`;
+    // Never reflect arbitrary provider responses into a redirect URL or history.
+    return `LinkedIn could not exchange the authorization code (HTTP ${Number.isInteger(status) ? status : "error"}).`;
 }
 
 function friendlyError(message) {
-    const text = String(message || "LinkedIn authorization was cancelled.").trim();
-    return /cancel/i.test(text) ? "LinkedIn authorization was cancelled." : text.slice(0, 220);
+    const text = String(message || "").trim();
+    return /cancel|denied|access_denied/i.test(text)
+        ? "LinkedIn authorization was cancelled."
+        : "LinkedIn authorization could not be completed. Please try again.";
 }
 
 function verifyState(value, secret) {
