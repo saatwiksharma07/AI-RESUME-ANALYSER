@@ -30,7 +30,7 @@ const coaching = {
     "Describe one project with specific results."
   ]
 };
-async function call(hasEmail, hasPhone) {
+async function call(hasEmail, hasPhone, customBody) {
   const res = {
     statusCode: 0, body: null,
     headers: {},
@@ -38,7 +38,7 @@ async function call(hasEmail, hasPhone) {
     status(n) { this.statusCode = n; return this; },
     end(body) { this.body = JSON.parse(body); return this; }
   };
-  await handler({ method:"POST", headers:{}, body:{
+  await handler({ method:"POST", headers:{}, body:customBody || {
     evidence: {
       version:"synthetic",
       candidate:{ name:"Synthetic Applicant", contact:{
@@ -57,6 +57,9 @@ async function main() {
     global.fetch = async (_url, options) => {
       requests++;
       const body = JSON.stringify(JSON.parse(options.body));
+      assert.ok(!body.includes("embedded@example.invalid"), "embedded email must not be sent");
+      assert.ok(!body.includes("+1 (415) 555-0199"), "formatted embedded phone must not be sent");
+      assert.ok(!body.includes("+10000000000"), "embedded digit-only phone must not be sent");
       assert.ok(!body.includes(fakeEmail), "provider request must redact direct email");
       assert.ok(!body.includes(fakePhone), "provider request must redact direct phone");
       return { ok:true,status:200,async json() {
@@ -76,8 +79,25 @@ async function main() {
     assert.ok(r.body.coaching.priorityFixes.some(x => /email and phone/i.test(x)),
       "genuinely absent contact fields can still be flagged");
     assert.match(r.body.coaching.thirtyDayPlan[0], /Audit the contact section/);
-    assert.equal(requests,2);
-    console.log("GO RESUME synthetic contact-presence coaching guard PASS");
+    // Free-text values can contain contact data even when the named contact
+    // fields are empty. Both canonical and legacy payloads must redact it.
+    r = await call(true, true, {
+      evidence: {
+        version: "synthetic", candidate: {
+          summary: "Built an API in 2026. Email embedded@example.invalid or +1 (415) 555-0199."
+        },
+        evidence: { projects: [{description:"Call +10000000000 about the 2026 API."}] },
+        derivedSignals: {hasContactEmail:true, hasContactPhone:true}
+      },
+      analysis: { feedback: ["Email embedded@example.invalid is in the draft."] }
+    });
+    assert.equal(r.statusCode, 200, "canonical evidence with embedded contact data");
+    r = await call(false, false, {
+      resume: { summary:"Call +10000000000 or embedded@example.invalid about the 2026 API." }
+    });
+    assert.equal(r.statusCode, 200, "legacy free-text contact redaction");
+    assert.equal(requests,4);
+    console.log("GO RESUME synthetic contact-presence and free-text redaction PASS");
   } finally {
     global.fetch = previous;
   }
