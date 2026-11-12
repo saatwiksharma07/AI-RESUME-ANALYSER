@@ -80,6 +80,78 @@
         "required": [],
         "preferred": []
       }
+    },
+    {
+      "text": "Python is required and Docker is optional",
+      "expected": {
+        "required": [
+          "python"
+        ],
+        "preferred": [
+          "docker"
+        ]
+      }
+    },
+    {
+      "text": "Python is mandatory and AWS is preferred",
+      "expected": {
+        "required": [
+          "python"
+        ],
+        "preferred": [
+          "aws"
+        ]
+      }
+    },
+    {
+      "text": "JavaScript is required and Kubernetes is not required",
+      "expected": {
+        "required": [
+          "javascript"
+        ],
+        "preferred": []
+      }
+    },
+    {
+      "text": "Required: Python and Docker is optional",
+      "expected": {
+        "required": [
+          "python"
+        ],
+        "preferred": [
+          "docker"
+        ]
+      }
+    },
+    {
+      "text": "Python is preferred and SQL is mandatory",
+      "expected": {
+        "required": [
+          "sql"
+        ],
+        "preferred": [
+          "python"
+        ]
+      }
+    },
+    {
+      "text": "Required: Python and not Docker",
+      "expected": {
+        "required": [
+          "python"
+        ],
+        "preferred": []
+      }
+    },
+    {
+      "text": "React and Node.js are required",
+      "expected": {
+        "required": [
+          "react",
+          "node.js"
+        ],
+        "preferred": []
+      }
     }
   ]
 }
