@@ -23,6 +23,71 @@ const clean = value => JSON.parse(JSON.stringify(value));
 const parse = raw => clean(window.goResumeJobRequirements.parse(raw));
 
 const jds = [
+{
+  "name": "mixed required/optional conjunction",
+  "text": "Python is required and Docker is optional",
+  "required": [
+    "python"
+  ],
+  "preferred": [
+    "docker"
+  ]
+},
+{
+  "name": "mandatory/preferred conjunction",
+  "text": "Python is mandatory and AWS is preferred",
+  "required": [
+    "python"
+  ],
+  "preferred": [
+    "aws"
+  ]
+},
+{
+  "name": "required/negated conjunction",
+  "text": "JavaScript is required and Kubernetes is not required",
+  "required": [
+    "javascript"
+  ],
+  "preferred": []
+},
+{
+  "name": "inherited required with optional exception",
+  "text": "Required: Python and Docker is optional",
+  "required": [
+    "python"
+  ],
+  "preferred": [
+    "docker"
+  ]
+},
+{
+  "name": "preferred then mandatory conjunction",
+  "text": "Python is preferred and SQL is mandatory",
+  "required": [
+    "sql"
+  ],
+  "preferred": [
+    "python"
+  ]
+},
+{
+  "name": "inherited required with bare negation",
+  "text": "Required: Python and not Docker",
+  "required": [
+    "python"
+  ],
+  "preferred": []
+},
+{
+  "name": "combined required skills stay together",
+  "text": "React and Node.js are required",
+  "required": [
+    "react",
+    "node.js"
+  ],
+  "preferred": []
+},
   {
     name: "basic required and preferred headings",
     text: "Required Skills:\n- Python\n- SQL\nPreferred Skills:\n- Docker",

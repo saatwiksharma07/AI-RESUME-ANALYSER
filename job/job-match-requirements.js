@@ -73,6 +73,35 @@
     return null;
   }
 
+  // Split mixed-priority conjunctions only when both sides contain a skill
+  // and the second part has its own priority/negation cue. Keep "React and
+  // Node.js are required" together when there is no prior explicit cue.
+  function splitPriorityConjunctions(text, inheritedMode) {
+    const result = [];
+    let rest = text;
+    const cue = /\b(?:required|mandatory|essential|must[\s-]+have|must know|preferred|optional|desirable|nice[\s-]+to[\s-]+have|bonus|necessary|needed)\b/i;
+    for (let pass = 0; pass < 10; pass++) {
+      let changed = false;
+      for (const match of rest.matchAll(/\s+and\s+/gi)) {
+        const before = rest.slice(0, match.index).trim();
+        const after = rest.slice(match.index + match[0].length).trim();
+        const next = after.split(/\s+and\s+|,\s*(?=(?:no|not|except|excluding|without)\b)/i)[0];
+        const leftPriority = inheritedMode !== "neutral" || cue.test(before);
+        const rightPriority = cue.test(next) || /^(?:not|no|except|excluding|without)\b/i.test(next);
+        if (!leftPriority || !rightPriority) continue;
+        if (!KNOWN.some(skill => contains(before, skill)) ||
+            !KNOWN.some(skill => contains(next, skill))) continue;
+        result.push(before);
+        rest = after;
+        changed = true;
+        break;
+      }
+      if (!changed) break;
+    }
+    result.push(rest);
+    return result.filter(Boolean);
+  }
+
   function parse(raw) {
     const required = [], preferred = [];
     let mode = "neutral";
@@ -107,7 +136,7 @@
         }
         // A negated exception after a comma cannot inherit "required".
         // A bare "not Docker" is not a Docker requirement.
-        for (const clause of piece.split(/\s+(?:but|whereas|however)\s+|,\s*(?=(?:no|not|except|excluding|without)\b|[^,]{1,50}\b(?:required|preferred|optional|mandatory)\b)/i)) {
+        for (const clause of piece.split(/\s+(?:but|whereas|however)\s+|,\s*(?=(?:no|not|except|excluding|without)\b|[^,]{1,50}\b(?:required|preferred|optional|mandatory)\b)/i).flatMap(part => splitPriorityConjunctions(part, mode))) {
           if (/^\s*(?:not|except|excluding|without)\b/i.test(clause)) continue;
           const negativeRequired = /\b(?:not|never)\s+(?:strictly\s+)?(?:required|mandatory|necessary|needed)\b|\bno\b.{0,45}\b(?:required|needed|necessary)\b|\b(?:do not|don't)\s+need\b/i.test(clause);
           const negativePreferred = /\bnot\s+(?:preferred|optional|a bonus)\b/i.test(clause);
