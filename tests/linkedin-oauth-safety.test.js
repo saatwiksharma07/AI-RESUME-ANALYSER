@@ -70,10 +70,15 @@ async function main() {
   const denied = response();
   await oauth.handler({
     query:{error:"access_denied", error_description:sentinel},
-    headers:{host:"example.invalid", "x-forwarded-proto":"https"}
+    headers:{
+      host:"attacker.invalid", "x-forwarded-host":"attacker.invalid",
+      "x-forwarded-proto":"https"
+    }
   },denied);
   assert.equal(denied.statusCode,302);
   assert.ok(!denied.location.includes(sentinel));
+  assert.ok(denied.location.startsWith("https://example.invalid/frontend/home.html?"),
+    "a forged Host header must not control OAuth callback redirect origin");
   console.log("GO RESUME LinkedIn OAuth error redaction: PASS (synthetic only)");
 }
 main().catch(error => { console.error(error); process.exitCode=1; });
