@@ -10,6 +10,39 @@ Use only documents their owners permit you to evaluate. Prefer anonymized extrac
 
 **Resume parser:** Follow tests/fixtures/resumes.synthetic.json with dataset_type set to "permissioned". Every expected object needs string arrays for summary, skills, companies, roles, durations, degrees, educationYears and projects. Values are compared case-insensitively with normalized whitespace. Keep layout information and annotations separate in private working notes. This evaluator accepts already-extracted text, not PDFs.
 
+## Explicitly excluded cases (required for honest accuracy reporting)
+
+Some examples cannot be scored by the current contract. Instead of labeling
+unsupported alternative conditions as if every alternative were mandatory,
+record them locally with an `exclude_reason`, keeping the source text private:
+
+```json
+{
+  "dataset_type": "permissioned",
+  "cases": [
+    {
+      "text": "Required: Python or Java",
+      "exclude_reason": "alternative_group"
+    },
+    {
+      "text": "Required: Python",
+      "expected": { "required": ["python"], "preferred": [] }
+    }
+  ]
+}
+```
+
+Allowed reasons: `alternative_group`, `scanned_pdf`,
+`unsupported_layout`, `unscorable`. The evaluator prints **total, scored and
+excluded** case counts with exclusion reasons. It does not count excluded cases
+as true positives or as exact matches. The `--strict` flag intentionally fails
+if any case is excluded, so synthetic CI fixtures cannot quietly skip coverage.
+
+Do **not** use exclusions to hide ordinary parsing mistakes. Require manual
+annotation and record exclusions with the release report. A dataset with no
+scorable cases is rejected. This is still a text-based evaluator; scanned PDF
+or layout failures must be evaluated in a separate authorized browser test.
+
 ## Run the local evaluator
 
 Run these commands from the repository root:
