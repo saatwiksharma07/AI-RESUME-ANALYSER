@@ -35,7 +35,7 @@
       <h2>Saved analysis history</h2>
       <p>When signed in, GO RESUME can save the resume file name, scoring results, feedback, job-matching details and compact report metadata to Supabase. These records are associated with your account. The app does not currently promise automatic deletion after a fixed retention period.</p>
       <h2>AI Career Coach</h2>
-      <p>If you request Gemini coaching, selected structured resume evidence and career signals are sent to Google's Gemini service to generate feedback. Direct email and phone values are removed from this request, but free-text summaries, experience and projects may still contain identifying information. Do not use the AI coaching feature with information you are not comfortable sharing with that provider.</p>
+      <p>If you request Gemini coaching, selected structured resume evidence and career signals are sent to Google's Gemini service to generate feedback. Direct email and phone fields are removed, and common email/phone patterns are redacted from structured free text before sending. This is best-effort redaction: names, locations, project links, unusual contact formats and other details may still identify you. Do not use the AI coaching feature with information you are not comfortable sharing with that provider.</p>
       <h2>External connections</h2>
       <p>GitHub analysis uses available public repository/profile information. LinkedIn connection uses OAuth identity information, and does not independently verify your skills or work history. LinkedIn connection details may be stored with your account.</p>
       <h2>Account and sessions</h2>
