@@ -188,14 +188,14 @@ function timingSafeEqual(a, b) {
     return crypto.timingSafeEqual(a, b);
 }
 
-function getFallbackHome(req, redirectUri) {
+function getFallbackHome(_req, redirectUri) {
+    // Do not trust Host or X-Forwarded-Host on unauthenticated OAuth errors.
+    // Always return to the configured HTTPS callback origin.
     try {
-        const host = String(req.headers["x-forwarded-host"] || req.headers.host || "").split(",")[0].trim();
-        const proto = String(req.headers["x-forwarded-proto"] || "https").split(",")[0].trim();
-        if (host) return `${new URL(`${proto}://${host}`).origin}${HOME_PATH}`;
+        const callback = new URL(String(redirectUri || ""));
+        if (callback.protocol === "https:") return `${callback.origin}${HOME_PATH}`;
     } catch (_) {}
-    try { return `${new URL(String(redirectUri || "")).origin}${HOME_PATH}`; }
-    catch (_) { return HOME_PATH; }
+    return HOME_PATH;
 }
 
 function redirectWithError(res, message, returnHome) {
