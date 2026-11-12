@@ -29,6 +29,34 @@ try {
     "raw local job text must never appear in console output");
   const strict = check(["--strict"]);
   assert.equal(strict.status, 1, "strict mode rejects mismatched synthetic fields");
+  // Unsupported alternative groups must be visibly excluded from denominators,
+  // not silently counted as correct, and never reveal source text in reports.
+  fs.writeFileSync(source, JSON.stringify({
+    dataset_type: "synthetic",
+    cases: [
+      { text:"Required: Python", expected:{required:["python"],preferred:[]} },
+      { text:"Required: Python or Java UNIQUE_PRIVATE_SENTINEL_314159",
+        exclude_reason:"alternative_group" }
+    ]
+  }));
+  const excluded = check();
+  assert.equal(excluded.status, 0);
+  assert.match(excluded.stdout, /1 scored synthetic cases of 2 total/);
+  assert.match(excluded.stdout, /Excluded: 1 .*alternative_group=1/);
+  assert.match(excluded.stdout, /Exact-case agreement: 1\/1/);
+  assert.doesNotMatch(excluded.stdout + excluded.stderr, /UNIQUE_PRIVATE_SENTINEL_314159/);
+  assert.equal(check(["--strict"]).status, 1,
+    "strict CI fixtures must not silently pass with excluded cases");
+  fs.writeFileSync(source, JSON.stringify({
+    dataset_type: "synthetic",
+    cases: [{ text:"Synthetic",exclude_reason:"unrecognized_exclusion" }]
+  }));
+  assert.equal(check().status, 2, "unknown exclusion reasons must fail closed");
+  fs.writeFileSync(source, JSON.stringify({
+    dataset_type: "synthetic",
+    cases: [{ text:"Synthetic",exclude_reason:"scanned_pdf" }]
+  }));
+  assert.equal(check().status, 2, "all-excluded datasets cannot report accuracy");
   fs.writeFileSync(source, "{\"dataset_type\":\"synthetic\",\"cases\":[]}");
   const invalid = check();
   assert.equal(invalid.status, 2, "invalid dataset fails without leaking content");

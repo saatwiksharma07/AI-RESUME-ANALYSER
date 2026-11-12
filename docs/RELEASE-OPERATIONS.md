@@ -61,4 +61,13 @@ consented LinkedIn OAuth completion.
   without verified sending domain, production migration and consented inbox
   delivery acceptance.
 
+Synthetic LinkedIn callback connect/status/duplicate/disconnect tests are
+automated using a fake in-memory provider and database. They never complete
+a real LinkedIn consent screen or prove the live callback configuration;
+that remains a separate authorized acceptance gate.
+
+The accuracy evaluator reports explicit excluded/unsupported case counts, so
+alternative-group job requirements and unscorable documents cannot silently
+inflate measured field agreement.
+
 Track evidence and unresolved release conditions in GitHub Issue #46.

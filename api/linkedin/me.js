@@ -35,7 +35,10 @@ export default async function handler(req, res) {
             }
         });
     } catch (error) {
-        console.error("LinkedIn status error", error);
+        console.error("LinkedIn status error", {
+            category: String(error?.name || "Error").slice(0, 40),
+            status: Number.isInteger(error?.status) ? error.status : undefined
+        });
         return res.status(500).json({ connected: false, error: "Unable to check LinkedIn connection." });
     }
 }

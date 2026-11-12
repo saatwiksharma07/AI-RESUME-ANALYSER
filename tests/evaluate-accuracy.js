@@ -73,9 +73,22 @@ try {
   const allowedSkills = kind === "job" ?
     new Set(JSON.parse(JSON.stringify(context.window.goResumeJobRequirements.knownSkills))) : null;
   let exact = 0;
+  let excluded = 0;
+  // Explicit exclusions make unsupported evaluation cases visible rather than
+  // quietly crediting them as correct or treating them as unexpected failures.
+  const reasons = ["alternative_group", "scanned_pdf", "unsupported_layout", "unscorable"];
+  const excludedByReason = Object.fromEntries(reasons.map(reason => [reason, 0]));
   for (const entry of data.cases) {
-    if (!entry || typeof entry.text !== "string" || entry.text.length > 15000 ||
-        !entry.expected || typeof entry.expected !== "object" ||
+    if (!entry || typeof entry.text !== "string" || entry.text.length > 15000)
+      throw new Error("Malformed case or missing text");
+    if (Object.prototype.hasOwnProperty.call(entry, "exclude_reason")) {
+      if (!reasons.includes(entry.exclude_reason))
+        throw new Error("Unknown exclusion reason");
+      excluded++;
+      excludedByReason[entry.exclude_reason]++;
+      continue;
+    }
+    if (!entry.expected || typeof entry.expected !== "object" ||
         keys.some(key => !Array.isArray(entry.expected[key])))
       throw new Error("Malformed case or missing expected fields");
     if (kind === "job" && keys.some(key =>
@@ -104,9 +117,14 @@ try {
       if (!tally(entry.expected[key], actual[key], matrix[key])) wholeCase = false;
     if (wholeCase) exact++;
   }
+  const scored = data.cases.length - excluded;
+  if (!scored) throw new Error("No scorable cases");
   console.log("GO RESUME " + kind + " accuracy evaluation: " +
-    data.cases.length + " " + data.dataset_type + " cases (self-reported dataset type)");
-  console.log("Exact-case agreement: " + exact + "/" + data.cases.length);
+    scored + " scored " + data.dataset_type + " cases of " + data.cases.length +
+    " total (self-reported dataset type)");
+  console.log("Excluded: " + excluded + " (" + reasons
+    .map(reason => reason + "=" + excludedByReason[reason]).join(", ") + ")");
+  console.log("Exact-case agreement: " + exact + "/" + scored);
   const total = { tp:0, fp:0, fn:0 };
   for (const key of keys) {
     const c = matrix[key];
@@ -115,7 +133,7 @@ try {
   }
   console.log("Micro aggregate: " + measures(total));
   console.log("Do not interpret synthetic fixtures or self-reported labels as independent real-world accuracy.");
-  if (strict && exact !== data.cases.length) process.exitCode = 1;
+  if (strict && (exact !== scored || excluded > 0)) process.exitCode = 1;
 } catch (error) {
   // Do not print raw dataset lines or stack traces containing private content.
   console.error("Evaluation could not complete. Check the local fixture schema, path, and parser dependencies.");

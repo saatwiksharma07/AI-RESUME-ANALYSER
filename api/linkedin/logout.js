@@ -12,7 +12,10 @@ export default async function handler(req, res) {
         await supabase(`linkedin_connections?user_id=eq.${encodeURIComponent(currentUser.id)}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
         return res.status(200).json({ connected: false });
     } catch (error) {
-        console.error("LinkedIn disconnect error", error);
+        console.error("LinkedIn disconnect error", {
+            category: String(error?.name || "Error").slice(0, 40),
+            status: Number.isInteger(error?.status) ? error.status : undefined
+        });
         return res.status(500).json({ connected: true, error: "Unable to disconnect LinkedIn right now." });
     }
 }
