@@ -53,7 +53,7 @@ const auth = {
   }
 };
 const ctx = vm.createContext({
-  auth, crypto, Buffer, URL, URLSearchParams, Date, setTimeout, clearTimeout,
+  auth, crypto, Buffer, URL, URLSearchParams, Date, AbortController, setTimeout, clearTimeout,
   process:{env:{
     LINKEDIN_CLIENT_ID:"fictional-app",
     LINKEDIN_CLIENT_SECRET:"fictional-client-key",
