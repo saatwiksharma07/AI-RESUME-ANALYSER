@@ -213,6 +213,17 @@
     if (!job) { status.textContent = "Paste a complete job description first."; return; }
     const r = resumeData();
     if (!Object.keys(r).length) { status.textContent = "Your resume must be analyzed first."; return; }
+    // Legacy fallback must not publish a numeric score for either/or JD skills.
+    if (window.goResumeJobRequirements?.parse(job)?.unsupportedAlternatives) {
+      window.latestJobMatchResult = null;
+      const root = document.getElementById("jobMatchResult");
+      if (root) {
+        root.textContent = "This JD contains alternative skill requirements. Review the options manually; an automatic match score is unavailable.";
+        root.classList.add("visible");
+      }
+      status.textContent = "Alternative skill requirements need manual review. No match score calculated.";
+      return;
+    }
     const result = calculate(job, r);
     window.latestJobMatchResult = result;
     render(result);
