@@ -1,6 +1,6 @@
 # GO RESUME — Beta release and incident checklist
 
-Last reviewed: 2026-11-12.
+Last reviewed: 2026-11-13.
 
 This checklist is deliberately conservative. Passing synthetic CI and production
 smoke checks does **not** establish independent real-world resume accuracy or
@@ -66,8 +66,11 @@ automated using a fake in-memory provider and database. They never complete
 a real LinkedIn consent screen or prove the live callback configuration;
 that remains a separate authorized acceptance gate.
 
-The accuracy evaluator reports explicit excluded/unsupported case counts, so
-alternative-group job requirements and unscorable documents cannot silently
-inflate measured field agreement.
+The accuracy evaluator reports explicit excluded/unsupported case counts. Recognized
+alternative-group job requirements (for example, Python or Java) are now flagged
+by the shared parser; Evidence and Intelligence Match withhold numeric scores,
+and an unexcluded alternative group fails the local accuracy evaluator. This
+prevents false double-mandatory classifications but is **not** full support for
+alternative-group scoring, nor evidence of real-world accuracy.
 
 Track evidence and unresolved release conditions in GitHub Issue #46.
