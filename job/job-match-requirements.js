@@ -104,6 +104,7 @@
 
   function parse(raw) {
     const required = [], preferred = [];
+    let unsupportedAlternatives = false;
     let mode = "neutral";
     for (const sourceLine of String(raw || "").split(/\r?\n/)) {
       let line = sourceLine.trim().replace(/^\s*#{1,6}\s*/,"")
@@ -148,6 +149,16 @@
             : preferredCue && !negativePreferred ? "preferred"
             : mode;
           if (chosen !== "required" && chosen !== "preferred") continue;
+          // "Python or Java" is one either/or requirement, not two mandatory
+          // skills. Until the scoring model supports groups, fail closed.
+          // Never quietly lower a match score by requiring every option.
+          const choices = clause.split(/\s+(?:or|and\/or)\s+/i);
+          if (choices.length > 1 &&
+              KNOWN.some(skill => contains(choices[0], skill)) &&
+              KNOWN.some(skill => contains(choices.slice(1).join(" "), skill))) {
+            unsupportedAlternatives = true;
+            continue;
+          }
           const destination = chosen === "required" ? required : preferred;
           for (const skill of KNOWN) if (contains(clause,skill)) destination.push(skill);
         }
@@ -156,7 +167,8 @@
     const uniqueRequired = [...new Set(required)];
     return {
       required: uniqueRequired,
-      preferred: [...new Set(preferred)].filter(skill => !uniqueRequired.includes(skill))
+      preferred: [...new Set(preferred)].filter(skill => !uniqueRequired.includes(skill)),
+      unsupportedAlternatives
     };
   }
 
