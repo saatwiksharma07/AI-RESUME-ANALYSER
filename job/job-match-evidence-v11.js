@@ -137,9 +137,10 @@
 
     const raw = input.value;
     const parsed = classifyJD(raw);
-    const parsedHasRequirements = parsed.required.length > 0 || parsed.preferred.length > 0;
+    const unsupportedAlternatives = parsed.unsupportedAlternatives === true;
+    const parsedHasRequirements = !unsupportedAlternatives && (parsed.required.length > 0 || parsed.preferred.length > 0);
     // Shared by both the scorable and insufficient-signals branches.
-    const signature = JSON.stringify({ evidenceRevision, version: engine.model.version, raw, required: parsed.required, preferred: parsed.preferred });
+    const signature = JSON.stringify({ evidenceRevision, version: engine.model.version, raw, required: parsed.required, preferred: parsed.preferred, unsupportedAlternatives });
 
     // Do not turn an empty/unrecognized requirements list into 100% coverage.
     // Clear numeric match state and finalize the panel with an explicit N/A.
@@ -149,7 +150,8 @@
       const intelligenceScoreEl = box.querySelector(".jv-score strong");
       const intelligenceLabel = box.querySelector(".jv-score span");
       if (intelligenceScoreEl) intelligenceScoreEl.textContent = "—";
-      if (intelligenceLabel) intelligenceLabel.textContent = "Insufficient JD signals";
+      if (intelligenceLabel) intelligenceLabel.textContent = unsupportedAlternatives
+        ? "Alternative skill requirements need review" : "Insufficient JD signals";
       let evidenceBadge = box.querySelector(".jv-evidence-score");
       if (!evidenceBadge) {
         const scoreCard = box.querySelector(".jv-score");
@@ -173,14 +175,18 @@
         if (chips) chips.innerHTML = '<span class="jv-empty">No recognized skill requirements were found.</span>';
       }
       const foot = box.querySelector(".jv-foot");
-      if (foot) foot.textContent = "No overall match score is shown until recognizable JD skill requirements are available.";
+      if (foot) foot.textContent = unsupportedAlternatives
+        ? "This JD contains an either/or skill requirement. Match scores are unavailable until the alternatives can be reviewed; options are not separate mandatory skills."
+        : "No overall match score is shown until recognizable JD skill requirements are available.";
       const status = document.getElementById("jobMatchStatus");
-      if (status) status.textContent = "Insufficient JD skill signals. Add clear required or preferred skills, then analyze again.";
+      if (status) status.textContent = unsupportedAlternatives
+        ? "Alternative skill requirements detected. Please review the either/or options manually; no automatic match score was calculated."
+        : "Insufficient JD skill signals. Add clear required or preferred skills, then analyze again.";
       delete box.dataset.evidenceMatchScore;
       delete box.dataset.evidenceSource;
       window.latestJobMatchResult = null;
       window.dispatchEvent(new CustomEvent("goResume:job-match-finalized", {
-        detail: { evidenceMatchScore: undefined, intelligenceMatchScore: undefined, insufficientSignals: true }
+        detail: { evidenceMatchScore: undefined, intelligenceMatchScore: undefined, insufficientSignals: true, unsupportedAlternatives }
       }));
       return true;
     }
