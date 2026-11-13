@@ -6,7 +6,7 @@ Existing parser and Job Match regression fixtures are **invented examples**, not
 
 Use only documents their owners permit you to evaluate. Prefer anonymized extracted text over raw PDFs. Remove contact details, identification numbers, secrets and irrelevant sensitive details. Never attach private source documents to GitHub issues, PRs, CI traces, shared screenshots or reports.
 
-**Job Match:** Follow tests/fixtures/job-descriptions.synthetic.json with dataset_type set to "permissioned". Every case contains text and expected.required / expected.preferred arrays with canonical skills from job/job-match-requirements.js. Label explicitly required and preferred technical skills. A requirement such as "Python or Java" is an alternative, **not** two independent mandatory requirements. Record these as unsupported cases until the scoring contract supports alternative groups.
+**Job Match:** Follow tests/fixtures/job-descriptions.synthetic.json with dataset_type set to "permissioned". Every case contains text and expected.required / expected.preferred arrays with canonical skills from job/job-match-requirements.js. Label explicitly required and preferred technical skills. A requirement such as "Python or Java" is an alternative, **not** two independent mandatory requirements. Record these as unsupported cases until the scoring contract supports alternative groups. The live Job Match UI now withholds both Evidence Match and Intelligence Match when it recognizes such a clause, instead of incorrectly scoring each option as independently required.
 
 **Resume parser:** Follow tests/fixtures/resumes.synthetic.json with dataset_type set to "permissioned". Every expected object needs string arrays for summary, skills, companies, roles, durations, degrees, educationYears and projects. Values are compared case-insensitively with normalized whitespace. Keep layout information and annotations separate in private working notes. This evaluator accepts already-extracted text, not PDFs.
 
@@ -71,6 +71,6 @@ The .gitignore excludes tests/fixtures/private/, tests/fixtures/*.local.json and
 
 ## Known limitations and exit criteria
 
-- Alternative-group job requirements such as "Python or Java" are not modeled as one requirement.
+- Alternative-group job requirements such as "Python or Java" are not modeled as one requirement. Recognized alternatives cause a visible manual-review warning and no numerical match score. The local evaluator requires `exclude_reason: "alternative_group"` for these cases; without this explicit exclusion it exits with a schema/error status rather than reporting misleading statistics. More complex expressions may still need manual review.
 - Resume field evaluation covers extracted text, not PDF geometry or OCR.
 - Independent per-field metrics on permissioned resumes, real JD priority accuracy, clear sample sizes, a reviewed error analysis and end-to-end acceptance tests remain prerequisites to a credible public beta.
