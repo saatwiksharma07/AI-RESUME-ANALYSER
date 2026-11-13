@@ -23,6 +23,31 @@ const clean = value => JSON.parse(JSON.stringify(value));
 const parse = raw => clean(window.goResumeJobRequirements.parse(raw));
 
 const jds = [
+  {
+    name: "required either-or options must not be counted as separate mandatory skills",
+    text: "Required: Python or Java",
+    required: [], preferred: [], unsupportedAlternatives: true
+  },
+  {
+    name: "optional alternative does not contaminate independent mandatory skills",
+    text: "Required: SQL; Preferred: Docker or Kubernetes",
+    required: ["sql"], preferred: [], unsupportedAlternatives: true
+  },
+  {
+    name: "at least one of several options remains unsupported",
+    text: "Must have experience with Python, Java or C++",
+    required: [], preferred: [], unsupportedAlternatives: true
+  },
+  {
+    name: "and means both required, not either-or",
+    text: "Required: Python and Java",
+    required: ["python", "java"], preferred: []
+  },
+  {
+    name: "neutral responsibility alternatives do not invalidate separate requirements",
+    text: "Responsibilities:\\nPick React or Node.js for internal tools\\nRequired:\\nPython",
+    required: ["python"], preferred: []
+  },
 {
   "name": "mixed required/optional conjunction",
   "text": "Python is required and Docker is optional",
@@ -211,6 +236,7 @@ for (const fixture of jds) {
   const result = parse(fixture.text);
   assert.deepEqual(result.required, fixture.required, fixture.name + " / required");
   assert.deepEqual(result.preferred, fixture.preferred, fixture.name + " / preferred");
+  assert.equal(result.unsupportedAlternatives, Boolean(fixture.unsupportedAlternatives), fixture.name + " / alternative flag");
   fixtureCount++;
 }
 
