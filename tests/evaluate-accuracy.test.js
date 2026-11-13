@@ -47,6 +47,17 @@ try {
   assert.doesNotMatch(excluded.stdout + excluded.stderr, /UNIQUE_PRIVATE_SENTINEL_314159/);
   assert.equal(check(["--strict"]).status, 1,
     "strict CI fixtures must not silently pass with excluded cases");
+  // Incorrectly labeling an either/or requirement as two independently required
+  // skills must fail instead of producing misleading accuracy statistics.
+  fs.writeFileSync(source, JSON.stringify({
+    dataset_type: "synthetic",
+    cases: [{ text:"Required: Python or Java",
+      expected:{required:["python","java"],preferred:[]} }]
+  }));
+  assert.equal(check().status, 2,
+    "unexcluded alternative-group requirements must invalidate the benchmark");
+  assert.doesNotMatch(check().stderr, /Python or Java/,
+    "private JD text must not be repeated in error output");
   fs.writeFileSync(source, JSON.stringify({
     dataset_type: "synthetic",
     cases: [{ text:"Synthetic",exclude_reason:"unrecognized_exclusion" }]

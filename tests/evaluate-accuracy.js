@@ -97,6 +97,8 @@ try {
     let actual;
     if (kind === "job") {
       actual = fromVm(context, "window.goResumeJobRequirements.parse", entry.text);
+      if (actual.unsupportedAlternatives)
+        throw new Error("Alternative-group job requirements require an explicit exclude_reason");
     } else {
       const exp = fromVm(context, "extractExperience", entry.text);
       const edu = fromVm(context, "extractEducation", entry.text);

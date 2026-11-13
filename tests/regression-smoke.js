@@ -125,12 +125,14 @@ const intelligence=read("job/job-match-intelligence-v2-fixed.js");
 assert(intelligence.includes("replace(/^\\s*#{1,6}\\s*/"),"V2.6 parser must accept Markdown heading markers");
 assert(intelligence.includes("goResume:job-match-finalized"),"V2.5 renderer must have a finalization path");
 assert(intelligence.includes('box.classList.add("jv-ready")'),"V2.5 renderer must reveal only finalized results");
-assert(intelligence.includes("const hasSkillSignals=all.length>0;"),"V2.6 must detect when no recognizable JD skill signals exist");
+assert(intelligence.includes("const hasSkillSignals=all.length>0 && !unsupportedAlternatives;"),"V2.6 must withhold unsupported alternative JD scores");
 assert(intelligence.includes("final===null?'—':final+'%'"),"V2.6 must withhold the overall score when JD skill signals are absent");
 assert(intelligence.includes("Insufficient JD signals"),"V2.6 must label an unscorable JD instead of showing a guessed percentage");
 
 const noSignalBridge=read("job/job-match-evidence-v11.js");
 assert(noSignalBridge.includes("if (!parsedHasRequirements)"),"Evidence bridge must handle JDs with no recognized skill requirements");
+assert(noSignalBridge.includes("!unsupportedAlternatives &&"),"Evidence bridge must withhold scores for either/or JDs");
+assert(read("job/job-match-v8.js").includes("unsupportedAlternatives"),"Legacy fallback must also reject unsupported alternatives");
 assert(noSignalBridge.includes("Evidence Match: unavailable"),"Evidence bridge must not show a numeric evidence score without requirements");
 assert(noSignalBridge.includes("window.latestJobMatchResult = null;"),"Unscorable JDs must not leave a stale match result available to history");
 
@@ -145,12 +147,12 @@ assert(evidenceBridge.includes("fallbackEvidence"),"Evidence bridge must recover
 assert(evidenceBridge.includes('box.dataset.evidenceSource'),"Evidence bridge must expose the source of the evidence score");
 
 const job=read("job/job-match.js");
-assert(job.includes("job-match-evidence-v11.js?v=12"),"Job Match must load the current evidence bridge");
-assert(job.includes("job-match-intelligence-v2-fixed.js?v=14"),"V2.6 must load the current Markdown-safe parser");
+assert(job.includes("job-match-evidence-v11.js?v=13"),"Job Match must load the current evidence bridge");
+assert(job.includes("job-match-intelligence-v2-fixed.js?v=15"),"V2.6 must load the current Markdown-safe parser");
 assert(job.includes("job-match-intelligence-v2-fixed.js"),"V2.6 intelligence matcher must be loaded");
 assert(job.includes("job-match-evidence-v11.js"),"Unified evidence bridge must be loaded");
 assert(read("job/job-match-v8.js").includes('!document.getElementById("jobMatchV2")'),"Legacy V8 must not overwrite finalized modern Job Match data");
-assert(job.includes("job-match-requirements.js?v=2"),"Canonical JD requirements parser must load before Job Match scoring");
+assert(job.includes("job-match-requirements.js?v=3"),"Canonical JD requirements parser must load before Job Match scoring");
 
 const controller=read("js/script-v2.js");
 assert(controller.includes("MAX_PDF_PAGES = 25"),"PDF analysis must enforce a page-count safety limit");
