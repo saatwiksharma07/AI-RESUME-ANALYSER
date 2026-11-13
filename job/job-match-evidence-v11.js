@@ -165,14 +165,16 @@
       const cards = box.querySelectorAll(".jv-grid .jv-card");
       for (const index of [0, 1]) {
         if (cards[index]?.querySelector("strong")) cards[index].querySelector("strong").textContent = "—";
-        if (cards[index]?.querySelector("small")) cards[index].querySelector("small").textContent = index === 0
-          ? "No recognizable required skills"
-          : "No recognizable preferred skills";
+        if (cards[index]?.querySelector("small")) cards[index].querySelector("small").textContent = unsupportedAlternatives
+          ? "Alternative requirements: manual review needed"
+          : index === 0 ? "No recognizable required skills" : "No recognizable preferred skills";
       }
       const panels = box.querySelectorAll(".jv-columns .jv-panel");
       for (const panel of panels) {
         const chips = panel.querySelector(".jv-chips");
-        if (chips) chips.innerHTML = '<span class="jv-empty">No recognized skill requirements were found.</span>';
+        if (chips) chips.innerHTML = unsupportedAlternatives
+          ? '<span class="jv-empty">Alternative skill requirements require manual review.</span>'
+          : '<span class="jv-empty">No recognized skill requirements were found.</span>';
       }
       const foot = box.querySelector(".jv-foot");
       if (foot) foot.textContent = unsupportedAlternatives
