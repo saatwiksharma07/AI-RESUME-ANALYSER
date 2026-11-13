@@ -45,7 +45,7 @@ const jds = [
   },
   {
     name: "neutral responsibility alternatives do not invalidate separate requirements",
-    text: "Responsibilities:\\nPick React or Node.js for internal tools\\nRequired:\\nPython",
+    text: "Responsibilities:\nPick React or Node.js for internal tools\nRequired:\nPython",
     required: ["python"], preferred: []
   },
 {
