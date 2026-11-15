@@ -76,7 +76,7 @@
 
     async function logoutAccount() {
         try { await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } }); } catch (_) {}
-        sessionStorage.removeItem(DEMO_KEY); localStorage.removeItem(DEMO_KEY); sessionStorage.removeItem("goResume.linkedin.token"); window.location.replace("index.html");
+        sessionStorage.removeItem(DEMO_KEY); localStorage.removeItem(DEMO_KEY); sessionStorage.removeItem("goResume.linkedin.token"); window.location.replace("/frontend/login.html");
     }
 
     function showToast(type, title, message) {
@@ -105,7 +105,7 @@
         if (canonicalOrigin && canonicalOrigin !== window.location.origin) { window.location.replace(`${canonicalOrigin}${window.location.pathname}${window.location.search}${window.location.hash}`); return; }
         const callbackNotice = consumeLinkedInCallback();
         const session = await getSession();
-        if (!session?.email) { window.location.replace("index.html"); return; }
+        if (!session?.email) { window.location.replace("/frontend/login.html"); return; }
 
         injectHistoryStyles();
         const name = String(session.name || session.email.split("@")[0] || "User").trim();
@@ -120,7 +120,7 @@
         outsideClickHandler = event => { if (!document.getElementById("accountMenu")?.contains(event.target)) { dropdown.hidden = true; trigger.setAttribute("aria-expanded", "false"); } };
         document.addEventListener("click", outsideClickHandler);
         trigger.addEventListener("click", () => { const open = dropdown.hidden; dropdown.hidden = !open; trigger.setAttribute("aria-expanded", String(open)); });
-        document.getElementById("historyAccountBtn")?.addEventListener("click", () => { window.location.assign("history.html"); });
+        document.getElementById("historyAccountBtn")?.addEventListener("click", () => { window.location.assign("/frontend/history.html"); });
         const logout = document.getElementById("logoutBtn"); const connect = document.getElementById("connectLinkedIn"); const disconnect = document.getElementById("disconnectLinkedIn");
         if (connect) connect.addEventListener("click", () => { connect.disabled = true; connect.textContent = "Connecting..."; window.location.assign("/api/linkedin/login"); });
         if (disconnect) disconnect.addEventListener("click", async () => { disconnect.disabled = true; disconnect.textContent = "Disconnecting..."; const cleared = await disconnectLinkedIn(); if (!cleared) { disconnect.disabled = false; disconnect.textContent = "Disconnect"; showToast("error", "Disconnect failed", "The LinkedIn session could not be cleared. Please try again."); return; } showToast("success", "LinkedIn disconnected", "The authenticated LinkedIn session has been cleared."); await render(); });

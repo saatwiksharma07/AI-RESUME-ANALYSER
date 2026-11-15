@@ -31,5 +31,11 @@
       "maxDuration": 30,
       "supportsCancellation": true
     }
-  }
+  },
+  "routes": [
+    {
+      "src": "/",
+      "dest": "/frontend/home.html"
+    }
+  ]
 }

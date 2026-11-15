@@ -1,7 +1,7 @@
 const GO_RESUME_DEMO = "goResume.demo";
 
 function goToWorkspace() {
-    window.location.href = "home.html";
+    window.location.href = "/";
 }
 
 function setMessage(message, type = "error") {
