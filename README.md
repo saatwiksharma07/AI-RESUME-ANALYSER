@@ -95,7 +95,7 @@ The core PDF parsing and scoring happen in the browser. **Gemini is a separate, 
 | **Frontend** | HTML5, CSS3, vanilla JavaScript |
 | **PDF processing** | PDF.js |
 | **Resume analysis** | JavaScript section extractors, rule-based scoring, job-requirement parsing |
-| **Career ML** | Python, scikit-learn-style Multinomial Naive Bayes pipeline, model evaluation |
+| **Career ML** | Python, custom Multinomial Naive Bayes training and evaluation |
 | **AI coaching** | Google Gemini via server-side API |
 | **Backend** | Node.js / JavaScript Vercel Functions |
 | **Accounts & storage** | Supabase (PostgreSQL-backed account, session, and report data) |
