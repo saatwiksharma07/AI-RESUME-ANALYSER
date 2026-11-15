@@ -1,182 +1,174 @@
+<div align="center">
+
 # GO RESUME
 
-**GO RESUME** is a resume-intelligence web application for PDF parsing, ATS-oriented resume review, career-role classification, job-description matching, optional external evidence checks and AI coaching.
+### Understand your resume. Find the gaps. Make your next move.
 
-> **Development-stage product.** Scores are project-specific estimates, **not actual employer ATS scores or hiring probabilities**. See [ROADMAP.md](ROADMAP.md) for production-readiness work.
+**An evidence-aware resume intelligence platform that turns a PDF into clear, actionable career guidance.**
 
-## Current functionality
+Analyze resume quality, compare your experience with a job description, explore career-role signals, and get on-demand AI coaching—all in one workspace.
 
-| Capability | Implementation |
+[**Open GO RESUME ↗**](https://ai-resume-analyser-two-drab.vercel.app/frontend/login.html) &nbsp;•&nbsp; [**Try the demo workspace**](https://ai-resume-analyser-two-drab.vercel.app/frontend/login.html) &nbsp;•&nbsp; [**View roadmap**](ROADMAP.md)
+
+![Status](https://img.shields.io/badge/status-active%20development-5168bd)
+![Frontend](https://img.shields.io/badge/frontend-HTML%20%7C%20CSS%20%7C%20JavaScript-253653)
+![Platform](https://img.shields.io/badge/deployment-Vercel-111111)
+![AI](https://img.shields.io/badge/AI-Gemini%20%2B%20local%20ML-7256c9)
+
+</div>
+
+---
+
+## What is GO RESUME?
+
+Most resume checkers stop at a percentage. **GO RESUME focuses on the evidence behind the result.**
+
+Upload a PDF resume to see what the application could extract, what is strong or missing, how well your background aligns with a target job, and which improvements deserve attention first. Its analysis combines **deterministic resume parsing, explainable scoring, career-role machine learning, optional public-profile evidence, and Google Gemini coaching**.
+
+GO RESUME is designed for **students, fresh graduates, developers, career switchers, and professionals** who want specific next steps—not just a generic score.
+
+> **Important:** GO RESUME is a development-stage career guidance tool. Its ATS, career-profile, and job-match scores are project-specific estimates, **not employer ATS results, interview probabilities, or guarantees of being hired**.
+
+## Features at a glance
+
+| Feature | What you get |
 | --- | --- |
-| PDF upload | Browser-side PDF.js extraction; PDF up to 5 MB and 25 pages, readable-text validation and conservative two-column reading order |
-| Resume parsing | Contact, summary, skills, education, experience, projects, certifications, achievements, leadership and languages |
-| ATS review | Adaptive rule-based resume score and separate career profile score |
-| Career Intelligence | Multinomial Naive Bayes role classifier with required/preferred skill evidence |
-| Job Match | Shared conservative JD parser for explicit required/preferred skills, separate Evidence Match and Intelligence Match; omits scores when requirements are insufficient |
-| GitHub | Public repository/profile evidence and resume project matching |
-| LinkedIn | OAuth/OpenID profile identity connection, not skills or employment verification |
-| AI coaching | On-demand server-side Gemini feedback, bullet rewrites and action plans |
-| Accounts/history | Authenticated sessions and compact Supabase report snapshots |
-| Data controls | Individual and bulk history deletion, password-confirmed account deletion and [public data-handling page](frontend/privacy.html) |
-| PDF report export | Print / Save as PDF, including available Job Match and generated AI plan |
-| CI | JavaScript, parser and API regressions, Python evaluation, plus real Chromium synthetic-PDF browser journeys |
+| **PDF Resume Analysis** | Upload a text-readable PDF (up to **5 MB / 25 pages**) and extract contact details, skills, education, experience, projects, achievements, certifications, and more. |
+| **ATS-Oriented Review** | An adaptive, rule-based review of resume completeness, structure, and other readable-document signals, with improvement feedback. |
+| **Career Profile Score** | A separate assessment of skills, experience, projects, and supporting career evidence—distinct from the ATS-oriented score. |
+| **Career Intelligence** | Machine-learning career-role suggestions, supporting skill signals, and gaps based on a locally trained **Multinomial Naive Bayes** baseline. |
+| **Job Description Match** | Paste a job description to inspect required and preferred skills, see what your resume mentions versus demonstrates, and identify missing evidence. |
+| **GitHub & LinkedIn Signals** | Optionally inspect **public GitHub** repositories for relevant project evidence; connect **LinkedIn identity** through OAuth. LinkedIn does **not** verify skills or employment history. |
+| **Gemini Career Coach** | On-demand AI-generated strengths, priority fixes, summary and bullet rewrite suggestions, skill gaps, and an actionable **30-day improvement plan**. |
+| **History & Report Export** | Signed-in users can save compact analysis snapshots, revisit or delete history, and **Print / Save as PDF** an available report with job-match and AI-coaching sections. |
 
-The frontend uses vanilla HTML, CSS and JavaScript. Server endpoints run as Vercel functions. Supabase stores account and history records. The career classifier is a local Python-trained ML baseline, **not Gemini**.
+### How to use the website
 
-## Analysis flow
+1. **Sign in, register, or explore the demo.** The demo is a non-persistent workspace; server-backed account features require a real session.
+2. **Upload your resume.** Select or drag in a PDF with selectable text. The browser validates it and extracts its content.
+3. **Review the analysis.** Explore the ATS-oriented score, career-profile assessment, parsed sections, and recommendations.
+4. **Compare with a job.** Paste a complete job description to check recognized skills, demonstrated evidence, and missing requirements.
+5. **Go further when available.** Add optional public-profile signals or, as a signed-in user, request Gemini coaching.
+6. **Keep your results.** Save report history in an account, or use your browser's **Print / Save as PDF** option.
 
-1. The browser validates the PDF and extracts text using PDF.js.
-2. The parser converts resume text to structured sections.
-3. Adaptive scoring assesses resume quality and career-profile signals.
-4. When relevant, GitHub/LinkedIn evidence checks and Career Intelligence predictions run.
-5. The app renders a final report and can save a compact history snapshot.
-6. An authenticated user can request structured AI coaching through the server-side Gemini endpoint.
+**PDF note:** Image-only or scanned PDFs without extractable text are detected and cannot currently be analyzed with OCR. Complex layouts may require manual checking.
 
-Third-party evidence can be unavailable. Missing external evidence must not be treated as proof a claimed project or skill is false.
+## What makes the analysis different?
 
-## Code map
+**Not every score answers the same question.** GO RESUME deliberately separates the signals:
 
-| Path | Responsibility |
+| Result | Question it helps answer |
 | --- | --- |
-| `frontend/` | Workspace UI, authentication, history, AI coach and evidence panels |
-| `js/script-v2.js` | Upload, PDF extraction and analysis orchestration |
-| `parser/` | Resume text and section extraction |
-| `ats/` | Adaptive scoring and LinkedIn evidence |
-| `job/` | Job matching and presentation |
-| `github/` | Public GitHub evidence and score bridge |
-| `report/` | Analysis report UI |
-| `ml/career_intelligence/` | Trainer, evaluation, datasets and model |
-| `api/` | Auth, history, LinkedIn, career model and Gemini functions |
-| `database/` | Supabase SQL schema |
-| `tests/` | Synthetic parser cases, API, security, export and Chromium browser tests |
-| `.github/workflows/` | Syntax/ML/API checks and Chromium browser journeys |
+| **ATS-oriented score** | How well does this document meet GO RESUME's resume-readiness rules? |
+| **Career Profile score** | How well does the available resume and career evidence support the candidate's profile? |
+| **Job Match — Evidence Match** | Which job requirements are mentioned or supported by specific resume evidence? |
+| **Job Match — Intelligence Match** | What additional career-context signals support alignment with the target role? |
 
-The active script graph is referenced from `frontend/home.html`. Some versioned files remain for compatibility; verify script references before deleting old implementations.
+A skill listed in a skills section is **not automatically treated as demonstrated experience**. When a job description is too ambiguous to score responsibly—such as unsupported alternative requirements—the application displays a limitation or manual-review state rather than inventing a precise match percentage.
 
-## Local development
+Likewise, an unavailable GitHub or LinkedIn signal is **unknown**, not proof that a resume claim is false.
 
-**Prerequisites:** Node.js, Python 3, Vercel CLI, a Supabase project, and credentials for any optional integration you plan to test.
+## How it works
 
-1. Clone the repository and enter its root directory.
-2. Copy `.env.example` to `.env.local` and replace the placeholders with **server-only** credentials.
-3. Run `database/schema.sql` in the intended Supabase project's SQL editor.
-4. Link your project with Vercel CLI and run `vercel dev` at the repository root.
-5. Open the local URL reported by Vercel. The root redirects to sign-in; the workspace lives at `frontend/home.html`.
+```mermaid
+flowchart TD
+    A["PDF resume"] --> B["PDF.js · browser-side extraction"]
+    B --> C["Structured resume parser"]
+    C --> D["ATS and career-profile scoring"]
+    C --> E["Career-role ML prediction"]
+    D --> F["Analysis dashboard"]
+    E --> F
+    F --> G["Job-description matching"]
+    F --> H["On-demand Gemini coaching"]
+    F --> I["Print / Save as PDF"]
+    F -. "Signed-in users" .-> J["Supabase report history"]
+    K["Public GitHub data"] -. "Optional evidence" .-> F
+    L["LinkedIn OAuth"] -. "Identity only" .-> F
+```
 
-LinkedIn OAuth requires an HTTPS callback matching the LinkedIn developer application's configured redirect URI. You can test browser parsing without optional integrations; authenticated API requests require Supabase.
+The core PDF parsing and scoring happen in the browser. **Gemini is a separate, on-demand server-side integration**, while the career-role classifier is a **Python-trained ML baseline**—they are not the same model.
 
-### Environment variables
+## Technology stack
 
-See [`.env.example`](.env.example) for full comments and placeholders.
-
-| Key | Purpose |
+| Area | Technologies |
 | --- | --- |
-| `SUPABASE_URL` | Supabase project URL |
-| `SUPABASE_SECRET_KEY` | Server-side database key (legacy `SUPABASE_SERVICE_ROLE_KEY` fallback) |
-| `GO_RESUME_SESSION_SECRET` | Signed OAuth state secret |
-| `GO_RESUME_RATE_LIMIT_ENABLED` | Set `true` only after applying and verifying `database/rate-limits.sql`; disabled by default |
-| `GO_RESUME_RATE_LIMIT_SALT` | Optional strong HMAC secret for privacy-preserving rate-limit keys; otherwise uses the existing session secret |
-| `GO_RESUME_APP_URL` | Optional canonical production origin |
-| `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` | LinkedIn OAuth application |
-| `LINKEDIN_REDIRECT_URI` | Exact LinkedIn callback URL |
-| `GEMINI_API_KEY` | Server-side Gemini API key |
-| `GEMINI_MODEL` | Primary Gemini model; defaults to low-latency `gemini-3.5-flash-lite` |
-| `GEMINI_FALLBACK_MODEL` | Optional model used after transient Gemini 5xx errors or timeouts; defaults to `gemini-3.1-flash-lite` |
+| **Frontend** | HTML5, CSS3, vanilla JavaScript |
+| **PDF processing** | PDF.js |
+| **Resume analysis** | JavaScript section extractors, rule-based scoring, job-requirement parsing |
+| **Career ML** | Python, scikit-learn-style Multinomial Naive Bayes pipeline, model evaluation |
+| **AI coaching** | Google Gemini via server-side API |
+| **Backend** | Node.js / JavaScript Vercel Functions |
+| **Accounts & storage** | Supabase (PostgreSQL-backed account, session, and report data) |
+| **External integrations** | GitHub public data; LinkedIn OAuth / OpenID Connect |
+| **Tests & deployment** | Node.js regression tests, Playwright + Chromium, GitHub Actions, Vercel |
 
-Do not expose database secret keys, Gemini keys or OAuth secrets to frontend JavaScript.
+### Project structure
 
-## Data privacy and account deletion
+```text
+frontend/                Sign-in, dashboard, report, history and coaching UI
+js/                      Upload and analysis orchestration
+parser/                  Resume text and section extractors
+ats/                     ATS scoring, profile signals and evidence helpers
+job/                     Job-description parsing and match presentation
+github/                  Public GitHub evidence analysis
+report/                  Final analysis report
+ml/career_intelligence/  Career-role classifier, training and evaluation
+api/                     Server-side auth, history, Gemini and integration APIs
+database/                Supabase schema and optional SQL migrations
+tests/                   Regression, privacy, API and browser tests
+docs/                    Evaluation documentation and maintainer reference
+```
 
-A public [Privacy & data controls](frontend/privacy.html) page explains browser-side PDF analysis, compact stored report snapshots, optional Gemini evidence sharing, LinkedIn identity data and user actions. History records can be removed individually or all at once on the History page.
+## Run locally
 
-Signed-in users can also delete their account from that page by re-entering their current password and typing `DELETE`. The existing `DELETE /api/auth/me` endpoint verifies the active session, enforces same-origin and request-size checks, applies the distributed auth rate limiter when enabled, re-verifies the password, and deletes **only that authenticated account**. The database's existing `ON DELETE CASCADE` constraints remove session, report-history and linked-identity rows. No additional Vercel function, schema migration or secret is required.
+**Prerequisites:** Node.js, the Vercel CLI, and a Supabase project for real authentication/history. Python 3 is needed for career-model training and evaluation. Gemini and LinkedIn credentials are optional unless you want to use those integrations.
 
-Deleting GO RESUME records does not guarantee deletion of third-party provider logs or historical backups. Password verification and account deletion are never exposed to unauthenticated or demo sessions. Do not test this destructive action on a real user account.
+**1. Clone the repository**
 
-## Email-verified accounts and password recovery (opt-in)
+```bash
+git clone https://github.com/saatwiksharma07/AI-RESUME-ANALYSER.git
+cd AI-RESUME-ANALYSER
+```
 
-GO RESUME now supports six-digit email verification during signup, controlled resend, and email-OTP password recovery through the server-only Resend transactional email API. Until activated, the existing login/signup flow is unchanged. Existing accounts keep their saved history and sessions.
+**2. Configure the environment**
 
-**Activation order:** Do not activate in production yet.
+Copy `.env.example` to `.env.local` and fill in your own server-side values. Apply `database/schema.sql` in your Supabase project's SQL editor before testing account and history flows.
 
-1. Run `database/email-verification.sql` **in a disposable test project first**, then apply to the target database only after reviewing the migration. It adds an `email_verified_at` column, marks existing accounts as legacy-verified, and creates a private challenge table with service-role-only SQL RPCs. The existing-user backfill is performed only when the column is initially added.
-2. Enable and verify the distributed rate-limiter RPC for the same database (`GO_RESUME_RATE_LIMIT_ENABLED=true`). **The email OTP feature fails closed unless this is enabled** so anonymous email requests have shared, durable throttling.
-3. Verify a sending domain with [Resend](https://resend.com), create a server-side API key, and set `RESEND_API_KEY`, `GO_RESUME_EMAIL_FROM`, and a long random `GO_RESUME_OTP_SECRET` (or use a strong `GO_RESUME_SESSION_SECRET`). Never put keys in frontend files or GitHub commits.
-4. Then set `GO_RESUME_EMAIL_VERIFICATION_ENABLED=true` in the desired Vercel environment and redeploy. Test actual inbox delivery with a permissioned email, OTP expiry (10 minutes), five incorrect attempts, resend limits (once/minute; up to five/hour), verification, session creation, reset and old-session revocation.
-5. Roll back by removing the flag and redeploying; legacy signup/login behavior resumes. Do not set this flag until the migration and delivery service are ready.
+| Variable | Purpose |
+| --- | --- |
+| `SUPABASE_URL` | Your Supabase project URL |
+| `SUPABASE_SECRET_KEY` | Server-only Supabase secret key |
+| `GO_RESUME_SESSION_SECRET` | Strong secret for signed session/OAuth state |
+| `GEMINI_API_KEY` | Optional Gemini coaching |
+| `GEMINI_MODEL` | Optional Gemini model override |
+| `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET`, `LINKEDIN_REDIRECT_URI` | Optional LinkedIn sign-in/identity integration |
 
-When activated, **new** users stay unverified until they submit the emailed code, and **existing** accounts are preserved. Each OTP is HMAC-hashed server-side, single use, and consumed transactionally. Browser roles have no access to the challenge table or privileged RPCs. Sending emails requires an external provider with a verified sending domain; no live email is sent in CI.
+Read [`.env.example`](.env.example) for the complete settings and [the maintainer guide](docs/MAINTAINER-GUIDE.md) for database migrations, staging, rate limiting, and optional email-verification rollout. **Never commit credentials or expose them in frontend code.** Email OTP verification/recovery is feature-gated and should not be assumed active by default.
 
-## Distributed rate-limit activation
+**3. Start the application**
 
-**Production status (2026-11-07): active and verified.** The production Supabase RPC and counter table are installed; RLS is enabled and browser roles cannot access either. Vercel production has GO_RESUME_RATE_LIMIT_ENABLED=true and a separate secret salt. The live HTTP test received twelve 401s and then 429 with Retry-After for a unique nonexistent synthetic email; the test used no real accounts. The normal login remains unchanged and email OTP is disabled.
+```bash
+npm install
+npx vercel dev
+```
 
-For other environments, activate cautiously:
+Open the local address printed by Vercel. The root route directs you to the sign-in page; the analysis workspace is at `/frontend/home.html`. Running through Vercel locally also makes the `api/` functions available.
 
-1. In your intended Supabase SQL editor, run `database/rate-limits.sql` **once**. It creates an atomic PostgreSQL RPC and grants execution exclusively to the service-role database key. Test in a non-production project first.
-2. Confirm the Vercel project uses the matching Supabase URL/secret and a sufficiently strong `GO_RESUME_SESSION_SECRET` (or supply `GO_RESUME_RATE_LIMIT_SALT`).
-3. Set `GO_RESUME_RATE_LIMIT_ENABLED=true` in the relevant Vercel environment(s), then redeploy and verify login and coaching with test accounts.
-4. Confirm that excessive requests receive HTTP 429 and a `Retry-After` header. When the RPC is unreachable, guarded endpoints deliberately fail closed with HTTP 503. To roll back, remove/disable the flag and redeploy; no account data is affected.
+> The browser-based demo is useful for trying the analysis without a persistent account. Supabase-backed sessions, history, and authenticated Gemini requests require working server configuration.
 
-Limits: 60 auth requests/IP/10 min, 12 auth requests/email/10 min, 30 Gemini requests/user/hour, 100 Gemini requests/IP/hour and 120 career predictions/user/hour. Counting buckets are SHA-256 HMAC values, not plaintext identifiers. Shared-IP NAT users may be affected by group limits. No raw resume data is stored in rate-limit records.
+## Tests and quality checks
 
-`tests/rate-limits.test.js` mocks the RPC and `GO RESUME Rate Limit Database Checks` launches a disposable PostgreSQL instance to verify atomic concurrent rate limiting and SQL permissions. A new dedicated GitHub Actions workflow, `GO RESUME Production Rate Limit Smoke`, now verifies the production endpoint using only a synthetic invalid email. It runs only on deliberate test/workflow changes in a pull request or manual dispatch. Counters automatically expire. Live Gemini and ML rate-limit behavior and successful user sign-ins should be verified separately with authorized test accounts.
-
-## Local Supabase integration tests (automatic, isolated)
-
-Every pull request runs `GO RESUME Disposable Local Supabase Integration`, which uses the official Supabase CLI with Docker on GitHub Actions. It prepares the current `database/schema.sql` and `database/rate-limits.sql` in a **fresh local PostgreSQL + PostgREST stack** (no hosted Supabase project, billing, user data or cloud secrets). The real API handlers create two synthetic users, verify login/logout and bidirectional report-history boundaries, and delete their own fixtures. A separate test verifies the actual SQL rate-limit RPC returns HTTP 429 after the configured threshold and confirms anonymous browser keys cannot query the account tables or privileged RPC.
-
-Only `http://127.0.0.1:54321` is allowed in local mode; the cloud integration runner's strict production-ref checks remain unchanged for hosted testing. Supabase CLI is pinned to its stable v2 channel until CLI v3 migration is reviewed.
-
-These checks verify the actual locally running Supabase Data API and SQL schema, **not the remotely hosted production database or its environment configuration**. The hosted manual test below is still needed as part of public-beta readiness.
-
-## Real Supabase integration test (manual, isolated)
-
-A separate **GO RESUME - INTEGRATION TEST** Supabase project was created on 2026-11-06 in the GO RESUME organization (region `ap-northeast-2`), quoted at $0/month. Its project ref is `ylltkxofujzhlnksiodv`; its public API origin is `https://ylltkxofujzhlnksiodv.supabase.co`. The separate production project is `htavdqeldtcepumdxetf`.
-
-The staging project has `database/schema.sql` and `database/rate-limits.sql` installed. A SQL audit verified five tables have RLS enabled and no browser-role table access, the limiter RPC is service-role-only, and a synthetic SQL limiter test allowed two requests and rejected a third. **Hosted account/session/history integration passed on 2026-11-06:** [GitHub Actions run 42267244976](https://github.com/saatwiksharma07/AI-RESUME-ANALYSER/actions/runs/42267244976).
-
-To run the real staging integration workflow, one credential needs configuring **in GitHub, not in the source code or this README**:
-
-1. Open [Supabase staging project API keys](https://supabase.com/dashboard/project/ylltkxofujzhlnksiodv/settings/api-keys), and copy a **server-only secret key from that project**, never from production.
-2. In the GitHub repository, open **Settings → Environments**. Create/select the `supabase-integration-test` environment, and add its **environment secret** named `GO_RESUME_TEST_SUPABASE_SECRET_KEY` with the *staging* secret key.
-3. Run **Actions → GO RESUME Isolated Supabase Integration → Run workflow** on `main`. Confirm both the registration/session/history job step and the **hosted rate-limit HTTP 429 + Retry-After** step pass. The latter sends 13 invalid-login attempts against a randomized synthetic staging identity, verifies responses (401 for the first 12; 429 for the 13th), and cleans only its own hashed rate counters. It never creates production users or changes the Vercel rate-limit flag.
-
-The workflow pins the staging **URL** and the production/test **project refs** in source; those values are nonsecret identifiers. No GitHub variables or URL secret are required. Its runner still rejects production refs, any mismatched URL, or missing test-only credentials; accounts created by the test use random addresses and are removed during cleanup. Keep the `supabase-integration-test` environment limited to this workflow and never add the production service-role key.
-
-Normal pull-request CI already tests equivalent API flows and HTTP 429 enforcement against a disposable **local Supabase stack**; the manual workflow separately verifies the hosted staging project. **Status update (2026-11-07):** the earlier production database timeouts were resolved. Production RPC permissions, counter-table RLS and the dedicated HMAC salt were verified; Vercel has `GO_RESUME_RATE_LIMIT_ENABLED=true`, and an isolated live HTTP test observed 429 plus `Retry-After`. See **Distributed rate-limit activation** above. Continue to verify authenticated AI endpoints separately using permissioned test accounts.
-
-## How to interpret experience, Job Match and GitHub signals
-
-- Experience extraction supports employer–role–date and role–date–employer layouts, including employers on the following line. Missing employers are not invented; some unusual PDF layouts may still require manual confirmation.
-- Job Match separates **recognized** (mentioned in the resume) from **demonstrated** (shown in experience/projects) skills. A recognized skill is not automatically fully demonstrated. Required and preferred technical skills are read only from explicit JD requirement sections; education/background and benefits text do not silently extend the previous category.
-- Gemini coaching removes direct email and phone values before sending evidence to the provider, but retains booleans indicating whether the fields exist. The server guards against AI advice that wrongly treats existing details as absent.
-- Public GitHub repository matches are based on repository identity and metadata. Even a high identity-similarity percentage does **not** verify every project claim or code behavior; private projects are not penalized.
-- ATS, career fit, Intelligence Match and Evidence Match are distinct rubric-based estimates, **not** hiring probabilities or an employer ATS acceptance test.
-
-## Tests and evaluation
-
-From the repository root, run:
+The repository includes synthetic PDF browser journeys, parser and job-match regressions, API/security tests, model evaluation, and GitHub Actions workflows. A quick local starting point:
 
 ```bash
 node tests/regression-smoke.js
-node tests/job-match-evidence.test.js
-node tests/pdf-extraction.test.js
 node tests/parser-fixtures.test.js
-node tests/evaluate-accuracy.js job tests/fixtures/job-descriptions.synthetic.json --strict
-node tests/evaluate-accuracy.js resume tests/fixtures/resumes.synthetic.json --strict
-node tests/history-api.test.js
-node tests/request-size.test.js
-node tests/auth-body-size.test.js
-node tests/rate-limits.test.js
-node tests/account-isolation.test.js
+node tests/job-match-evidence.test.js
 node tests/ai-provider.test.js
-node tests/report-export.test.js
-python ml/career_intelligence/train.py
 python ml/career_intelligence/evaluate.py
 ```
 
-GitHub Actions runs the checks and syntax validation on PRs and pushes to `main`. To run the separate Chromium browser journeys, install Node dependencies and the browser:
+To run the Chromium browser suite:
 
 ```bash
 npm install
@@ -184,21 +176,38 @@ npx playwright install chromium
 npm run test:browser
 ```
 
-Browser tests use a local static file server, synthetic PDFs and mocked API responses. A separate dual-account test runs actual auth/history API handlers against an isolated fake PostgREST store; it tests isolation behavior but **not** live Supabase RLS, account lifecycle or actual provider responses. Production database verification still requires a dedicated test Supabase project and suitable test credentials.
+For the complete test matrix, isolated Supabase integration checks, and deployment procedures, see the **[maintainer guide](docs/MAINTAINER-GUIDE.md)**. For accuracy benchmarking, see **[Accuracy Evaluation](docs/ACCURACY-EVALUATION.md)**.
 
-For independent Job Match and parser evaluation, see [Accuracy Evaluation](docs/ACCURACY-EVALUATION.md). The CLI reads labeled, permissioned local JSON and prints aggregate metrics only. Synthetic CI fixtures do **not** establish real-world accuracy.
+**Test transparency:** Synthetic fixtures and a small curated career-model dataset help catch regressions; they do **not** establish real-world resume parsing accuracy, independent model accuracy, or live employer ATS acceptance rates.
 
-The Career Intelligence model has 180 curated bootstrap examples across 16 roles. Its evaluation numbers reflect this small constructed dataset, **not real-world accuracy**. Validate using permissioned anonymized examples and an untouched test set before making performance claims.
+## Privacy and user control
 
-## Security and privacy
+- **Browser-first PDF processing:** The PDF is parsed client-side; the app saves compact report snapshots rather than raw uploaded PDF files.
+- **Protected account sessions:** Authentication uses server-managed sessions, HttpOnly cookies, and hashed session tokens.
+- **Explicit AI use:** Gemini coaching runs only when requested and sends bounded, structured resume evidence. Direct email and phone details are redacted on a best-effort basis—not a guarantee that all personal information is removed.
+- **Optional third-party data:** GitHub analysis uses accessible public repositories; LinkedIn OAuth establishes identity, not professional-claim verification.
+- **Data controls:** Signed-in users can remove individual history entries, clear history, and request password-confirmed account deletion.
 
-- PDF extraction and Print / Save as PDF export happen in the browser; history stores compact report metadata instead of raw PDF files.
-- Auth uses HttpOnly session cookies, hashed session tokens and server-side credentials.
-- Gemini coaching is on-demand and receives bounded structured evidence instead of the PDF. Canonical direct email/phone fields are omitted, but users should still avoid unnecessary sensitive content in resumes.
-- Auth and analysis APIs apply origin checks and request-size limits.
-- LinkedIn verifies connected account identity; GitHub uses accessible public information.
-- Follow [SECURITY.md](SECURITY.md) before a public launch.
+Review the [Privacy & data controls page](frontend/privacy.html) and [Security policy](SECURITY.md) before using real or sensitive data.
 
-## Next steps
+## Project status and roadmap
 
-See [ROADMAP.md](ROADMAP.md) for prioritized tasks, acceptance criteria and known limitations.
+**GO RESUME is under active development, not a certified ATS or production-validated hiring assessment.** Current engineering work includes regression coverage, account/data controls, and cautious scoring when evidence is insufficient. Remaining release-readiness work includes independent real-resume evaluation, broader job-description edge cases, authenticated production acceptance testing, accessibility improvements, and operational monitoring.
+
+Follow **[ROADMAP.md](ROADMAP.md)** for the prioritized plan, documented limitations, and acceptance criteria.
+
+## Creator
+
+Built by **[Saatwik Sharma](https://github.com/saatwiksharma07)** as a full-stack project combining browser-based document analysis, explainable scoring, machine learning, secure backend APIs, and practical AI-assisted career guidance.
+
+If you find a bug or have an idea for improving GO RESUME, use the repository's [Issues](https://github.com/saatwiksharma07/AI-RESUME-ANALYSER/issues) page.
+
+---
+
+<div align="center">
+
+**GO RESUME** — *Better evidence. Clearer insights. Stronger applications.*
+
+[Try GO RESUME](https://ai-resume-analyser-two-drab.vercel.app/frontend/login.html) · [Repository](https://github.com/saatwiksharma07/AI-RESUME-ANALYSER) · [Maintainer guide](docs/MAINTAINER-GUIDE.md)
+
+</div>
