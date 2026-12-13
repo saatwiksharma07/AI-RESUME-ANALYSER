@@ -1,0 +1,18 @@
+title = "GO RESUME secret scanning"
+
+[extend]
+useDefault = true
+
+# These exact camelCase identifiers in legacy LinkedIn evidence code match
+# the 16-character shape of LinkedIn client secrets. They are variable names,
+# not credentials. Keep this allowlist scoped to the LinkedIn detector and
+# exact extracted strings; do not allowlist the whole file or rule.
+[[allowlists]]
+description = "Exact legacy LinkedIn evidence variable names (verified false positives)"
+targetRules = ["linkedin-client-secret"]
+regexTarget = "secret"
+regexes = [
+  '''(?i)^linkedinEvidence$''',
+  '''(?i)^linkedinVerified$''',
+  '''(?i)^linkedinAnalysis$'''
+]
