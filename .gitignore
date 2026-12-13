@@ -2,6 +2,16 @@
 .env
 .env.*
 !.env.example
+.envrc
+.npmrc
+
+# Local private keys and certificates
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
 
 # Dependencies
 node_modules/
@@ -33,11 +43,17 @@ Thumbs.db
 uploads/
 temp/
 tmp/
+secrets/
 
-# Local databases
+# Local databases and backups
 *.db
 *.sqlite
 *.sqlite3
+*.dump
+*.backup
+*.bak
+*.sql.gz
+
 # Browser-test artifacts
 playwright-report/
 test-results/
